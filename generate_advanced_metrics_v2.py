@@ -145,6 +145,29 @@ CROSS_SOURCE_CANONICAL_MAP = {
     "BAL Weert":                   "PrismaWorx BAL",
     "Rotterdam":                   "Rotterdam City Basketball",
     "Den Bosch":                   "Heroes Den Bosch",
+    # --- Spain Segunda FEB / LEB Silver (96) — Proballers -> API Basketball ---
+    "Movistar Estudiantes 2":        "Estudiantes B",
+    "C.B. Prat":                     "Prat Joventut",
+    "Clinica Ponferrada":            "Ponferrada",
+    "Cultural Y Deportiva Leonesa":  "Leonesa",
+    "Jaen Paraiso Interior FS":      "Jaen Paraiso",
+    "Real Valladolid":               "CBC Valladolid",
+    "Baloncesto Toledo":             "Toledo",
+    "Basquet Gandia":                "Gandia",
+    "Biele ISB":                     "Iraurgi SB",
+    "C.B. Moron":                    "Moron",
+    "Getafe":                        "CB Getafe",
+    "Logro Basket":                  "Logrono",
+    "Melilla Ciudad Del Deporte 1":  "Melilla",
+    "Rioverde Clavijo":              "Clavijo",
+    "Amics Castello":                "Castello",
+    "C.B. Zaragoza":                 "CB Zaragoza",
+    "CB Tres Cantos":                "Tres Cantos",
+    "Ciudad Molina":                 "Molina Basket",
+    "Maderas Sorli Benicarlo":       "Benicarlo",
+    "Nadunet Refitel Basquet Llira": "Lliria",
+    "Bisbal Basquet":                "Sol Girones Bisbal",
+    "Levitec Huesca":                "Huesca",
 }
 
 def calculate_iterative_srs(games):
@@ -709,22 +732,21 @@ def process_leagues(target_league_id=None):
         if len(all_games) < 5:
             continue
             
-        # 1. Parse dates and filter invalid games
+        # 1. Apply cross-source canonical name mapping BEFORE date filtering and fuzzy normalization.
+        # Ensures both dated and "Unknown"-date Proballers rows share canonical API team names.
+        for g in all_games:
+            if g.get("home_team") in CROSS_SOURCE_CANONICAL_MAP:
+                g["home_team"] = CROSS_SOURCE_CANONICAL_MAP[g["home_team"]]
+            if g.get("away_team") in CROSS_SOURCE_CANONICAL_MAP:
+                g["away_team"] = CROSS_SOURCE_CANONICAL_MAP[g["away_team"]]
+
+        # 1b. Parse dates and filter invalid games
         valid_games = []
         for g in all_games:
             pd = parse_date(g.get("date", ""))
             if pd > datetime.datetime.min:
                 g["_parsed_date"] = pd
                 valid_games.append(g)
-
-        # 1.5. Apply cross-source canonical name mapping BEFORE fuzzy normalization.
-        # This ensures games labelled with API names get merged with Proballers games
-        # under the canonical (Proballers) name, preventing duplicate ghost entries.
-        for g in valid_games:
-            if g.get("home_team") in CROSS_SOURCE_CANONICAL_MAP:
-                g["home_team"] = CROSS_SOURCE_CANONICAL_MAP[g["home_team"]]
-            if g.get("away_team") in CROSS_SOURCE_CANONICAL_MAP:
-                g["away_team"] = CROSS_SOURCE_CANONICAL_MAP[g["away_team"]]
 
         # 2. Normalize team names across all data sources
         import difflib
@@ -790,12 +812,12 @@ def process_leagues(target_league_id=None):
         score_index = {}
         exact_index = {}
 
-        # Sort: prefer official API games with standard ISO dates (YYYY-MM-DD) first
+        # Sort: prefer official API games with standard ISO dates (YYYY-MM-DD), newest first
         def _dedupe_sort_key(g):
             d_str = str(g.get("date", ""))
             is_iso = ("-" in d_str and len(d_str) >= 10)
             has_stats = bool(g.get("stats") or g.get("advanced_stats"))
-            return (1 if is_iso else 0, 1 if has_stats else 0)
+            return (1 if is_iso else 0, g["_parsed_date"].toordinal(), 1 if has_stats else 0)
 
         valid_games.sort(key=_dedupe_sort_key, reverse=True)
 
@@ -847,22 +869,24 @@ def process_leagues(target_league_id=None):
                     except (ValueError, TypeError):
                         pass
 
-        # 3c. Attach any unparsed/unknown date games by exact score + team match without duplicating
+        # 3c. Recover dates & attach stats for unparsed/"Unknown" date Proballers games by exact score + team match
         for g in all_games:
             d_str = str(g.get("date", ""))
             if d_str == "Unknown" or not d_str:
                 g_hs = g.get("home_score")
                 g_as = g.get("away_score")
+                g_ht = team_name_map.get(g.get("home_team"), g.get("home_team", ""))
+                g_at = team_name_map.get(g.get("away_team"), g.get("away_team", ""))
                 if g_hs is not None and g_as is not None:
                     try:
                         cand_list = score_index.get((int(g_hs), int(g_as)), [])
                         for ug in cand_list:
-                            if _teams_match(g.get("home_team", ""), ug.get("home_team", "")) and _teams_match(g.get("away_team", ""), ug.get("away_team", "")):
+                            if _teams_match(g_ht, ug.get("home_team", "")) and _teams_match(g_at, ug.get("away_team", "")):
                                 new_adv = g.get("advanced_stats") or g.get("stats")
                                 old_adv = ug.get("advanced_stats") or ug.get("stats")
                                 if new_adv and not old_adv:
                                     ug["stats"] = new_adv
-                                break
+                                    break
                     except (ValueError, TypeError):
                         pass
 
@@ -1022,14 +1046,14 @@ def process_leagues(target_league_id=None):
             raw_off = data["pts_for"] / w
             raw_def = data["pts_against"] / w
             
-            # FIX 3: Proportional SRS decomposition
-            # Weight SRS credit based on each team's offensive vs defensive contribution
-            # instead of naive 50/50 split
+            # FIX 3: Proportional SOS decomposition (adjusts raw PPG/PAPG by Strength of Schedule only;
+            # using full SRS double-counts the team's own scoring margin already embedded in raw_off/raw_def).
             total_contribution = raw_off + raw_def
-            if total_contribution > 0 and data.get("srs", 0) != 0:
+            sos_val = data.get("sos", 0.0)
+            if total_contribution > 0 and sos_val != 0:
                 off_share = raw_off / total_contribution
-                true_ppg_o = raw_off + (data["srs"] * off_share)
-                true_ppg_d = raw_def - (data["srs"] * (1 - off_share))
+                true_ppg_o = raw_off + (sos_val * off_share)
+                true_ppg_d = raw_def - (sos_val * (1 - off_share))
             else:
                 true_ppg_o = raw_off
                 true_ppg_d = raw_def

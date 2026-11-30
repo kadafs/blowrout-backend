@@ -101,11 +101,12 @@ def lookup_team_conference(team_id=None, team_name=None):
             if _normalize_name(t_key) == norm_target:
                 return conf
 
-        # 3. Match by token / substring
+        # 3. Match by exact token set equality only (no subset — prevents branch-campus aliasing,
+        #    e.g. "Georgia Southern East Georgia" must NOT match D1 "Georgia Southern")
         target_tokens = set(norm_target.split())
         for t_key, conf in team_to_conf.items():
             k_tokens = set(_normalize_name(t_key).split())
-            if target_tokens and k_tokens and (target_tokens == k_tokens or target_tokens.issubset(k_tokens) or k_tokens.issubset(target_tokens)):
+            if target_tokens and k_tokens and target_tokens == k_tokens:
                 return conf
 
     return None

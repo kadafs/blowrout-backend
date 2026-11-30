@@ -15,6 +15,13 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from dotenv import load_dotenv
 
+# Game IDs permanently excluded from historical ingestion.
+# These are games where API-Sports mislabeled a non-D1 / NJCAA team as a D1 opponent,
+# causing severe projection errors and ratings contamination.
+EXCLUDED_GAME_IDS: set = {
+    527328,  # 2026-11-29: Mercer vs Georgia Southern–East Georgia (non-D1) mislabeled as D1 Georgia Southern
+}
+
 # Fix Windows console encoding
 if sys.platform == "win32":
     import io
@@ -139,7 +146,7 @@ def main():
         added_for_league = 0
         
         for ng in new_games:
-            if ng["game_id"] not in existing_ids:
+            if ng["game_id"] not in existing_ids and ng.get("game_id") not in EXCLUDED_GAME_IDS:
                 existing_games.append(ng)
                 added_for_league += 1
                 injected_count += 1

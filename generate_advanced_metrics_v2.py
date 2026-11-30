@@ -1,6 +1,7 @@
 import json
 import os
 import glob
+import math
 import datetime
 
 # Cross-source canonical name map — applied BEFORE fuzzy normalization.
@@ -170,6 +171,19 @@ CROSS_SOURCE_CANONICAL_MAP = {
     "Levitec Huesca":                "Huesca",
 }
 
+def _compute_game_recency_weight(g: dict, max_date: datetime.datetime) -> float:
+    """Compute time-decay weight: 14d plateau, lambda=0.030, floored at 0.40 for current-season games."""
+    if g.get("is_prior_season"):
+        return 0.35
+    g_date = g.get("_parsed_date", max_date)
+    if g_date == datetime.datetime.min:
+        g_date = max_date
+    days_old = (max_date - g_date).days
+    if days_old <= 14:
+        return 1.0
+    # Floor above the 0.35 prior-season anchor so slow-schedule current-season games keep sample weight.
+    return max(0.40, math.exp(-0.030 * (days_old - 14)))
+
 def calculate_iterative_srs(games):
     """
     Computes a mathematically pure Simple Rating System (SRS) manually via recursive iteration.
@@ -196,23 +210,7 @@ def calculate_iterative_srs(games):
         if not ht or not at or not hs or not as_:
             continue
             
-        g_date = g.get("_parsed_date", max_date)
-        if g_date == datetime.datetime.min: 
-            g_date = max_date
-            
-        days_old = (max_date - g_date).days
-        
-        # Time Decay: 14-day plateau, λ=0.030.
-        # Prior season games during early-season transition receive a constant anchor weight (0.35)
-        # so the summer vacation gap does not decay them to zero.
-        if g.get("is_prior_season"):
-            weight = 0.35
-        else:
-            weight = 1.0
-            if days_old > 14:
-                weight = math.exp(-0.030 * (days_old - 14))
-            if weight < 0.01:
-                continue  # Hard cutoff — game too old to contribute meaningfully
+        weight = _compute_game_recency_weight(g, max_date)
         
         if ht not in teams:
             teams[ht] = {"games": 0, "weight_sum": 0.0, "wins": 0, "pts_for": 0, "pts_against": 0, "scaled_margin_sum": 0.0, "opponents": [], "game_totals": []}
@@ -317,15 +315,7 @@ def calculate_advanced_ratings(games, pace_pivot=76.0, eff_pivot=108.0):
         if not ht or not at or hs <= 0 or as_ <= 0:
             continue
 
-        g_date = g.get("_parsed_date", max_date)
-        if g_date == datetime.datetime.min: g_date = max_date
-        days_old = (max_date - g_date).days
-
-        if g.get("is_prior_season"):
-            weight = 0.35
-        else:
-            weight = 1.0 if days_old <= 14 else math.exp(-0.030 * (days_old - 14))
-            if weight < 0.01: continue
+        weight = _compute_game_recency_weight(g, max_date)
 
         st = g.get("stats") or g.get("advanced_stats") or {}
         home_s = st.get("home", {}) if isinstance(st, dict) else {}

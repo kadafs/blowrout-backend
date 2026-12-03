@@ -7,7 +7,7 @@ ncaa-api deployment (with automatic fallback to the public mirror).
 """
 
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import requests
 
 NCAA_D2_MEN_LID = 9116
@@ -71,62 +71,88 @@ def _normalize_date_mmddyyyy(raw_date: str, fallback_date: str) -> str:
     return fallback_date
 
 
-def fetch_d2_scoreboard(date_str: str, division: str = "men") -> list[dict]:
+def _utc_date_from_game(game: dict, fallback_date: str) -> str:
+    epoch = game.get("startTimeEpoch")
+    if epoch:
+        try:
+            dt = datetime.fromtimestamp(int(epoch), tz=timezone.utc)
+            return dt.strftime("%Y-%m-%d")
+        except (TypeError, ValueError, OSError):
+            pass
+    return _normalize_date_mmddyyyy(game.get("startDate", ""), fallback_date)
+
+
+def fetch_d2_scoreboard(date_str: str, division: str = "men", match_utc_date: bool = True) -> list[dict]:
     """
     Fetch D2 games for YYYY-MM-DD and division ('men' or 'women').
-    Returns normalized list of dicts with game_id, date, time, status,
-    home, away, home_id, away_id, home_score, away_score, league_id, league_name.
+    ncaa.com indexes scoreboards by US Eastern date, whereas the platform
+    (matching API-Basketball) buckets fixtures by UTC date. When match_utc_date=True,
+    both (date_str - 1d) and date_str ET scoreboards are queried and filtered strictly
+    to games whose UTC tipoff date equals date_str.
     """
-    yyyy, mm, dd = date_str.split("-")
     sport = "basketball-men" if division == "men" else "basketball-women"
     lid = NCAA_D2_MEN_LID if division == "men" else NCAA_D2_WOMEN_LID
     lname = "NCAA Division II" if division == "men" else "NCAA Division II Women"
 
-    data = _get_json(f"/scoreboard/{sport}/d2/{yyyy}/{mm}/{dd}/all-conf", timeout=25)
-    if not data:
-        return []
+    if match_utc_date:
+        target_dt = datetime.strptime(date_str, "%Y-%m-%d").date()
+        et_dates = [(target_dt - timedelta(days=1)).strftime("%Y-%m-%d"), date_str]
+    else:
+        et_dates = [date_str]
 
+    seen_ids = set()
     out = []
-    for wrapper in data.get("games", []):
-        g = wrapper.get("game") or wrapper
-        contest_id = str(g.get("gameID") or "").strip()
-        if not contest_id:
+    for et_d in et_dates:
+        yyyy, mm, dd = et_d.split("-")
+        data = _get_json(f"/scoreboard/{sport}/d2/{yyyy}/{mm}/{dd}/all-conf", timeout=25)
+        if not data:
             continue
 
-        home = g.get("home") or {}
-        away = g.get("away") or {}
-        home_name = _extract_team_name(home)
-        away_name = _extract_team_name(away)
-        if not home_name or not away_name:
-            continue
+        for wrapper in data.get("games", []):
+            g = wrapper.get("game") or wrapper
+            contest_id = str(g.get("gameID") or "").strip()
+            if not contest_id or contest_id in seen_ids:
+                continue
 
-        state = (g.get("gameState") or "").lower()
-        status_long = "Game Finished" if state == "final" else ("In Play" if state == "live" else "Not Started")
-        status_short = "FT" if state == "final" else ("LIVE" if state == "live" else "NS")
+            utc_date = _utc_date_from_game(g, et_d)
+            if match_utc_date and utc_date != date_str:
+                continue
 
-        h_score = _parse_score(home.get("score")) if state in ("final", "live") else None
-        a_score = _parse_score(away.get("score")) if state in ("final", "live") else None
+            seen_ids.add(contest_id)
+            home = g.get("home") or {}
+            away = g.get("away") or {}
+            home_name = _extract_team_name(home)
+            away_name = _extract_team_name(away)
+            if not home_name or not away_name:
+                continue
 
-        home_seo = (home.get("names") or {}).get("seo") or home_name.lower()
-        away_seo = (away.get("names") or {}).get("seo") or away_name.lower()
+            state = (g.get("gameState") or "").lower()
+            status_long = "Game Finished" if state == "final" else ("In Play" if state == "live" else "Not Started")
+            status_short = "FT" if state == "final" else ("LIVE" if state == "live" else "NS")
 
-        out.append({
-            "id": f"ncaa_d2_{contest_id}",
-            "contest_id": contest_id,
-            "date": _normalize_date_mmddyyyy(g.get("startDate", ""), date_str),
-            "time": _format_tipoff_iso(g, date_str),
-            "home": home_name,
-            "away": away_name,
-            "home_id": f"d2_{home_seo}",
-            "away_id": f"d2_{away_seo}",
-            "home_score": h_score,
-            "away_score": a_score,
-            "status": status_long,
-            "status_short": status_short,
-            "stage": g.get("bracketRound") or "",
-            "league_id": lid,
-            "league_name": lname,
-        })
+            h_score = _parse_score(home.get("score")) if state in ("final", "live") else None
+            a_score = _parse_score(away.get("score")) if state in ("final", "live") else None
+
+            home_seo = (home.get("names") or {}).get("seo") or home_name.lower()
+            away_seo = (away.get("names") or {}).get("seo") or away_name.lower()
+
+            out.append({
+                "id": f"ncaa_d2_{contest_id}",
+                "contest_id": contest_id,
+                "date": utc_date,
+                "time": _format_tipoff_iso(g, utc_date),
+                "home": home_name,
+                "away": away_name,
+                "home_id": f"d2_{home_seo}",
+                "away_id": f"d2_{away_seo}",
+                "home_score": h_score,
+                "away_score": a_score,
+                "status": status_long,
+                "status_short": status_short,
+                "stage": g.get("bracketRound") or "",
+                "league_id": lid,
+                "league_name": lname,
+            })
     return out
 
 

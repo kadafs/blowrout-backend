@@ -80,7 +80,7 @@ def update_division(division: str, lid: int, dates: list[str], fetch_boxes: bool
 
     print(f"\n  [{division.upper()} D2 -> league {lid}] Scanning {len(dates)} day(s)...")
     with ThreadPoolExecutor(max_workers=min(workers, 4)) as sb_pool:
-        fut_to_date = {sb_pool.submit(fetch_d2_scoreboard, d, division): d for d in dates}
+        fut_to_date = {sb_pool.submit(fetch_d2_scoreboard, d, division, False): d for d in dates}
         for fut in as_completed(fut_to_date):
             games = fut.result() or []
             for g in games:

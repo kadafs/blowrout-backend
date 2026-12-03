@@ -469,12 +469,12 @@ def attach_prior_season_stats(teams, league_id, season=None):
     # Load prior season matrix — exclude current-season matrices and merge across genuine prior sources
     prior_teams = {}
     prior_candidates = [
-        f"data/bball_stats_{league_id}_prior_srs.json",
-        f"data/bball_stats_{parent_lid}_prior_srs.json",
         f"data/bball_stats_{league_id}_{prev_s}_srs.json",
         f"data/bball_stats_{parent_lid}_{prev_s}_srs.json",
         f"data/bball_stats_{league_id}_{prev_s}.json",
         f"data/bball_stats_{parent_lid}_{prev_s}.json",
+        f"data/bball_stats_{league_id}_prior_srs.json",
+        f"data/bball_stats_{parent_lid}_prior_srs.json",
         f"data/srs_stats_{league_id}.json",
         f"data/srs_stats_{parent_lid}.json",
         f"data/bball_stats_{league_id}_srs.json",

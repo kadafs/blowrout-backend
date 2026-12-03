@@ -1101,7 +1101,7 @@ def process_leagues(target_league_id=None):
         with open(f"data/bball_stats_{league_id}_srs_v2.json", "w", encoding="utf-8") as f:
             json.dump(payload_srs, f, indent=4)
 
-        if not is_early_season and len(output_stats) > 0:
+        if not is_early_season and len(output_stats) > 0 and not (str(league_id) in ("9116", "9423") and cur_year == 2026):
             with open(f"data/bball_stats_{league_id}_prior_srs.json", "w", encoding="utf-8") as f:
                 json.dump(payload_srs, f, indent=4)
 

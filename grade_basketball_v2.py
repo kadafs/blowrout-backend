@@ -17,7 +17,14 @@ import time
 from datetime import datetime, timedelta
 import requests
 from typing import Optional
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dotenv import load_dotenv
+
+from core.ncaa_d2_client import (
+    NCAA_D2_LEAGUE_IDS,
+    fetch_d2_halftime,
+    fetch_d2_scoreboard,
+)
 
 load_dotenv()
 
@@ -263,10 +270,14 @@ def main():
         print("  ✅ Already graded. Run with --regrade to backfill Delta fields, or --force to re-grade.")
         return
 
+    has_d2_ungraded = any(
+        (p.get("league_id") in NCAA_D2_LEAGUE_IDS) or str(p.get("game_id") or "").startswith("ncaa_d2_")
+        for p in ungraded
+    )
     fixtures = fetch_fixtures_for_date(date)
     print(f"  Got {len(fixtures)} finished games from API")
 
-    if not fixtures: return
+    if not fixtures and not has_d2_ungraded: return
 
     # Map (league_id, home, away) -> (home_score, away_score, status, ht_home, ht_away)
     results_map = {}
@@ -307,6 +318,33 @@ def main():
             if gid:
                 by_game_id[gid] = entry
             results_map[(lid, h_name, a_name)] = entry
+
+    if has_d2_ungraded:
+        d2_finished = []
+        for div in ("men", "women"):
+            for g in fetch_d2_scoreboard(date, division=div):
+                if g["status_short"] == "FT" and g["home_score"] is not None and g["away_score"] is not None:
+                    d2_finished.append(g)
+        if d2_finished:
+            print(f"  Got {len(d2_finished)} finished NCAA D2 games from ncaa-api")
+            ht_map = {}
+            with ThreadPoolExecutor(max_workers=6) as ht_pool:
+                futs = {ht_pool.submit(fetch_d2_halftime, g["contest_id"]): g["id"] for g in d2_finished}
+                for fut in as_completed(futs):
+                    try:
+                        ht_map[futs[fut]] = fut.result()
+                    except Exception:
+                        pass
+            for g in d2_finished:
+                h_s, a_s = int(g["home_score"]), int(g["away_score"])
+                corrupt, reason = is_corrupt_score(h_s, a_s)
+                if corrupt:
+                    print(f"  [!] Omitting corrupt D2 feed: {g['home']} vs {g['away']} ({h_s}-{a_s}) - {reason}")
+                    continue
+                ht_h, ht_a = ht_map.get(g["id"], (None, None))
+                entry = (h_s, a_s, "FT", ht_h, ht_a)
+                by_game_id[g["id"]] = entry
+                results_map[(g["league_id"], g["home"], g["away"])] = entry
 
     matched = 0
     graded_list = []

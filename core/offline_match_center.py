@@ -94,8 +94,9 @@ def _find_league_files(league_id, league_name=None):
         files_to_check.append(f"data/historical/proballers_{target_slug.replace('_', '-')}.json")
         files_to_check.append(f"data/historical/flashscore_{target_slug.replace('_', '-')}.json")
         
-    # Also check the raw API backup files
+    # Also check the raw API backup & NCAA D2 files
     files_to_check.append(f"data/historical/api_basketball_{league_id}.json")
+    files_to_check.append(f"data/historical/ncaa_d2_{league_id}.json")
     
     existing = []
     for f in dict.fromkeys(files_to_check):
@@ -109,19 +110,25 @@ def _find_league_file(league_id, league_name=None):
     files = _find_league_files(league_id, league_name)
     return files[0] if files else None
 
+_MATCHES_CACHE = {}
+
 def _load_matches(file_path):
+    if file_path in _MATCHES_CACHE:
+        return _MATCHES_CACHE[file_path]
+    res = []
     try:
         with open(file_path, encoding='utf-8') as f:
             data = json.load(f)
         if isinstance(data, list):
-            return data
-        if isinstance(data, dict):
-            if "games" in data: return data["games"]
-            if "matches" in data: return data["matches"]
-            if "response" in data: return data["response"]
+            res = data
+        elif isinstance(data, dict):
+            if "games" in data: res = data["games"]
+            elif "matches" in data: res = data["matches"]
+            elif "response" in data: res = data["response"]
     except Exception:
         pass
-    return []
+    _MATCHES_CACHE[file_path] = res
+    return res
 
 def get_h2h(matches, team1, team2):
     """ Extract historical Head-to-Head from offline chronological arrays """

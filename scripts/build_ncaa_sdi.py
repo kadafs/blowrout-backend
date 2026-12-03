@@ -26,11 +26,13 @@ def clean_player_name(raw_name):
     return raw_name.strip()
 
 def build_ncaa_sdi():
-    # Scan all Proballers historical files (proballers_ncaa.json and other proballers_*.json)
-    pattern = os.path.join(HISTORICAL_DIR, "proballers_*.json")
-    files = glob.glob(pattern)
+    # Scan all Proballers & NCAA D2 historical boxscore files
+    files = sorted(
+        glob.glob(os.path.join(HISTORICAL_DIR, "proballers_*.json"))
+        + glob.glob(os.path.join(HISTORICAL_DIR, "ncaa_d2_*.json"))
+    )
     if not files:
-        print(f"Warning: No proballers_*.json files found in {HISTORICAL_DIR}.")
+        print(f"Warning: No proballers_*.json or ncaa_d2_*.json files found in {HISTORICAL_DIR}.")
         return
 
     all_games = []
@@ -39,7 +41,17 @@ def build_ncaa_sdi():
             with open(fpath, "r", encoding="utf-8") as f:
                 games = json.load(f)
                 if isinstance(games, list):
-                    all_games.extend(games)
+                    is_d2_women = os.path.basename(fpath) == "ncaa_d2_9423.json"
+                    if is_d2_women:
+                        for g in games:
+                            g = dict(g)
+                            if g.get("home_team") and not str(g["home_team"]).endswith(" W"):
+                                g["home_team"] = f"{g['home_team']} W"
+                            if g.get("away_team") and not str(g["away_team"]).endswith(" W"):
+                                g["away_team"] = f"{g['away_team']} W"
+                            all_games.append(g)
+                    else:
+                        all_games.extend(games)
                     print(f"Loaded {len(games)} games from {os.path.basename(fpath)}.")
         except Exception as e:
             print(f"Error reading {fpath}: {e}")

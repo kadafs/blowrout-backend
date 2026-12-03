@@ -40,6 +40,12 @@ from core.sdi_lookup import load_sdi_index, get_sdi_record
 from core.odds_client import fetch_game_odds
 from core.mismatch_detector import detect_mismatch
 from core.ncaa_conference_resolver import resolve_ncaa_conference, is_ncaa_league, get_api_league_id
+from core.ncaa_d2_client import (
+    NCAA_D2_LEAGUE_IDS,
+    NCAA_D2_MEN_LID,
+    NCAA_D2_WOMEN_LID,
+    fetch_d2_scoreboard,
+)
 
 if sys.platform == "win32":
     try:
@@ -505,9 +511,44 @@ def partition_ncaa_leagues(leagues_summary):
     return new_summary
 
 
+def _build_d2_league_entries(date_str):
+    """Fetch today's NCAA D2 Men (9116) & Women (9423) fixtures via ncaa-api."""
+    season = f"{int(date_str[:4]) - (1 if int(date_str[5:7]) < 7 else 0)}-{int(date_str[:4]) + (0 if int(date_str[5:7]) < 7 else 1)}"
+    entries = []
+    for div, lid, lname in [
+        ("men", NCAA_D2_MEN_LID, "NCAA Division II"),
+        ("women", NCAA_D2_WOMEN_LID, "NCAA Division II Women"),
+    ]:
+        games = fetch_d2_scoreboard(date_str, division=div)
+        if not games:
+            continue
+        formatted = [
+            {
+                "id": g["id"],
+                "home": g["home"], "away": g["away"],
+                "home_id": g["home_id"], "away_id": g["away_id"],
+                "home_score": g["home_score"], "away_score": g["away_score"],
+                "time": g["time"],
+                "status": g["status"],
+                "stage": g["stage"],
+            }
+            for g in games
+        ]
+        entries.append({
+            "league_id": lid,
+            "league_name": lname,
+            "country": "USA",
+            "season": season,
+            "game_count": len(formatted),
+            "games": formatted,
+        })
+        print(f"  [NCAA D2] Added {len(formatted)} {lname} fixtures (league {lid}).")
+    return entries
+
+
 def fetch_today_fixtures(date_str, refresh=False):
     """
-    Returns all games for today from api-basketball.com.
+    Returns all games for today from api-basketball.com + NCAA D2 (ncaa-api).
     Uses cached file if available and refresh=False.
     """
     cache_path = f"data/api_basketball_today_{date_str}.json"
@@ -517,6 +558,14 @@ def fetch_today_fixtures(date_str, refresh=False):
         data = load_json(cache_path)
         cached = data.get("leagues_summary", [])
         if cached:
+            # Backfill D2 into existing daily cache if not yet present
+            if not any(l.get("league_id") in NCAA_D2_LEAGUE_IDS for l in cached):
+                d2_entries = _build_d2_league_entries(date_str)
+                if d2_entries:
+                    cached = cached + d2_entries
+                    data["leagues_summary"] = cached
+                    data["total_games"] = sum(l.get("game_count", len(l.get("games", []))) for l in cached)
+                    save_json(cache_path, data)
             return partition_ncaa_leagues(cached)
         return []
 
@@ -584,6 +633,11 @@ def fetch_today_fixtures(date_str, refresh=False):
         for (lid, lname, country, season), games in
         sorted(by_league.items(), key=lambda x: x[0][1])
     ]
+
+    d2_entries = _build_d2_league_entries(date_str)
+    if d2_entries:
+        leagues_summary.extend(d2_entries)
+        total += sum(e["game_count"] for e in d2_entries)
 
     out = {"date": date_str, "total_games": total, "leagues_summary": leagues_summary}
     save_json(cache_path, out)
@@ -1499,8 +1553,9 @@ def main():
             home_id = game.get("home_id")
             gid = game.get("id")
 
-            # Fetch live market odds (Pinnacle consensus)
-            odds_info = fetch_game_odds(gid, session_cache=odds_cache) if gid else {"has_live_odds": False}
+            # Fetch live market odds (skip API-Sports lookup for NCAA D2 games)
+            is_d2_game = (lid in NCAA_D2_LEAGUE_IDS) or str(gid or "").startswith("ncaa_d2_")
+            odds_info = fetch_game_odds(gid, session_cache=odds_cache) if (gid and not is_d2_game) else {"has_live_odds": False}
             live_market = odds_info.get("market_total") if odds_info.get("has_live_odds") else None
 
             best_pass = None

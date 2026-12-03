@@ -96,8 +96,13 @@ def enrich_file(filepath):
             p.pop("altitude_ft", None)
             p.pop("altitude_tag", None)
 
-        sdi_h = get_sdi_record(h_name, sdi_index)
-        sdi_a = get_sdi_record(a_name, sdi_index)
+        is_d2_women = (p.get("league_id") == 9423)
+        sdi_h = get_sdi_record(f"{h_name} W", sdi_index) if is_d2_women else None
+        if not sdi_h:
+            sdi_h = get_sdi_record(h_name, sdi_index)
+        sdi_a = get_sdi_record(f"{a_name} W", sdi_index) if is_d2_women else None
+        if not sdi_a:
+            sdi_a = get_sdi_record(a_name, sdi_index)
 
         if sdi_h:
             mc["sdiH"] = {

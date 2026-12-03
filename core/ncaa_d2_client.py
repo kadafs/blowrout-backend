@@ -1,0 +1,225 @@
+"""
+core/ncaa_d2_client.py
+======================
+Shared client for fetching NCAA Division II (Men: 9116, Women: 9423)
+scoreboards, box scores, and halftime linescores from our self-hosted
+ncaa-api deployment (with automatic fallback to the public mirror).
+"""
+
+import os
+from datetime import datetime, timezone
+import requests
+
+NCAA_D2_MEN_LID = 9116
+NCAA_D2_WOMEN_LID = 9423
+NCAA_D2_LEAGUE_IDS = (NCAA_D2_MEN_LID, NCAA_D2_WOMEN_LID)
+
+PRIMARY_BASE = os.getenv("NCAA_API_BASE_URL", "https://ncaa-api-w2ry.onrender.com").rstrip("/")
+FALLBACK_BASE = "https://ncaa-api.henrygd.me"
+
+
+def _get_json(path: str, timeout: int = 20):
+    """Fetch JSON from primary self-hosted NCAA API, falling back to public mirror."""
+    for base in (PRIMARY_BASE, FALLBACK_BASE):
+        try:
+            r = requests.get(f"{base}{path}", timeout=timeout)
+            if r.status_code == 200:
+                return r.json()
+        except Exception:
+            continue
+    return None
+
+
+def _extract_team_name(side_obj: dict) -> str:
+    names = side_obj.get("names") or {}
+    return (names.get("short") or names.get("full") or names.get("char6") or "").strip()
+
+
+def _parse_int(val, default=0) -> int:
+    try:
+        return int(float(val))
+    except (TypeError, ValueError):
+        return default
+
+
+def _parse_score(val):
+    if val in (None, "", "-"):
+        return None
+    try:
+        return int(float(val))
+    except (TypeError, ValueError):
+        return None
+
+
+def _format_tipoff_iso(game: dict, fallback_date: str) -> str:
+    epoch = game.get("startTimeEpoch")
+    if epoch:
+        try:
+            dt = datetime.fromtimestamp(int(epoch), tz=timezone.utc)
+            return dt.strftime("%Y-%m-%d %H:%M")
+        except (TypeError, ValueError, OSError):
+            pass
+    return f"{fallback_date} 00:00"
+
+
+def _normalize_date_mmddyyyy(raw_date: str, fallback_date: str) -> str:
+    if raw_date and "/" in raw_date:
+        parts = raw_date.split("/")
+        if len(parts) == 3:
+            m, d, y = parts
+            return f"{y}-{int(m):02d}-{int(d):02d}"
+    return fallback_date
+
+
+def fetch_d2_scoreboard(date_str: str, division: str = "men") -> list[dict]:
+    """
+    Fetch D2 games for YYYY-MM-DD and division ('men' or 'women').
+    Returns normalized list of dicts with game_id, date, time, status,
+    home, away, home_id, away_id, home_score, away_score, league_id, league_name.
+    """
+    yyyy, mm, dd = date_str.split("-")
+    sport = "basketball-men" if division == "men" else "basketball-women"
+    lid = NCAA_D2_MEN_LID if division == "men" else NCAA_D2_WOMEN_LID
+    lname = "NCAA Division II" if division == "men" else "NCAA Division II Women"
+
+    data = _get_json(f"/scoreboard/{sport}/d2/{yyyy}/{mm}/{dd}/all-conf", timeout=25)
+    if not data:
+        return []
+
+    out = []
+    for wrapper in data.get("games", []):
+        g = wrapper.get("game") or wrapper
+        contest_id = str(g.get("gameID") or "").strip()
+        if not contest_id:
+            continue
+
+        home = g.get("home") or {}
+        away = g.get("away") or {}
+        home_name = _extract_team_name(home)
+        away_name = _extract_team_name(away)
+        if not home_name or not away_name:
+            continue
+
+        state = (g.get("gameState") or "").lower()
+        status_long = "Game Finished" if state == "final" else ("In Play" if state == "live" else "Not Started")
+        status_short = "FT" if state == "final" else ("LIVE" if state == "live" else "NS")
+
+        h_score = _parse_score(home.get("score")) if state in ("final", "live") else None
+        a_score = _parse_score(away.get("score")) if state in ("final", "live") else None
+
+        home_seo = (home.get("names") or {}).get("seo") or home_name.lower()
+        away_seo = (away.get("names") or {}).get("seo") or away_name.lower()
+
+        out.append({
+            "id": f"ncaa_d2_{contest_id}",
+            "contest_id": contest_id,
+            "date": _normalize_date_mmddyyyy(g.get("startDate", ""), date_str),
+            "time": _format_tipoff_iso(g, date_str),
+            "home": home_name,
+            "away": away_name,
+            "home_id": f"d2_{home_seo}",
+            "away_id": f"d2_{away_seo}",
+            "home_score": h_score,
+            "away_score": a_score,
+            "status": status_long,
+            "status_short": status_short,
+            "stage": g.get("bracketRound") or "",
+            "league_id": lid,
+            "league_name": lname,
+        })
+    return out
+
+
+def _convert_team_boxscore(team_box: dict) -> dict:
+    ts = team_box.get("teamStats") or {}
+    reb = _parse_int(ts.get("totalRebounds"))
+    orb = _parse_int(ts.get("offensiveRebounds"))
+    drb = max(0, reb - orb)
+
+    players = []
+    for p in team_box.get("playerStats") or []:
+        first = (p.get("firstName") or "").strip()
+        last = (p.get("lastName") or "").strip()
+        name = f"{first} {last}".strip() or "Unknown"
+        players.append({
+            "name": name,
+            "pts": _parse_int(p.get("points")),
+            "ast": _parse_int(p.get("assists")),
+            "reb": _parse_int(p.get("totalRebounds")),
+            "orb": _parse_int(p.get("offensiveRebounds")),
+            "fgm": _parse_int(p.get("fieldGoalsMade")),
+            "fga": _parse_int(p.get("fieldGoalsAttempted")),
+            "ftm": _parse_int(p.get("freeThrowsMade")),
+            "fta": _parse_int(p.get("freeThrowsAttempted")),
+            "3pm": _parse_int(p.get("threePointsMade")),
+            "3pa": _parse_int(p.get("threePointsAttempted")),
+            "tov": _parse_int(p.get("turnovers")),
+            "stl": _parse_int(p.get("steals")),
+            "blk": _parse_int(p.get("blockedShots")),
+            "min": str(p.get("minutesPlayed") or "0"),
+        })
+
+    return {
+        "pts": _parse_int(ts.get("points")),
+        "fgm": _parse_int(ts.get("fieldGoalsMade")),
+        "fga": _parse_int(ts.get("fieldGoalsAttempted")),
+        "ftm": _parse_int(ts.get("freeThrowsMade")),
+        "fta": _parse_int(ts.get("freeThrowsAttempted")),
+        "3pm": _parse_int(ts.get("threePointsMade")),
+        "3pa": _parse_int(ts.get("threePointsAttempted")),
+        "reb": reb,
+        "orb": orb,
+        "drb": drb,
+        "ast": _parse_int(ts.get("assists")),
+        "stl": _parse_int(ts.get("steals")),
+        "blk": _parse_int(ts.get("blockedShots")),
+        "tov": _parse_int(ts.get("turnovers")),
+        "players": players,
+    }
+
+
+def fetch_d2_boxscore(contest_id: str) -> dict | None:
+    """
+    Fetch box score for a D2 contest and convert into the V2 'stats' schema:
+    {'home': {...}, 'away': {...}} or None if unavailable.
+    """
+    cid = str(contest_id).replace("ncaa_d2_", "")
+    data = _get_json(f"/game/{cid}/boxscore", timeout=20)
+    if not data:
+        return None
+
+    teams_meta = data.get("teams") or []
+    box_list = data.get("teamBoxscore") or []
+    if len(teams_meta) < 2 or len(box_list) < 2:
+        return None
+
+    home_tid = next((str(t.get("teamId")) for t in teams_meta if t.get("isHome")), None)
+    away_tid = next((str(t.get("teamId")) for t in teams_meta if not t.get("isHome")), None)
+    if not home_tid or not away_tid:
+        return None
+
+    by_tid = {str(b.get("teamId")): b for b in box_list}
+    if home_tid not in by_tid or away_tid not in by_tid:
+        return None
+
+    home_stats = _convert_team_boxscore(by_tid[home_tid])
+    away_stats = _convert_team_boxscore(by_tid[away_tid])
+    if home_stats["fga"] <= 0 or away_stats["fga"] <= 0:
+        return None
+
+    return {"home": home_stats, "away": away_stats}
+
+
+def fetch_d2_halftime(contest_id: str) -> tuple[int | None, int | None]:
+    """Fetch 1H (period 1) home/away score for a finished D2 contest."""
+    cid = str(contest_id).replace("ncaa_d2_", "")
+    data = _get_json(f"/game/{cid}", timeout=15)
+    if not data:
+        return None, None
+    contests = data.get("contests") or []
+    if not contests:
+        return None, None
+    for line in contests[0].get("linescores") or []:
+        if str(line.get("period")) == "1":
+            return _parse_score(line.get("home")), _parse_score(line.get("visit"))
+    return None, None

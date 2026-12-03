@@ -15,6 +15,7 @@ from dotenv import load_dotenv
 
 from core.offline_match_center import compile_offline_match_center
 from core.ncaa_conference_resolver import get_api_league_id
+from core.ncaa_d2_client import NCAA_D2_LEAGUE_IDS
 
 load_dotenv()
 
@@ -134,6 +135,13 @@ def build_live_match_center(league_id, league_name, season, home_team, away_team
     Build complete match center (Standings, H2H, and recent form) using live API data.
     Gracefully falls back to offline match center if live data is empty.
     """
+    # NCAA D2 (9116/9423) is sourced from ncaa-api rather than API-Sports; go straight to offline DB
+    try:
+        if int(league_id) in NCAA_D2_LEAGUE_IDS:
+            return compile_offline_match_center(league_id, league_name, home_team, away_team, ref_date=ref_date)
+    except (TypeError, ValueError):
+        pass
+
     standings = fetch_live_standings(league_id, season)
     league_games = fetch_live_league_games(league_id, season)
 

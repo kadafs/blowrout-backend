@@ -50,6 +50,7 @@ jobs:
           
           echo "--- 1. Fetching recent results ---"
           python auto_update_historical.py $DATE_FLAG
+          python fetch_ncaa_d2.py $DATE_FLAG --days 3 || true
           
           echo "--- 1b. Calculating Star Dependency Index (SDI) & Merging Proballers NCAA ---"
           python calculate_sdi.py --days 7

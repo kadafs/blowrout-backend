@@ -295,12 +295,15 @@ def calculate_advanced_ratings(games, pace_pivot=76.0, eff_pivot=108.0):
     max_date = max((g.get("_parsed_date", datetime.datetime.min) for g in games), default=datetime.datetime.now())
     if max_date == datetime.datetime.min: max_date = datetime.datetime.now()
 
+    def _bstat(s, key):
+        return s.get(key.upper(), s.get(key.lower(), 0)) or 0
+
     def get_poss(t_s, o_s, pace_p):
         if t_s and o_s:
-            fga = t_s.get("FGA", 0) + o_s.get("FGA", 0)
-            fta = t_s.get("FTA", 0) + o_s.get("FTA", 0)
-            tov = t_s.get("TOV", 0) + o_s.get("TOV", 0)
-            orb = t_s.get("ORB", 0) + o_s.get("ORB", 0)
+            fga = _bstat(t_s, "FGA") + _bstat(o_s, "FGA")
+            fta = _bstat(t_s, "FTA") + _bstat(o_s, "FTA")
+            tov = _bstat(t_s, "TOV") + _bstat(o_s, "TOV")
+            orb = _bstat(t_s, "ORB") + _bstat(o_s, "ORB")
             poss = 0.5 * (fga - orb + tov + 0.44 * fta)
             if 40 <= poss <= 100:
                 return poss, True
@@ -978,10 +981,12 @@ def process_leagues(target_league_id=None):
                 home_s = stats_val.get("home", {})
                 away_s = stats_val.get("away", {})
                 if home_s and away_s:
-                    fga = home_s.get("FGA", 0) + away_s.get("FGA", 0)
-                    fta = home_s.get("FTA", 0) + away_s.get("FTA", 0)
-                    tov = home_s.get("TOV", 0) + away_s.get("TOV", 0)
-                    orb = home_s.get("ORB", 0) + away_s.get("ORB", 0)
+                    def _bs(s, k):
+                        return s.get(k.upper(), s.get(k.lower(), 0)) or 0
+                    fga = _bs(home_s, "FGA") + _bs(away_s, "FGA")
+                    fta = _bs(home_s, "FTA") + _bs(away_s, "FTA")
+                    tov = _bs(home_s, "TOV") + _bs(away_s, "TOV")
+                    orb = _bs(home_s, "ORB") + _bs(away_s, "ORB")
                     if fga > 0:
                         poss_g = 0.5 * (fga - orb + tov + 0.44 * fta)
                         if 40 <= poss_g <= 120:

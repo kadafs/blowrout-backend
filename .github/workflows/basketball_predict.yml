@@ -61,6 +61,8 @@ jobs:
           if [ "$DAY_OF_MONTH" = "01" ] || [ "$DAY_OF_MONTH" = "15" ] || [ "$FORCE_CALIBRATE" = "true" ]; then
             echo "--- 2. Rebuilding Pace/Eff Pivots (V2) ---"
             python recalibrate_from_api.py --active
+            python calibrate_from_local_v2.py --league_id 9116 || true
+            python calibrate_from_local_v2.py --league_id 9423 || true
           else
             echo "--- Skipping Pace/Eff Pivots Rebuild (Runs 1st and 15th of month) ---"
           fi

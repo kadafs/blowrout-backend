@@ -38,6 +38,7 @@ def build_ncaa_sdi():
 
     has_d1_men = any(os.path.basename(p) == "ncaa_d1_116.json" for p in files)
     all_games = []
+    team_sources = {}
     for fpath in files:
         try:
             bname = os.path.basename(fpath)
@@ -47,6 +48,7 @@ def build_ncaa_sdi():
             with open(fpath, "r", encoding="utf-8") as f:
                 games = json.load(f)
                 if isinstance(games, list):
+                    src_tag = "ncaa-api" if bname.startswith(("ncaa_d1_", "ncaa_d2_")) else "proballers"
                     is_ncaa_women = bname in ("ncaa_d1_423.json", "ncaa_d2_9423.json")
                     if is_ncaa_women:
                         for g in games:
@@ -55,8 +57,23 @@ def build_ncaa_sdi():
                                 g["home_team"] = f"{g['home_team']} W"
                             if g.get("away_team") and not str(g["away_team"]).endswith(" W"):
                                 g["away_team"] = f"{g['away_team']} W"
+                            if g.get("home_team"):
+                                team_sources[g["home_team"].strip()] = src_tag
+                            if g.get("away_team"):
+                                team_sources[g["away_team"].strip()] = src_tag
                             all_games.append(g)
                     else:
+                        for g in games:
+                            ht = (g.get("home_team") or "").strip()
+                            at = (g.get("away_team") or "").strip()
+                            if ht and src_tag == "ncaa-api":
+                                team_sources[ht] = src_tag
+                            elif ht and ht not in team_sources:
+                                team_sources[ht] = src_tag
+                            if at and src_tag == "ncaa-api":
+                                team_sources[at] = src_tag
+                            elif at and at not in team_sources:
+                                team_sources[at] = src_tag
                         all_games.extend(games)
                     print(f"Loaded {len(games)} games from {os.path.basename(fpath)}.")
         except Exception as e:
@@ -156,14 +173,18 @@ def build_ncaa_sdi():
 
     print(f"Processed {len(team_data)} unique Proballers teams.")
 
-    # Load existing team_sdi.json
+    # Load existing team_sdi.json and prune stale proballers_ncaa / old proballers zombie entries
     existing = {"teams": []}
     if os.path.exists(BACKEND_SDI):
         with open(BACKEND_SDI, "r", encoding="utf-8") as f:
             existing = json.load(f)
 
-    existing_teams = {t["team"].lower(): t for t in existing.get("teams", [])}
-    print(f"Existing teams in SDI database before merge: {len(existing_teams)}")
+    existing_teams = {
+        t["team"].lower(): t
+        for t in existing.get("teams", [])
+        if t.get("source") != "proballers_ncaa"
+    }
+    print(f"Existing non-proballers_ncaa teams in SDI database before merge: {len(existing_teams)}")
 
     # Format NCAA teams
     added_count = 0
@@ -215,7 +236,7 @@ def build_ncaa_sdi():
             "avg_top1_off_share": avg_off_share,
             "playmaker_risk": playmaker_risk,
             "top_creator": top_creator_name,
-            "source": "proballers_ncaa"
+            "source": team_sources.get(t_name, "proballers")
         }
 
         # Also register normalized college nickname aliases (e.g., "Alabama" for "Alabama Crimson Tide")
@@ -243,7 +264,7 @@ def build_ncaa_sdi():
     merged_output = {
         "generated_at": datetime.now().isoformat(),
         "total_teams": len(merged_list),
-        "source": "api-sports + proballers_ncaa",
+        "source": "api-sports + ncaa-api + proballers",
         "summary": {
             "red_high_dependency": red_total,
             "amber_moderate": amber_total,

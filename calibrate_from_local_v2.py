@@ -333,6 +333,28 @@ def main():
                 except Exception as e:
                     print(f"       Warning: xPTS correction skipped for {lid}: {e}")
 
+            # Propagate updated local NCAA D1 parent calibration into conference configs (11600-11631 / 42300-42331)
+            if lid in (116, 423):
+                base_range = range(11600, 11632) if lid == 116 else range(42300, 42332)
+                for sub_lid in base_range:
+                    sub_path = f"configs/leagues_v2/{sub_lid}.json"
+                    if not os.path.exists(sub_path):
+                        continue
+                    try:
+                        with open(sub_path, "r", encoding="utf-8") as sf:
+                            sub_cfg = json.load(sf)
+                        sub_name = sub_cfg.get("name") or league_name
+                        updated_sub = dict(new_config)
+                        updated_sub["name"] = sub_name
+                        updated_sub["_league_id"] = sub_lid
+                        for k in ("win_prob_std_dev", "situational", "thresholds"):
+                            if k in sub_cfg:
+                                updated_sub[k] = sub_cfg[k]
+                        with open(sub_path, "w", encoding="utf-8") as sf:
+                            json.dump(updated_sub, sf, indent=2)
+                    except Exception:
+                        pass
+
             success_count += 1
             if derived:
                 print(f"  [+] Calibrated {lid:4d} ({league_name[:20]:20}) | {derived['n_games']:4d} games | Avg Tot: {derived['avg_total']:.1f}")

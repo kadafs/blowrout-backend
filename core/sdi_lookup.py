@@ -41,14 +41,15 @@ def generate_team_keys(team_name):
         keys.add(' '.join(parts).strip())
         keys.add(normalize_name(' '.join(parts).strip()))
         
-    # Strip common suffixes/prefixes
+    # Strip common club prefixes/suffixes (NEVER strip gender markers w/(w)/women so Women's teams never clobber Men's)
     tokens = norm.split()
-    STOP_WORDS = {'bc', 'bk', 'sk', 'fc', 'ac', 'sc', 'club', 'basket', 'basketball', 'w', '(w)', 'women'}
+    STOP_WORDS = {'bc', 'bk', 'sk', 'fc', 'ac', 'sc', 'club', 'basket', 'basketball'}
     cleaned_tokens = [w for w in tokens if w not in STOP_WORDS]
     if cleaned_tokens:
         keys.add(' '.join(cleaned_tokens))
-        
+
     return keys
+
 
 def load_sdi_index(custom_path=None):
     """
@@ -67,7 +68,19 @@ def load_sdi_index(custom_path=None):
         index = {}
         teams = data.get('teams', [])
 
-        # Build index mapping multiple variants to each team
+        # Pass 1: Exact raw and normalized names ALWAYS take priority over variants/aliases
+        for t in teams:
+            t_name = t.get('team', '')
+            if not t_name:
+                continue
+            raw_k = t_name.lower().strip()
+            norm_k = normalize_name(t_name)
+            if raw_k and raw_k not in index:
+                index[raw_k] = t
+            if norm_k and norm_k not in index:
+                index[norm_k] = t
+
+        # Pass 2: Register non-exact morphological variants
         for t in teams:
             t_name = t.get('team', '')
             if not t_name:
@@ -121,9 +134,9 @@ def load_sdi_index(custom_path=None):
                     norm_full = normalize_name(full_name)
                     if norm_full in index:
                         target_rec = index[norm_full]
-                        # Always force-set the exact normalized short name (overrides ambiguous prior entries)
                         norm_short = normalize_name(short_name)
-                        index[norm_short] = target_rec
+                        if norm_short and norm_short not in index:
+                            index[norm_short] = target_rec
                         # For non-ambiguous extra keys, only add if not already present
                         for k in generate_team_keys(short_name):
                             if k != norm_short and k not in index:

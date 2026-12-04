@@ -155,9 +155,15 @@ def enrich_file(filepath):
     return enriched_sdi, enriched_creator, altitude_count
 
 def main():
-    target_files = glob.glob(os.path.join(BACKEND_DIR, "universal_predictions_*_v2.json"))
-    target_files += glob.glob(os.path.join(FRONTEND_DIR, "universal_predictions_*_v2.json"))
-    target_files += glob.glob(os.path.join(FRONTEND_DIR_ACTIONS, "universal_predictions_*_v2.json"))
+    import argparse
+    parser = argparse.ArgumentParser(description="Enrich prediction files with SDI, Creator, and Altitude tags.")
+    parser.add_argument("--date", type=str, help="Only enrich prediction file for YYYY-MM-DD")
+    args = parser.parse_args()
+
+    pattern = f"universal_predictions_{args.date}_v2.json" if args.date else "universal_predictions_*_v2.json"
+    target_files = glob.glob(os.path.join(BACKEND_DIR, pattern))
+    target_files += glob.glob(os.path.join(FRONTEND_DIR, pattern))
+    target_files += glob.glob(os.path.join(FRONTEND_DIR_ACTIONS, pattern))
     target_files = sorted(list(set(target_files)))
 
     print(f"Refreshing SDI, Creator, and Altitude tags across {len(target_files)} prediction files...")

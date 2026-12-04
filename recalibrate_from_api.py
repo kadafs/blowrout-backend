@@ -310,6 +310,8 @@ def calibrate_league(league_id, force_tier=None, verbose=True):
 
     if derived:
         cfg["hca_total_bump"] = derived["hca"]
+        if "hca_spread" in derived:
+            cfg["hca_spread_bump"] = derived["hca_spread"]
         cfg["pace_pivot"] = derived["pace_pivot"]
         cfg["eff_pivot"] = derived["eff_pivot"]
         cfg["regression_factor"] = derived["regression_factor"]

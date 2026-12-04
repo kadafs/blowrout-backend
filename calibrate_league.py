@@ -48,7 +48,8 @@ TIER_TEMPLATES = {
         "pace_pivot": 98.0,
         "eff_pivot": 113.0,
         "regression_factor": 0.96,
-        "hca_total_bump": 2.5,
+        "hca_total_bump": 0.0,
+        "hca_spread_bump": 2.5,
         "pace_delta_weight": 1.4,
         "eff_delta_weight": 0.75,
         "situational": {
@@ -65,7 +66,8 @@ TIER_TEMPLATES = {
         "pace_pivot": 78.0,
         "eff_pivot": 108.0,
         "regression_factor": 0.92,
-        "hca_total_bump": 3.5,
+        "hca_total_bump": 0.0,
+        "hca_spread_bump": 3.5,
         "pace_delta_weight": 1.1,
         "eff_delta_weight": 0.7,
         "situational": {
@@ -82,7 +84,8 @@ TIER_TEMPLATES = {
         "pace_pivot": 74.0,
         "eff_pivot": 105.0,
         "regression_factor": 0.88,
-        "hca_total_bump": 4.5,
+        "hca_total_bump": 0.0,
+        "hca_spread_bump": 4.0,
         "pace_delta_weight": 0.9,
         "eff_delta_weight": 0.65,
         "situational": {
@@ -99,7 +102,8 @@ TIER_TEMPLATES = {
         "pace_pivot": 70.0,
         "eff_pivot": 103.0,
         "regression_factor": 0.82,
-        "hca_total_bump": 5.5,
+        "hca_total_bump": 0.0,
+        "hca_spread_bump": 4.5,
         "pace_delta_weight": 0.7,
         "eff_delta_weight": 0.6,
         "situational": {
@@ -109,10 +113,33 @@ TIER_TEMPLATES = {
         },
         "thresholds": {"mode_a": 9.0, "mode_b": 5.0, "min_edge": 0.0},
     },
+    "ncaa": {
+        "_tier": "ncaa",
+        "_tier_desc": "NCAA Division I & II (Men & Women)",
+        "game_duration_mins": 40,
+        "pace_pivot": 70.5,
+        "eff_pivot": 107.0,
+        "regression_factor": 0.90,
+        "hca_total_bump": 0.0,
+        "hca_spread_bump": 3.5,
+        "pace_delta_weight": 1.0,
+        "eff_delta_weight": 0.7,
+        "situational": {
+            "b2b_penalty_single": -1.5,
+            "b2b_penalty_double": -3.0,
+            "fatigue_impact_cap": -4.0
+        },
+        "thresholds": {"mode_a": 7.0, "mode_b": 4.0, "min_edge": 0.0},
+    },
 }
 
 # Known league_id → tier mappings for well-known leagues
 KNOWN_TIER_MAP = {
+    # NCAA
+    116:   "ncaa",   # NCAA D1 Men
+    423:   "ncaa",   # NCAA D1 Women
+    9116:  "ncaa",   # NCAA D2 Men
+    9423:  "ncaa",   # NCAA D2 Women
     # Elite
     12:  "elite_pro",   # NBA
     117: "elite_pro",   # ACB Spain
@@ -216,26 +243,39 @@ def derive_params(games, league_id, league_name="Unknown"):
     margins = [g["margin"] for g in games]
 
     # --- HCA: mean home margin ---
-    hca = sum(margins) / n
-    # Clip to reasonable range
-    hca = max(0.5, min(8.0, hca))
+    # Home winning margin belongs strictly in hca_spread_bump; adding it to total points
+    # double-counts because team efficiencies already average home and away games.
+    raw_hca = sum(margins) / n
+    is_ncaa_lid = (
+        league_id in (116, 423, 9116, 9423)
+        or (isinstance(league_id, int) and (11600 <= league_id <= 11699 or 42300 <= league_id <= 42399))
+    )
+    hca = 0.0
+    hca_spread = max(1.5, min(4.5, raw_hca)) if is_ncaa_lid else max(0.5, min(6.0, raw_hca))
 
     # --- Scoring average (pace proxy) ---
     avg_total = sum(totals) / n
     std_total = math.sqrt(sum((t - avg_total) ** 2 for t in totals) / n)
 
     # --- Pace estimation ---
-    # Engine formula: avg_total = ((eff * pace) / 100) * 2
-    # Strategy: use tier template pace, back-derive eff from avg_total
-    # This ensures derived configs are dimensionally consistent with the engine
-    tier_name = KNOWN_TIER_MAP.get(league_id, "top_domestic")
+    # Prefer empirical box-score derived pace if present in adv_v2 matrix (prevents SRS/ADV scale mismatch)
+    tier_name = KNOWN_TIER_MAP.get(league_id, "ncaa" if is_ncaa_lid else "top_domestic")
     tier_pace = TIER_TEMPLATES[tier_name]["pace_pivot"]
+    adv_path = f"data/bball_stats_{league_id}_adv_v2.json"
+    if os.path.exists(adv_path):
+        try:
+            with open(adv_path, "r", encoding="utf-8") as af:
+                adv_data = json.load(af)
+            if adv_data.get("derived_pace_pivot"):
+                tier_pace = float(adv_data["derived_pace_pivot"])
+        except Exception:
+            pass
 
     # eff = (avg_total * 100) / (2 * pace)
     eff_pivot = (avg_total * 100) / (2 * tier_pace)
-    eff_pivot = max(90.0, min(140.0, eff_pivot))
+    eff_pivot = max(88.0, min(140.0, eff_pivot))
 
-    # Use tier pace as pace_pivot
+    # Use empirical/tier pace as pace_pivot
     pace_pivot = tier_pace
 
     # --- Regression factor: more data → trust more ---
@@ -244,7 +284,7 @@ def derive_params(games, league_id, league_name="Unknown"):
     regression_factor = min(0.90, 0.50 + 0.40 * (min(n, 100) / 100))
     regression_factor = round(regression_factor, 3)
 
-    return {
+    res = {
         "n_games": n,
         "avg_total": round(avg_total, 1),
         "std_total": round(std_total, 1),
@@ -253,6 +293,9 @@ def derive_params(games, league_id, league_name="Unknown"):
         "eff_pivot": round(eff_pivot, 1),
         "regression_factor": regression_factor,
     }
+    if hca_spread is not None:
+        res["hca_spread"] = round(hca_spread, 2)
+    return res
 
 
 def build_config(league_id, league_name, derived, tier_name):
@@ -278,6 +321,8 @@ def build_config(league_id, league_name, derived, tier_name):
     # Override with derived values if we have them
     if derived:
         config["hca_total_bump"]    = derived["hca"]
+        if "hca_spread" in derived:
+            config["hca_spread_bump"] = derived["hca_spread"]
         config["pace_pivot"]        = derived["pace_pivot"]
         config["eff_pivot"]         = derived["eff_pivot"]
         config["regression_factor"] = derived["regression_factor"]

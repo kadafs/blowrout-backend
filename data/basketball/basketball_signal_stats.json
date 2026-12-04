@@ -1,8 +1,8 @@
 {
-  "updated_at": "2026-12-04T11:05:10.847092",
+  "updated_at": "2026-12-04T17:09:00.568472",
   "scope": "MULTI_SEGMENT_CALIBRATED",
   "scope_description": "Empirically audited basketball performance benchmarks partitioned by league archetype",
-  "total_graded_games": 11923,
+  "total_graded_games": 11965,
   "baseline": {
     "moneyline_pct": 67.5,
     "under_model_pct": 57.0,
@@ -11,18 +11,18 @@
     "avg_market_delta": 0.2
   },
   "clash": {
-    "sample": 614,
-    "under_model_pct": 57.2,
-    "over_model_pct": 42.8,
+    "sample": 615,
+    "under_model_pct": 57.1,
+    "over_model_pct": 42.9,
     "avg_score_delta": -4.0,
-    "moneyline_pct": 63.7,
+    "moneyline_pct": 63.6,
     "sharp_over": {
-      "sample": 178,
-      "under_model_pct": 70.2,
-      "avg_score_delta": -10.0,
-      "mkt_sample": 178,
-      "under_mkt_pct": 47.2,
-      "avg_mkt_delta": 1.6
+      "sample": 179,
+      "under_model_pct": 69.8,
+      "avg_score_delta": -9.9,
+      "mkt_sample": 179,
+      "under_mkt_pct": 46.9,
+      "avg_mkt_delta": 1.7
     },
     "regular": {
       "sample": 436,
@@ -33,18 +33,18 @@
       "avg_mkt_delta": -1.3
     },
     "market_overall": {
-      "sample": 571,
-      "under_mkt_pct": 51.8,
+      "sample": 572,
+      "under_mkt_pct": 51.7,
       "avg_mkt_delta": -0.4
     }
   },
   "shootout": {
-    "sample": 275,
-    "over_model_pct": 33.1,
-    "under_model_pct": 66.9,
+    "sample": 277,
+    "over_model_pct": 33.2,
+    "under_model_pct": 66.8,
     "avg_score_delta": -5.9,
-    "moneyline_pct": 60.4,
-    "market_sample": 253,
+    "moneyline_pct": 60.6,
+    "market_sample": 255,
     "market_over_pct": 56.1,
     "market_under_pct": 43.5,
     "avg_market_delta": 2.6,
@@ -57,27 +57,27 @@
       "avg_mkt_delta": 3.0
     },
     "regular": {
-      "sample": 117,
+      "sample": 119,
       "over_model_pct": 50.4,
-      "avg_score_delta": 1.3,
-      "mkt_sample": 95,
+      "avg_score_delta": 1.2,
+      "mkt_sample": 97,
       "over_mkt_pct": 50.5,
       "avg_mkt_delta": 2.0
     }
   },
   "drag_down": {
-    "sample": 639,
-    "mkt_sample": 564,
-    "under_mkt_pct": 52.7,
-    "over_mkt_pct": 45.9,
+    "sample": 642,
+    "mkt_sample": 567,
+    "under_mkt_pct": 52.9,
+    "over_mkt_pct": 45.7,
     "avg_market_delta": -1.2,
-    "under_model_pct": 61.0,
-    "over_model_pct": 39.0,
+    "under_model_pct": 61.1,
+    "over_model_pct": 38.9,
     "avg_score_delta": -5.2,
     "moneyline_pct": 68.4
   },
   "smart_edge": {
-    "sample": 385,
+    "sample": 389,
     "under": {
       "sample": 152,
       "mkt_sample": 151,
@@ -100,10 +100,10 @@
       }
     },
     "over": {
-      "sample": 233,
-      "mkt_sample": 208,
-      "market_over_pct": 57.2,
-      "avg_market_delta": 5.3
+      "sample": 237,
+      "mkt_sample": 212,
+      "market_over_pct": 56.6,
+      "avg_market_delta": 5.1
     }
   },
   "league_warnings": {
@@ -677,6 +677,44 @@
       "league": "Basketligaen",
       "segment": "FIBA_CORE"
     },
+    "Kazakhstan — Higher League": {
+      "status": "WARNING",
+      "threshold_pct": 55.0,
+      "min_sample": 3,
+      "sample": 3,
+      "hits": 1,
+      "win_rate": 33.3,
+      "under_plays": 0,
+      "under_hits": 0,
+      "under_wr": null,
+      "over_plays": 3,
+      "over_hits": 1,
+      "over_wr": 33.3,
+      "net_units": -1.09,
+      "reason": "Pace Hazard: Smart Over hit rate is only 33.3% (1/3). Tactical half-court tempo limits offensive breakouts.",
+      "country": "Kazakhstan",
+      "league": "Higher League",
+      "segment": "FIBA_CORE"
+    },
+    "Higher League": {
+      "status": "WARNING",
+      "threshold_pct": 55.0,
+      "min_sample": 3,
+      "sample": 3,
+      "hits": 1,
+      "win_rate": 33.3,
+      "under_plays": 0,
+      "under_hits": 0,
+      "under_wr": null,
+      "over_plays": 3,
+      "over_hits": 1,
+      "over_wr": 33.3,
+      "net_units": -1.09,
+      "reason": "Pace Hazard: Smart Over hit rate is only 33.3% (1/3). Tactical half-court tempo limits offensive breakouts.",
+      "country": "Kazakhstan",
+      "league": "Higher League",
+      "segment": "FIBA_CORE"
+    },
     "USA — NCAA - Non-Conference": {
       "status": "WARNING",
       "threshold_pct": 55.0,
@@ -909,8 +947,8 @@
   "segments": {
     "FIBA_CORE": {
       "name": "FIBA Core (40m)",
-      "sample": 5916,
-      "market_sample": 5507,
+      "sample": 5939,
+      "market_sample": 5530,
       "under": {
         "sample": 152,
         "mkt_sample": 151,
@@ -933,10 +971,10 @@
         }
       },
       "over": {
-        "sample": 233,
-        "mkt_sample": 208,
-        "market_over_pct": 57.2,
-        "avg_market_delta": 5.3
+        "sample": 237,
+        "mkt_sample": 212,
+        "market_over_pct": 56.6,
+        "avg_market_delta": 5.1
       }
     },
     "NBA_MEN": {
@@ -973,7 +1011,7 @@
     },
     "NCAA_MEN": {
       "name": "NCAA Men (College)",
-      "sample": 1480,
+      "sample": 1481,
       "market_sample": 1032,
       "under": {
         "sample": 77,

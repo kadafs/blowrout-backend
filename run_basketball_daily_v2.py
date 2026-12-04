@@ -1542,9 +1542,13 @@ def main():
 
     FINISHED_STATUSES = {
         "Game Finished", "Final", "AOT", "FT", "After Over Time",
-        "Finished", "AWD", "Game Awarded", "Cancelled", "Game Cancelled", "Game Abandoned"
+        "Finished", "AWD", "Game Awarded", "Cancelled", "Game Cancelled",
+        "Game Abandoned", "Game Postponed", "Postponed", "PST",
+        "Interrupted", "Suspended",
     }
     IN_PLAY_STATUSES = {
+        "In Play", "LIVE", "Live", "In Progress",
+        "1st Half", "2nd Half", "1H", "2H",
         "Half Time", "Halftime", "HT", "Break Time", "Over Time", "OT",
         "Quarter 1", "Quarter 2", "Quarter 3", "Quarter 4",
         "1st Quarter", "2nd Quarter", "3rd Quarter", "4th Quarter",

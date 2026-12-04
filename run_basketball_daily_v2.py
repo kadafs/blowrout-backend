@@ -458,10 +458,25 @@ def load_json(path):
         return json.load(f)
 
 
+def _canonical_standings_key(lid) -> str:
+    try:
+        li = int(lid)
+        if 11600 <= li <= 11699:
+            return "116"
+        if 42300 <= li <= 42399:
+            return "423"
+    except (TypeError, ValueError):
+        pass
+    return str(lid)
+
+
 def save_json(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2)
+        if "universal_predictions_" in os.path.basename(path):
+            json.dump(data, f, separators=(",", ":"), ensure_ascii=False)
+        else:
+            json.dump(data, f, indent=2)
 
 
 # ------------------------------------------------------------------
@@ -1508,6 +1523,7 @@ def main():
     total_games_today = sum(l.get("game_count", 0) for l in leagues)
 
     all_predictions = []
+    standings_by_league = {}
     total_predicted = 0
     total_skipped   = 0
     skipped_issues  = []
@@ -1782,18 +1798,20 @@ def main():
                     for t in res.get("trace", []):
                         print(f"        > {t}")
 
-                # Optimized Match Center Data
+                # Optimized Match Center Data (store standings once per league at top level to avoid 50-130MB per-game duplication)
                 h2h = []
                 recentH = []
                 recentA = []
-                league_standings_data = None
-                
+
                 if args.match_center:
                     mc_data = build_live_match_center(lid, lname, season, home, away, home_id=home_id, away_id=away_id, ref_date=date_str)
                     h2h = mc_data.get("h2h", [])
                     recentH = mc_data.get("recentH", [])
                     recentA = mc_data.get("recentA", [])
-                    league_standings_data = mc_data.get("full_standings", [])
+                    ls_data = mc_data.get("full_standings", [])
+                    s_key = _canonical_standings_key(lid)
+                    if ls_data and s_key not in standings_by_league:
+                        standings_by_league[s_key] = ls_data
                 
                 _, sA = find_team(away, active_stats)
                 if not sA and stats_srs:
@@ -2123,7 +2141,6 @@ def main():
                         "h2h": h2h,
                         "recentH": recentH,
                         "recentA": recentA,
-                        "full_standings": league_standings_data,
                         "statsH": {
                             "played": sH.get("current_season_games") if (sH and sH.get("current_season_games") is not None) else (sH.get("played", sH.get("games_played", 0)) if sH else 0),
                             "current_season_games": sH.get("current_season_games") if (sH and sH.get("current_season_games") is not None) else (sH.get("played", sH.get("games_played", 0)) if sH else 0),
@@ -2218,10 +2235,17 @@ def main():
                 "date": date_str,
                 "mode": args.mode,
                 "total_predictions": len(all_predictions),
+                "standings_by_league": standings_by_league,
                 "predictions": all_predictions,
             })
             print(f"\n  Saved -> {out_path} ({len(all_predictions)} predictions)")
         else:
+            # Merge existing top-level standings and migrate any legacy inline per-game full_standings
+            merged_standings = dict(existing_data.get("standings_by_league") or {})
+            for sk, sv in standings_by_league.items():
+                if sv:
+                    merged_standings[sk] = sv
+
             # In-place update preserving exact list order, scores, grades, and top-level summaries
             new_preds_by_key = {
                 ((p.get("home_team") or "").strip().lower(), (p.get("away_team") or "").strip().lower()): p
@@ -2235,6 +2259,14 @@ def main():
 
             has_new_ncaa_d1 = any(str(x.get("game_id") or "").startswith("ncaa_d1_") for x in all_predictions)
             for p in existing_preds:
+                # Strip legacy inline full_standings if present (hoist once into standings_by_league)
+                mc_old = p.get("match_center")
+                if isinstance(mc_old, dict) and "full_standings" in mc_old:
+                    old_fs = mc_old.pop("full_standings", None)
+                    sk = _canonical_standings_key(p.get("league_id"))
+                    if old_fs and sk not in merged_standings:
+                        merged_standings[sk] = old_fs
+
                 k = ((p.get("home_team") or "").strip().lower(), (p.get("away_team") or "").strip().lower())
                 gid = p.get("game_id")
 
@@ -2266,6 +2298,7 @@ def main():
                     final_preds.append(p_new)
 
             existing_data["predictions"] = final_preds
+            existing_data["standings_by_league"] = merged_standings
             existing_data["total_predictions"] = len(final_preds)
             existing_data["date"] = date_str
             existing_data["mode"] = args.mode

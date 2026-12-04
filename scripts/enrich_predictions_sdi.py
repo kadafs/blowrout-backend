@@ -139,7 +139,7 @@ def enrich_file(filepath):
     for attempt in range(3):
         try:
             with open(tmp_path, "w", encoding="utf-8") as fp:
-                json.dump(data, fp, indent=2, ensure_ascii=False)
+                json.dump(data, fp, separators=(",", ":"), ensure_ascii=False)
             os.replace(tmp_path, filepath)
             break
         except Exception as e:

@@ -53,7 +53,7 @@ def load_predictions(date: str) -> dict:
 def save_predictions(date: str, data: dict) -> None:
     path = predictions_path(date)
     with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
+        json.dump(data, f, separators=(",", ":"), ensure_ascii=False)
     print(f"  Saved → {path}")
 
 def fetch_fixtures_for_date(date: str) -> list:

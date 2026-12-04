@@ -260,12 +260,19 @@ def main():
     if args.days > 0 and API_KEY:
         api_games = fetch_recent_finished_games(days=args.days)
 
-    # Merge into game_lookup
+    # Merge into game_lookup (exclude NCAA D1 116/423; handled natively via ncaa-api + build_ncaa_sdi)
     game_lookup = {}
     for g in mc_games.values():
+        if g.get("league_id") in (116, 423):
+            continue
         game_lookup[g["id"]] = g
 
+    non_ncaa_api_games = []
     for g in api_games:
+        lid = g.get("league", {}).get("id")
+        if lid in (116, 423):
+            continue
+        non_ncaa_api_games.append(g)
         game_lookup[g["id"]] = {
             "id": g["id"],
             "home_id": g["teams"]["home"]["id"],
@@ -274,7 +281,7 @@ def main():
             "away_id": g["teams"]["away"]["id"],
             "away_name": g["teams"]["away"]["name"],
             "away_score": g["scores"]["away"]["total"] or 0,
-            "league_id": g.get("league", {}).get("id"),
+            "league_id": lid,
             "league_name": g.get("league", {}).get("name", "Unknown"),
         }
 
@@ -286,8 +293,8 @@ def main():
         if missing_gids:
             print(f"  Fetching missing boxscores for {len(missing_gids)} games...")
             get_all_boxscores([{"id": gid} for gid in missing_gids], cached_boxscores)
-    elif api_games:
-        get_all_boxscores(api_games, cached_boxscores)
+    elif non_ncaa_api_games:
+        get_all_boxscores(non_ncaa_api_games, cached_boxscores)
 
     all_boxscores = cached_boxscores
 

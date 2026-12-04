@@ -97,6 +97,9 @@ def main():
         league_id = game.get("league", {}).get("id")
         if not league_id or league_id not in tracked_league_ids:
             continue
+        # NCAA D1 (116 Men / 423 Women) is owned by fetch_ncaa_d1.py via ncaa-api
+        if league_id in (116, 423):
+            continue
 
         teams = game.get("teams", {})
         scores = game.get("scores", {})

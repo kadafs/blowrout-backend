@@ -88,13 +88,23 @@ def _find_league_files(league_id, league_name=None):
                     break
                     
     files_to_check = []
+    try:
+        lid_i = int(league_id)
+        if lid_i == 116 or 11600 <= lid_i <= 11699:
+            files_to_check.append("data/historical/ncaa_d1_116.json")
+        elif lid_i == 423 or 42300 <= lid_i <= 42399:
+            files_to_check.append("data/historical/ncaa_d1_423.json")
+    except (TypeError, ValueError):
+        pass
+
     if target_slug:
         files_to_check.append(f"data/historical/proballers_{target_slug}.json")
         files_to_check.append(f"data/historical/flashscore_{target_slug}.json")
         files_to_check.append(f"data/historical/proballers_{target_slug.replace('_', '-')}.json")
         files_to_check.append(f"data/historical/flashscore_{target_slug.replace('_', '-')}.json")
         
-    # Also check the raw API backup & NCAA D2 files
+    # Also check the raw API backup & NCAA D1/D2 files
+    files_to_check.append(f"data/historical/ncaa_d1_{league_id}.json")
     files_to_check.append(f"data/historical/api_basketball_{league_id}.json")
     files_to_check.append(f"data/historical/ncaa_d2_{league_id}.json")
     

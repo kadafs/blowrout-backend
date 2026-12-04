@@ -34,7 +34,13 @@ def main():
     a_files = glob.glob("data/historical/api_basketball_*.json")
     n_files = glob.glob("data/historical/nbl1_official_*.json")
     d2_files = glob.glob("data/historical/ncaa_d2_*.json")
-    historical_files = f_files + p_files + a_files + n_files + d2_files
+    d1_files = glob.glob("data/historical/ncaa_d1_*.json")
+    has_ncaa_d1 = {
+        int(os.path.basename(p).replace("ncaa_d1_", "").replace(".json", ""))
+        for p in d1_files
+        if os.path.basename(p).replace("ncaa_d1_", "").replace(".json", "").isdigit()
+    }
+    historical_files = f_files + p_files + a_files + n_files + d2_files + d1_files
 
     # 3. Use dynamic season detection per league based on schedule gaps (>75 days)
     # Removed the hardcoded August cutoff to support global summer/winter leagues
@@ -44,7 +50,15 @@ def main():
 
     for hf in historical_files:
         basename = os.path.basename(hf) 
-        slug = basename.replace("flashscore_", "").replace("proballers_", "").replace("api_basketball_", "").replace("nbl1_official_", "").replace("ncaa_d2_", "").replace(".json", "")
+        slug = (
+            basename.replace("flashscore_", "")
+            .replace("proballers_", "")
+            .replace("api_basketball_", "")
+            .replace("nbl1_official_", "")
+            .replace("ncaa_d2_", "")
+            .replace("ncaa_d1_", "")
+            .replace(".json", "")
+        )
         
         if slug.isdigit():
             league_id = int(slug)
@@ -55,6 +69,10 @@ def main():
             league_id = slug_map.get(slug.replace("-", "_"))
             if not league_id:
                 continue
+
+        # Prefer pure ncaa-api D1 archive over legacy API-Basketball / Proballers D1 files
+        if league_id in has_ncaa_d1 and not basename.startswith("ncaa_d1_"):
+            continue
 
         try:
             with open(hf, "r", encoding="utf-8") as f:

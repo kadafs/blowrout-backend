@@ -618,7 +618,13 @@ def process_leagues(target_league_id=None):
     a_files = glob.glob("data/historical/api_basketball_*.json")
     n_files = glob.glob("data/historical/nbl1_official_*.json")
     d2_files = glob.glob("data/historical/ncaa_d2_*.json")
-    historical_files = f_files + p_files + a_files + n_files + d2_files
+    d1_files = glob.glob("data/historical/ncaa_d1_*.json")
+    has_ncaa_d1 = {
+        int(os.path.basename(p).replace("ncaa_d1_", "").replace(".json", ""))
+        for p in d1_files
+        if os.path.basename(p).replace("ncaa_d1_", "").replace(".json", "").isdigit()
+    }
+    historical_files = f_files + p_files + a_files + n_files + d2_files + d1_files
     os.makedirs("data/team_stats", exist_ok=True)
     
     # League Aliases: Ensure specific IDs inherit data from related slugs/IDs
@@ -635,7 +641,15 @@ def process_leagues(target_league_id=None):
     
     for hf in historical_files:
         basename = os.path.basename(hf) 
-        slug = basename.replace("flashscore_", "").replace("proballers_", "").replace("api_basketball_", "").replace("nbl1_official_", "").replace("ncaa_d2_", "").replace(".json", "")
+        slug = (
+            basename.replace("flashscore_", "")
+            .replace("proballers_", "")
+            .replace("api_basketball_", "")
+            .replace("nbl1_official_", "")
+            .replace("ncaa_d2_", "")
+            .replace("ncaa_d1_", "")
+            .replace(".json", "")
+        )
         
         if slug.isdigit():
             league_id = int(slug)
@@ -646,6 +660,10 @@ def process_leagues(target_league_id=None):
             if not league_id:
                 print(f"Skipping {slug} - mapping ID not found in league_slug_map.json.")
                 continue
+
+        # Prefer pure ncaa-api D1 archive over legacy API-Basketball / Proballers D1 files
+        if league_id in has_ncaa_d1 and not basename.startswith("ncaa_d1_"):
+            continue
             
         try:
             with open(hf, encoding="utf-8") as f:
@@ -679,6 +697,11 @@ def process_leagues(target_league_id=None):
                 lid = entry.get("league_id")
                 if not lid:
                     continue
+                if isinstance(lid, int):
+                    if 116 in has_ncaa_d1 and (lid == 116 or 11600 <= lid <= 11699):
+                        continue
+                    if 423 in has_ncaa_d1 and (lid == 423 or 42300 <= lid <= 42399):
+                        continue
                 for g in entry.get("games", []):
                     hs = g.get("home_score")
                     as_ = g.get("away_score")
@@ -1101,7 +1124,7 @@ def process_leagues(target_league_id=None):
         with open(f"data/bball_stats_{league_id}_srs_v2.json", "w", encoding="utf-8") as f:
             json.dump(payload_srs, f, indent=4)
 
-        if not is_early_season and len(output_stats) > 0 and not (str(league_id) in ("9116", "9423") and cur_year == 2026):
+        if not is_early_season and len(output_stats) > 0 and not (str(league_id) in ("116", "423", "9116", "9423") and cur_year == 2026):
             with open(f"data/bball_stats_{league_id}_prior_srs.json", "w", encoding="utf-8") as f:
                 json.dump(payload_srs, f, indent=4)
 

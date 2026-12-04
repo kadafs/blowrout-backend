@@ -40,12 +40,17 @@ from core.sdi_lookup import load_sdi_index, get_sdi_record
 from core.odds_client import fetch_game_odds
 from core.mismatch_detector import detect_mismatch
 from core.ncaa_conference_resolver import resolve_ncaa_conference, is_ncaa_league, get_api_league_id
-from core.ncaa_d2_client import (
+from core.ncaa_api_client import (
+    NCAA_D1_LEAGUE_IDS,
+    NCAA_D1_MEN_LID,
+    NCAA_D1_WOMEN_LID,
     NCAA_D2_LEAGUE_IDS,
     NCAA_D2_MEN_LID,
     NCAA_D2_WOMEN_LID,
-    fetch_d2_scoreboard,
+    fetch_ncaa_scoreboard,
+    is_ncaa_api_game_id,
 )
+from core.ncaa_odds_matcher import match_odds_game_id
 
 if sys.platform == "win32":
     try:
@@ -511,15 +516,79 @@ def partition_ncaa_leagues(leagues_summary):
     return new_summary
 
 
-def _build_d2_league_entries(date_str):
-    """Fetch today's NCAA D2 Men (9116) & Women (9423) fixtures via ncaa-api."""
+def _build_ncaa_league_entries(date_str, api_d1_games_by_lid=None):
+    """
+    Fetch today's NCAA D1 (116/423 -> conference partitions 116xx/423xx) and
+    NCAA D2 (9116/9423) fixtures via ncaa-api. When `api_d1_games_by_lid` is
+    provided ({116: [...], 423: [...]}), attaches `odds_game_id` to matched D1
+    fixtures so live Pinnacle/Bet365 odds continue resolving cleanly.
+    """
+    from collections import defaultdict
+
     season = f"{int(date_str[:4]) - (1 if int(date_str[5:7]) < 7 else 0)}-{int(date_str[:4]) + (0 if int(date_str[5:7]) < 7 else 1)}"
+    api_d1_games_by_lid = api_d1_games_by_lid or {}
     entries = []
+
+    # 1. NCAA Division I (partitioned by official conferenceSeo -> 11600-11631 / 42300-42331)
+    d1_by_conf = defaultdict(list)
+    for div, parent_lid, base_name in [
+        ("men", NCAA_D1_MEN_LID, "NCAA"),
+        ("women", NCAA_D1_WOMEN_LID, "NCAA Women"),
+    ]:
+        games = fetch_ncaa_scoreboard(date_str, division=div, level="d1")
+        if not games:
+            continue
+        is_women = (div == "women")
+        api_pool = api_d1_games_by_lid.get(parent_lid, [])
+        odds_matched = 0
+        for g in games:
+            c_lid, c_lname, _ = resolve_ncaa_conference(
+                g["home_id"],
+                g["home"],
+                g["away_id"],
+                g["away"],
+                is_women=is_women,
+                upstream_lid=parent_lid,
+                home_conf_seo=g.get("home_conf_seo"),
+                away_conf_seo=g.get("away_conf_seo"),
+            )
+            odds_gid = match_odds_game_id(g["home"], g["away"], api_pool) if api_pool else None
+            if odds_gid is not None:
+                odds_matched += 1
+            d1_by_conf[(c_lid, c_lname)].append({
+                "id": g["id"],
+                "home": g["home"],
+                "away": g["away"],
+                "home_id": g["home_id"],
+                "away_id": g["away_id"],
+                "home_score": g["home_score"],
+                "away_score": g["away_score"],
+                "time": g["time"],
+                "status": g["status"],
+                "stage": g["stage"],
+                **({"odds_game_id": odds_gid} if odds_gid is not None else {}),
+            })
+        print(
+            f"  [NCAA D1] Added {len(games)} {base_name} fixtures via ncaa-api"
+            + (f" ({odds_matched}/{len(games)} matched to API-Sports odds IDs)." if api_pool else ".")
+        )
+
+    for (c_lid, c_lname), conf_games in sorted(d1_by_conf.items(), key=lambda x: (x[0][0], x[0][1])):
+        entries.append({
+            "league_id": c_lid,
+            "league_name": c_lname,
+            "country": "USA",
+            "season": season,
+            "game_count": len(conf_games),
+            "games": conf_games,
+        })
+
+    # 2. NCAA Division II (9116 / 9423)
     for div, lid, lname in [
         ("men", NCAA_D2_MEN_LID, "NCAA Division II"),
         ("women", NCAA_D2_WOMEN_LID, "NCAA Division II Women"),
     ]:
-        games = fetch_d2_scoreboard(date_str, division=div)
+        games = fetch_ncaa_scoreboard(date_str, division=div, level="d2")
         if not games:
             continue
         formatted = [
@@ -543,12 +612,21 @@ def _build_d2_league_entries(date_str):
             "games": formatted,
         })
         print(f"  [NCAA D2] Added {len(formatted)} {lname} fixtures (league {lid}).")
+
     return entries
+
+
+def _is_d1_league_id(lid) -> bool:
+    try:
+        li = int(lid)
+        return li in (116, 423) or (11600 <= li <= 11699) or (42300 <= li <= 42399)
+    except (TypeError, ValueError):
+        return False
 
 
 def fetch_today_fixtures(date_str, refresh=False):
     """
-    Returns all games for today from api-basketball.com + NCAA D2 (ncaa-api).
+    Returns all games for today from api-basketball.com + NCAA D1/D2 (ncaa-api).
     Uses cached file if available and refresh=False.
     """
     cache_path = f"data/api_basketball_today_{date_str}.json"
@@ -558,14 +636,37 @@ def fetch_today_fixtures(date_str, refresh=False):
         data = load_json(cache_path)
         cached = data.get("leagues_summary", [])
         if cached:
-            # Backfill D2 into existing daily cache if not yet present
-            if not any(l.get("league_id") in NCAA_D2_LEAGUE_IDS for l in cached):
-                d2_entries = _build_d2_league_entries(date_str)
-                if d2_entries:
-                    cached = cached + d2_entries
-                    data["leagues_summary"] = cached
-                    data["total_games"] = sum(l.get("game_count", len(l.get("games", []))) for l in cached)
-                    save_json(cache_path, data)
+            has_d2 = any(l.get("league_id") in NCAA_D2_LEAGUE_IDS for l in cached)
+            d1_games_in_cache = [
+                g for l in cached if _is_d1_league_id(l.get("league_id")) for g in l.get("games", [])
+            ]
+            d1_needs_migration = (not d1_games_in_cache) or any(
+                not str(g.get("id") or "").startswith("ncaa_d1_") for g in d1_games_in_cache
+            )
+            if (not has_d2) or d1_needs_migration:
+                api_d1_games_by_lid = {NCAA_D1_MEN_LID: [], NCAA_D1_WOMEN_LID: []}
+                for l in cached:
+                    li = l.get("league_id")
+                    if not _is_d1_league_id(li):
+                        continue
+                    parent = NCAA_D1_WOMEN_LID if (li == 423 or (42300 <= int(li) <= 42399)) else NCAA_D1_MEN_LID
+                    for g in l.get("games", []):
+                        api_gid = g.get("odds_game_id") if str(g.get("id") or "").startswith("ncaa_d1_") else g.get("id")
+                        if api_gid is not None and str(api_gid).isdigit():
+                            api_d1_games_by_lid[parent].append({
+                                "id": int(api_gid),
+                                "home": g.get("home", ""),
+                                "away": g.get("away", ""),
+                            })
+                kept = [
+                    l for l in cached
+                    if not _is_d1_league_id(l.get("league_id")) and l.get("league_id") not in NCAA_D2_LEAGUE_IDS
+                ]
+                ncaa_entries = _build_ncaa_league_entries(date_str, api_d1_games_by_lid=api_d1_games_by_lid)
+                cached = kept + ncaa_entries
+                data["leagues_summary"] = cached
+                data["total_games"] = sum(l.get("game_count", len(l.get("games", []))) for l in cached)
+                save_json(cache_path, data)
             return partition_ncaa_leagues(cached)
         return []
 
@@ -596,6 +697,7 @@ def fetch_today_fixtures(date_str, refresh=False):
 
     from collections import defaultdict
     by_league = defaultdict(list)
+    api_d1_games_by_lid = {NCAA_D1_MEN_LID: [], NCAA_D1_WOMEN_LID: []}
     for game in all_games:
         league = game.get("league", {})
         lid    = league.get("id")
@@ -609,10 +711,15 @@ def fetch_today_fixtures(date_str, refresh=False):
         home_id = game.get("teams", {}).get("home", {}).get("id")
         away_id = game.get("teams", {}).get("away", {}).get("id")
 
-        if lid == 116:
-            lid, lname, _ = resolve_ncaa_conference(home_id, home, away_id, away, is_women=False, upstream_lid=116)
-        elif lid == 423:
-            lid, lname, _ = resolve_ncaa_conference(home_id, home, away_id, away, is_women=True, upstream_lid=423)
+        if lid in (116, 423):
+            # Preserve API-Sports numeric game_id strictly for live sportsbook /odds lookup;
+            # actual D1 fixtures, team names, conferences, and scores come from ncaa-api below.
+            api_d1_games_by_lid[lid].append({
+                "id": game.get("id"),
+                "home": home,
+                "away": away,
+            })
+            continue
 
         by_league[(lid, lname, country, season)].append({
             "id": game.get("id"),
@@ -634,11 +741,11 @@ def fetch_today_fixtures(date_str, refresh=False):
         sorted(by_league.items(), key=lambda x: x[0][1])
     ]
 
-    d2_entries = _build_d2_league_entries(date_str)
-    if d2_entries:
-        leagues_summary.extend(d2_entries)
-        total += sum(e["game_count"] for e in d2_entries)
+    ncaa_entries = _build_ncaa_league_entries(date_str, api_d1_games_by_lid=api_d1_games_by_lid)
+    if ncaa_entries:
+        leagues_summary.extend(ncaa_entries)
 
+    total = sum(e.get("game_count", len(e.get("games", []))) for e in leagues_summary)
     out = {"date": date_str, "total_games": total, "leagues_summary": leagues_summary}
     save_json(cache_path, out)
     return leagues_summary
@@ -734,14 +841,10 @@ def get_advanced_stats(league_id, season=None):
     candidates = []
     try:
         lid_int = int(league_id)
-        if lid_int == 11600:
-            candidates.extend(["data/bball_stats_116_adv_v2.json", "data/bball_stats_116_adv.json"])
-        elif lid_int == 42300:
-            candidates.extend(["data/bball_stats_423_adv_v2.json", "data/bball_stats_423_adv.json"])
-        elif 11600 <= lid_int <= 11699:
-            candidates.extend([f"data/bball_stats_{league_id}_adv_v2.json", "data/bball_stats_116_adv_v2.json"])
+        if 11600 <= lid_int <= 11699:
+            candidates.extend(["data/bball_stats_116_adv_v2.json", f"data/bball_stats_{league_id}_adv_v2.json", "data/bball_stats_116_adv.json"])
         elif 42300 <= lid_int <= 42399:
-            candidates.extend([f"data/bball_stats_{league_id}_adv_v2.json", "data/bball_stats_423_adv_v2.json"])
+            candidates.extend(["data/bball_stats_423_adv_v2.json", f"data/bball_stats_{league_id}_adv_v2.json", "data/bball_stats_423_adv.json"])
     except Exception:
         pass
     candidates.extend([
@@ -790,14 +893,10 @@ def get_srs_stats(league_id, season, refresh=False):
     srs_candidates = []
     try:
         lid_int = int(league_id)
-        if lid_int == 11600:
-            srs_candidates.extend(["data/bball_stats_116_srs_v2.json", "data/bball_stats_116_srs.json"])
-        elif lid_int == 42300:
-            srs_candidates.extend(["data/bball_stats_423_srs_v2.json", "data/bball_stats_423_srs.json"])
-        elif 11600 <= lid_int <= 11699:
-            srs_candidates.extend([f"data/bball_stats_{league_id}_srs_v2.json", "data/bball_stats_116_srs_v2.json"])
+        if 11600 <= lid_int <= 11699:
+            srs_candidates.extend(["data/bball_stats_116_srs_v2.json", f"data/bball_stats_{league_id}_srs_v2.json", "data/bball_stats_116_srs.json"])
         elif 42300 <= lid_int <= 42399:
-            srs_candidates.extend([f"data/bball_stats_{league_id}_srs_v2.json", "data/bball_stats_423_srs_v2.json"])
+            srs_candidates.extend(["data/bball_stats_423_srs_v2.json", f"data/bball_stats_{league_id}_srs_v2.json", "data/bball_stats_423_srs.json"])
     except Exception:
         pass
     srs_candidates.extend([
@@ -1553,9 +1652,12 @@ def main():
             home_id = game.get("home_id")
             gid = game.get("id")
 
-            # Fetch live market odds (skip API-Sports lookup for NCAA D2 games)
+            # Fetch live market odds:
+            # - Skip API-Sports lookup for NCAA D2 games (9116/9423)
+            # - For NCAA D1 games on ncaa-api (ncaa_d1_*), use matched API-Sports `odds_game_id` if available
             is_d2_game = (lid in NCAA_D2_LEAGUE_IDS) or str(gid or "").startswith("ncaa_d2_")
-            odds_info = fetch_game_odds(gid, session_cache=odds_cache) if (gid and not is_d2_game) else {"has_live_odds": False}
+            odds_gid = game.get("odds_game_id") if is_ncaa_api_game_id(gid) else gid
+            odds_info = fetch_game_odds(odds_gid, session_cache=odds_cache) if (odds_gid and not is_d2_game) else {"has_live_odds": False}
             live_market = odds_info.get("market_total") if odds_info.get("has_live_odds") else None
 
             best_pass = None
@@ -1746,9 +1848,18 @@ def main():
                             else:
                                 shootout_trigger = "SHOOTOUT"
 
-                # Star Dependency Index (SDI) lookup
-                sdi_h = get_sdi_record(home, sdi_index) if sdi_index else None
-                sdi_a = get_sdi_record(away, sdi_index) if sdi_index else None
+                # Star Dependency Index (SDI) lookup (strictly gender-separated for NCAA Women)
+                lid_int = int(lid) if str(lid).isdigit() else 0
+                is_ncaa_women = (lid_int in (423, 9423)) or (42300 <= lid_int <= 42399)
+                if sdi_index:
+                    if is_ncaa_women:
+                        sdi_h = get_sdi_record(f"{home} W", sdi_index)
+                        sdi_a = get_sdi_record(f"{away} W", sdi_index)
+                    else:
+                        sdi_h = get_sdi_record(home, sdi_index)
+                        sdi_a = get_sdi_record(away, sdi_index)
+                else:
+                    sdi_h, sdi_a = None, None
 
                 # Drag-Down Under Detection
                 is_drag_down = False
@@ -2118,6 +2229,7 @@ def main():
             applied_keys = set()
             applied_gids = set()
 
+            has_new_ncaa_d1 = any(str(x.get("game_id") or "").startswith("ncaa_d1_") for x in all_predictions)
             for p in existing_preds:
                 k = ((p.get("home_team") or "").strip().lower(), (p.get("away_team") or "").strip().lower())
                 gid = p.get("game_id")
@@ -2127,6 +2239,10 @@ def main():
                     final_preds.append(p)
                     applied_keys.add(k)
                     if gid: applied_gids.add(gid)
+                    continue
+
+                # Drop superseded pre-migration API-Sports D1 entries when ncaa_d1_* D1 run is present
+                if has_new_ncaa_d1 and _is_d1_league_id(p.get("league_id")) and not str(gid or "").startswith("ncaa_d1_"):
                     continue
 
                 # If new prediction exists for this upcoming unstarted game, update it!

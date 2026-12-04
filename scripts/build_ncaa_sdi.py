@@ -26,23 +26,29 @@ def clean_player_name(raw_name):
     return raw_name.strip()
 
 def build_ncaa_sdi():
-    # Scan all Proballers & NCAA D2 historical boxscore files
+    # Scan all Proballers & NCAA D1/D2 historical boxscore files
     files = sorted(
         glob.glob(os.path.join(HISTORICAL_DIR, "proballers_*.json"))
+        + glob.glob(os.path.join(HISTORICAL_DIR, "ncaa_d1_*.json"))
         + glob.glob(os.path.join(HISTORICAL_DIR, "ncaa_d2_*.json"))
     )
     if not files:
-        print(f"Warning: No proballers_*.json or ncaa_d2_*.json files found in {HISTORICAL_DIR}.")
+        print(f"Warning: No proballers_*.json, ncaa_d1_*.json, or ncaa_d2_*.json files found in {HISTORICAL_DIR}.")
         return
 
+    has_d1_men = any(os.path.basename(p) == "ncaa_d1_116.json" for p in files)
     all_games = []
     for fpath in files:
         try:
+            bname = os.path.basename(fpath)
+            if has_d1_men and bname == "proballers_ncaa.json":
+                print(f"Skipping legacy {bname} (superseded by ncaa_d1_116.json).")
+                continue
             with open(fpath, "r", encoding="utf-8") as f:
                 games = json.load(f)
                 if isinstance(games, list):
-                    is_d2_women = os.path.basename(fpath) == "ncaa_d2_9423.json"
-                    if is_d2_women:
+                    is_ncaa_women = bname in ("ncaa_d1_423.json", "ncaa_d2_9423.json")
+                    if is_ncaa_women:
                         for g in games:
                             g = dict(g)
                             if g.get("home_team") and not str(g["home_team"]).endswith(" W"):

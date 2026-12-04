@@ -50,6 +50,7 @@ jobs:
           
           echo "--- 1. Fetching recent results ---"
           python auto_update_historical.py $DATE_FLAG
+          python fetch_ncaa_d1.py $DATE_FLAG --days 3 || true
           python fetch_ncaa_d2.py $DATE_FLAG --days 3 || true
           
           echo "--- 1b. Calculating Star Dependency Index (SDI) & Merging Proballers NCAA ---"
@@ -61,6 +62,8 @@ jobs:
           if [ "$DAY_OF_MONTH" = "01" ] || [ "$DAY_OF_MONTH" = "15" ] || [ "$FORCE_CALIBRATE" = "true" ]; then
             echo "--- 2. Rebuilding Pace/Eff Pivots (V2) ---"
             python recalibrate_from_api.py --active
+            python calibrate_from_local_v2.py --league_id 116 || true
+            python calibrate_from_local_v2.py --league_id 423 || true
             python calibrate_from_local_v2.py --league_id 9116 || true
             python calibrate_from_local_v2.py --league_id 9423 || true
           else

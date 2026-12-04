@@ -243,6 +243,9 @@ def derive_conference_metrics(games, pace_pivot=None, is_non_conf=False, target_
 
 
 def calibrate_all_ncaa():
+    if "--force-api" not in sys.argv:
+        print("[Blocked] NCAA D1 calibration now runs via calibrate_from_local_v2.py (ncaa-api). Pass --force-api to override.")
+        return
     print("=" * 80)
     print("       OFFICIAL NCAA API LEAGUE & CONFERENCE CALIBRATION")
     print("=" * 80)

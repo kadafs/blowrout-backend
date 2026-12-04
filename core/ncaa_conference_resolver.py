@@ -15,6 +15,40 @@ import re
 
 _NCAA_CONFERENCES_CACHE = None
 
+CONF_SEO_TO_NAME = {
+    "asun": "ASUN",
+    "america-east": "America East",
+    "american": "American Conference",
+    "atlantic-10": "Atlantic 10",
+    "acc": "Atlantic Coast",
+    "big-12": "Big 12",
+    "big-east": "Big East",
+    "big-sky": "Big Sky",
+    "big-south": "Big South",
+    "big-ten": "Big Ten",
+    "big-west": "Big West",
+    "caa": "Coastal Athletic Association",
+    "cusa": "Conference USA",
+    "horizon": "Horizon League",
+    "ivy-league": "Ivy League",
+    "metro": "Metro Atlantic Athletic",
+    "mac": "Mid-American",
+    "meac": "Mid-Eastern Athletic",
+    "mvc": "Missouri Valley",
+    "mountain-west": "Mountain West",
+    "nec": "Northeast",
+    "ovc": "Ohio Valley",
+    "patriot": "Patriot League",
+    "sec": "Southeastern",
+    "socon": "Southern",
+    "southland": "Southland",
+    "swac": "Southwestern Athletic",
+    "summit-league": "Summit League",
+    "sun-belt": "Sun Belt",
+    "wcc": "West Coast",
+    "wac": "Western Athletic",
+}
+
 def _load_conferences_cache():
     global _NCAA_CONFERENCES_CACHE
     if _NCAA_CONFERENCES_CACHE is not None:
@@ -112,7 +146,16 @@ def lookup_team_conference(team_id=None, team_name=None):
     return None
 
 
-def resolve_ncaa_conference(home_id, home_name, away_id, away_name, is_women=None, upstream_lid=None):
+def resolve_ncaa_conference(
+    home_id,
+    home_name,
+    away_id,
+    away_name,
+    is_women=None,
+    upstream_lid=None,
+    home_conf_seo=None,
+    away_conf_seo=None,
+):
     """
     Given NCAA home and away teams, determine whether this is an intra-conference matchup
     (e.g., Villanova vs UConn -> NCAA - Big East, league_id 11607)
@@ -130,8 +173,18 @@ def resolve_ncaa_conference(home_id, home_name, away_id, away_name, is_women=Non
     if is_women is None:
         is_women = is_women_matchup(home_name, away_name, league_id=upstream_lid)
 
-    home_conf = lookup_team_conference(home_id, home_name)
-    away_conf = lookup_team_conference(away_id, away_name)
+    h_seo = (home_conf_seo or "").strip().lower()
+    a_seo = (away_conf_seo or "").strip().lower()
+    if h_seo or a_seo:
+        home_conf = CONF_SEO_TO_NAME.get(h_seo) if h_seo else None
+        away_conf = CONF_SEO_TO_NAME.get(a_seo) if a_seo else None
+        if home_conf is None and not h_seo:
+            home_conf = lookup_team_conference(home_id, home_name)
+        if away_conf is None and not a_seo:
+            away_conf = lookup_team_conference(away_id, away_name)
+    else:
+        home_conf = lookup_team_conference(home_id, home_name)
+        away_conf = lookup_team_conference(away_id, away_name)
 
     # WOMEN'S NCAA RESOLUTION
     if is_women:

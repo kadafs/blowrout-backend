@@ -98,6 +98,8 @@ def main():
                     lid = g.get("league", {}).get("id")
                     lname = g.get("league", {}).get("name", "Unknown")
                     if lid:
+                        if int(lid) in (116, 423, 9116, 9423) or (11600 <= int(lid) <= 11699) or (42300 <= int(lid) <= 42399):
+                            continue
                         league_names[lid] = lname
                     if gid and status in ("FT", "AOT") and gid not in existing_box:
                         if args.all_leagues or (not target_lids) or (lid in target_lids):

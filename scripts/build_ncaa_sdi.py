@@ -16,7 +16,14 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HISTORICAL_DIR = os.path.join(BASE_DIR, "data", "historical")
 BACKEND_SDI = os.path.join(BASE_DIR, "data", "basketball", "team_sdi.json")
 FRONTEND_SDI = os.path.join(os.path.dirname(BASE_DIR), "Sports Analytics", "public", "data", "basketball", "team_sdi.json")
-SEASON_START = datetime(2026, 8, 1)
+
+
+def _current_season_start():
+    now = datetime.now()
+    return datetime(now.year if now.month >= 8 else now.year - 1, 8, 1)
+
+
+SEASON_START = _current_season_start()
 
 
 def _parse_game_date(raw_date):
@@ -68,6 +75,7 @@ def build_ncaa_sdi():
         return
 
     has_d1_men = any(os.path.basename(p) == "ncaa_d1_116.json" for p in files)
+    season_start = _current_season_start()
     all_games = []
     team_sources = {}
     team_genders = {}
@@ -83,7 +91,7 @@ def build_ncaa_sdi():
                     total_raw = len(games)
                     games = [
                         g for g in games
-                        if (_parse_game_date(g.get("date") or g.get("game_date")) or datetime.min) >= SEASON_START
+                        if (_parse_game_date(g.get("date") or g.get("game_date")) or datetime.min) >= season_start
                     ]
                     if not games:
                         continue

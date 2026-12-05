@@ -25,6 +25,21 @@ def clean_player_name(raw_name):
         return lines[0]
     return raw_name.strip()
 
+def _is_women_source_file(bname: str) -> bool:
+    low = bname.lower()
+    if bname in ("ncaa_d1_423.json", "ncaa_d2_9423.json"):
+        return True
+    return (
+        "-w." in low
+        or "-w-" in low
+        or "women" in low
+        or "lbwl" in low
+        or "lf2" in low
+        or "wnba" in low
+        or "wnbl" in low
+    )
+
+
 def build_ncaa_sdi():
     # Scan all Proballers & NCAA D1/D2 historical boxscore files
     files = sorted(
@@ -39,6 +54,7 @@ def build_ncaa_sdi():
     has_d1_men = any(os.path.basename(p) == "ncaa_d1_116.json" for p in files)
     all_games = []
     team_sources = {}
+    team_genders = {}
     for fpath in files:
         try:
             bname = os.path.basename(fpath)
@@ -49,31 +65,35 @@ def build_ncaa_sdi():
                 games = json.load(f)
                 if isinstance(games, list):
                     src_tag = "ncaa-api" if bname.startswith(("ncaa_d1_", "ncaa_d2_")) else "proballers"
-                    is_ncaa_women = bname in ("ncaa_d1_423.json", "ncaa_d2_9423.json")
-                    if is_ncaa_women:
+                    is_women_src = _is_women_source_file(bname)
+                    if is_women_src:
                         for g in games:
                             g = dict(g)
-                            if g.get("home_team") and not str(g["home_team"]).endswith(" W"):
+                            if g.get("home_team") and not str(g["home_team"]).endswith((" W", " (W)")):
                                 g["home_team"] = f"{g['home_team']} W"
-                            if g.get("away_team") and not str(g["away_team"]).endswith(" W"):
+                            if g.get("away_team") and not str(g["away_team"]).endswith((" W", " (W)")):
                                 g["away_team"] = f"{g['away_team']} W"
                             if g.get("home_team"):
-                                team_sources[g["home_team"].strip()] = src_tag
+                                ht = g["home_team"].strip()
+                                team_sources[ht] = src_tag
+                                team_genders[ht] = "W"
                             if g.get("away_team"):
-                                team_sources[g["away_team"].strip()] = src_tag
+                                at = g["away_team"].strip()
+                                team_sources[at] = src_tag
+                                team_genders[at] = "W"
                             all_games.append(g)
                     else:
                         for g in games:
                             ht = (g.get("home_team") or "").strip()
                             at = (g.get("away_team") or "").strip()
-                            if ht and src_tag == "ncaa-api":
-                                team_sources[ht] = src_tag
-                            elif ht and ht not in team_sources:
-                                team_sources[ht] = src_tag
-                            if at and src_tag == "ncaa-api":
-                                team_sources[at] = src_tag
-                            elif at and at not in team_sources:
-                                team_sources[at] = src_tag
+                            if ht:
+                                if src_tag == "ncaa-api" or ht not in team_sources:
+                                    team_sources[ht] = src_tag
+                                team_genders.setdefault(ht, "W" if ht.endswith((" W", " (W)")) else "M")
+                            if at:
+                                if src_tag == "ncaa-api" or at not in team_sources:
+                                    team_sources[at] = src_tag
+                                team_genders.setdefault(at, "W" if at.endswith((" W", " (W)")) else "M")
                         all_games.extend(games)
                     print(f"Loaded {len(games)} games from {os.path.basename(fpath)}.")
         except Exception as e:
@@ -173,7 +193,8 @@ def build_ncaa_sdi():
 
     print(f"Processed {len(team_data)} unique Proballers teams.")
 
-    # Load existing team_sdi.json and prune stale proballers_ncaa / old proballers zombie entries
+    # Load existing team_sdi.json and prune stale proballers / proballers_ncaa / ncaa-api entries
+    # so previously mixed-gender records are cleanly rebuilt from historical files
     existing = {"teams": []}
     if os.path.exists(BACKEND_SDI):
         with open(BACKEND_SDI, "r", encoding="utf-8") as f:
@@ -182,9 +203,9 @@ def build_ncaa_sdi():
     existing_teams = {
         t["team"].lower(): t
         for t in existing.get("teams", [])
-        if t.get("source") != "proballers_ncaa"
+        if t.get("source") not in ("proballers_ncaa", "proballers", "ncaa-api")
     }
-    print(f"Existing non-proballers_ncaa teams in SDI database before merge: {len(existing_teams)}")
+    print(f"Existing api-sports teams in SDI database before merge: {len(existing_teams)}")
 
     # Format NCAA teams
     added_count = 0
@@ -236,6 +257,7 @@ def build_ncaa_sdi():
             "avg_top1_off_share": avg_off_share,
             "playmaker_risk": playmaker_risk,
             "top_creator": top_creator_name,
+            "gender": team_genders.get(t_name, "W" if t_name.endswith((" W", " (W)")) else "M"),
             "source": team_sources.get(t_name, "proballers")
         }
 

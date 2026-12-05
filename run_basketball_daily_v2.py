@@ -1870,16 +1870,26 @@ def main():
                             else:
                                 shootout_trigger = "SHOOTOUT"
 
-                # Star Dependency Index (SDI) lookup (strictly gender-separated for NCAA Women)
+                # Star Dependency Index (SDI) lookup (strictly gender-, reserve-, and NCAA-isolated)
                 lid_int = int(lid) if str(lid).isdigit() else 0
-                is_ncaa_women = (lid_int in (423, 9423)) or (42300 <= lid_int <= 42399)
+                is_ncaa_row = lid_int in (116, 423, 9116, 9423) or (11600 <= lid_int <= 11699) or (42300 <= lid_int <= 42399)
+                lname_low = (lname or "").strip().lower()
+                is_women_row = (
+                    (lid_int in (423, 9423))
+                    or (42300 <= lid_int <= 42399)
+                    or ("women" in lname_low)
+                    or ("women" in seg_code.lower())
+                    or lname_low.endswith((" w", " (w)"))
+                    or ("fem" in lname_low)
+                    or ("ladies" in lname_low)
+                    or str(home or "").strip().endswith((" W", " (W)"))
+                    or str(away or "").strip().endswith((" W", " (W)"))
+                )
                 if sdi_index:
-                    if is_ncaa_women:
-                        sdi_h = get_sdi_record(f"{home} W", sdi_index)
-                        sdi_a = get_sdi_record(f"{away} W", sdi_index)
-                    else:
-                        sdi_h = get_sdi_record(home, sdi_index)
-                        sdi_a = get_sdi_record(away, sdi_index)
+                    h_query = f"{home} W" if (is_women_row and not str(home).endswith((" W", " (W)"))) else home
+                    a_query = f"{away} W" if (is_women_row and not str(away).endswith((" W", " (W)"))) else away
+                    sdi_h = get_sdi_record(h_query, sdi_index, is_women=is_women_row, is_ncaa=is_ncaa_row)
+                    sdi_a = get_sdi_record(a_query, sdi_index, is_women=is_women_row, is_ncaa=is_ncaa_row)
                 else:
                     sdi_h, sdi_a = None, None
 

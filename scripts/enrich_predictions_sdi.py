@@ -97,13 +97,22 @@ def enrich_file(filepath):
             p.pop("altitude_tag", None)
 
         lid_val = int(p.get("league_id") or 0)
-        is_ncaa_women = (lid_val in (423, 9423)) or (42300 <= lid_val <= 42399)
-        if is_ncaa_women:
-            sdi_h = get_sdi_record(f"{h_name} W", sdi_index)
-            sdi_a = get_sdi_record(f"{a_name} W", sdi_index)
-        else:
-            sdi_h = get_sdi_record(h_name, sdi_index)
-            sdi_a = get_sdi_record(a_name, sdi_index)
+        lname_low = (p.get("league") or "").lower()
+        is_ncaa_row = (lid_val in (116, 423, 9116, 9423)) or (11600 <= lid_val <= 11699) or (42300 <= lid_val <= 42399)
+        is_women_row = (
+            (lid_val in (423, 9423))
+            or (42300 <= lid_val <= 42399)
+            or ("women" in lname_low)
+            or lname_low.strip().endswith((" w", " (w)"))
+            or ("fem" in lname_low)
+            or ("ladies" in lname_low)
+            or str(h_name or "").strip().endswith((" W", " (W)"))
+            or str(a_name or "").strip().endswith((" W", " (W)"))
+        )
+        h_query = f"{h_name} W" if (is_women_row and h_name and not str(h_name).endswith((" W", " (W)"))) else h_name
+        a_query = f"{a_name} W" if (is_women_row and a_name and not str(a_name).endswith((" W", " (W)"))) else a_name
+        sdi_h = get_sdi_record(h_query, sdi_index, is_women=is_women_row, is_ncaa=is_ncaa_row)
+        sdi_a = get_sdi_record(a_query, sdi_index, is_women=is_women_row, is_ncaa=is_ncaa_row)
 
         if sdi_h:
             mc["sdiH"] = {
@@ -119,6 +128,8 @@ def enrich_file(filepath):
             enriched_sdi += 1
             if sdi_h.get("avg_top1_off_share") is not None:
                 enriched_creator += 1
+        else:
+            mc.pop("sdiH", None)
 
         if sdi_a:
             mc["sdiA"] = {
@@ -134,6 +145,8 @@ def enrich_file(filepath):
             enriched_sdi += 1
             if sdi_a.get("avg_top1_off_share") is not None:
                 enriched_creator += 1
+        else:
+            mc.pop("sdiA", None)
 
     tmp_path = filepath + ".tmp"
     for attempt in range(3):

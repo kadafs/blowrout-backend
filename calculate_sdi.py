@@ -305,8 +305,24 @@ def main():
         "top_scorers": defaultdict(int),
         "off_share_samples": [],
         "top_creators": defaultdict(int),
-        "game_count": 0
+        "game_count": 0,
+        "gender": None,
     })
+
+    def _is_women_league(league_name: str, lid_val=None) -> bool:
+        ln = (league_name or "").strip().lower()
+        return (
+            lid_val in (423, 9423)
+            or ("women" in ln)
+            or ln.endswith((" w", " (w)"))
+            or ("fem" in ln)
+            or ("ladies" in ln)
+            or any(tag in ln for tag in ("wnba", "wnbl", "lf2", "lbwl", "lfb"))
+        )
+
+    def _has_w_suffix(name: str) -> bool:
+        n = (name or "").strip().lower()
+        return n.endswith((" w", " (w)", " women", " woman", " ladies"))
 
     processed_games = 0
     for gid, players in all_boxscores.items():
@@ -315,7 +331,9 @@ def main():
         ginfo = game_lookup.get(gid)
         if not ginfo:
             continue
-        
+
+        is_w_game = _is_women_league(ginfo.get("league_name", ""), ginfo.get("league_id"))
+
         # Group players by team_id
         team_players = defaultdict(list)
         for p in players:
@@ -326,6 +344,9 @@ def main():
         # For home team
         h_id = ginfo["home_id"]
         h_name = ginfo["home_name"]
+        if is_w_game and h_name and not _has_w_suffix(h_name):
+            h_name = f"{h_name} W"
+        h_gender = "W" if (is_w_game or _has_w_suffix(h_name)) else "M"
         h_score = ginfo["home_score"]
         if h_id in team_players and h_score > 0:
             sdi, top1, stars, top1_off, creator = compute_sdi_for_players(team_players[h_id], h_score)
@@ -333,6 +354,7 @@ def main():
                 team_data[h_name]["sdi_samples"].append(sdi)
                 team_data[h_name]["top1_samples"].append(top1)
                 team_data[h_name]["game_count"] += 1
+                team_data[h_name]["gender"] = h_gender
                 for star in stars:
                     team_data[h_name]["top_scorers"][star] += 1
                 if top1_off is not None:
@@ -342,6 +364,9 @@ def main():
         # For away team
         a_id = ginfo["away_id"]
         a_name = ginfo["away_name"]
+        if is_w_game and a_name and not _has_w_suffix(a_name):
+            a_name = f"{a_name} W"
+        a_gender = "W" if (is_w_game or _has_w_suffix(a_name)) else "M"
         a_score = ginfo["away_score"]
         if a_id in team_players and a_score > 0:
             sdi, top1, stars, top1_off, creator = compute_sdi_for_players(team_players[a_id], a_score)
@@ -349,6 +374,7 @@ def main():
                 team_data[a_name]["sdi_samples"].append(sdi)
                 team_data[a_name]["top1_samples"].append(top1)
                 team_data[a_name]["game_count"] += 1
+                team_data[a_name]["gender"] = a_gender
                 for star in stars:
                     team_data[a_name]["top_scorers"][star] += 1
                 if top1_off is not None:
@@ -412,6 +438,8 @@ def main():
             "avg_top1_off_share": avg_off_share,
             "playmaker_risk":     playmaker_risk,
             "top_creator":        top_creator_name,
+            "source":             "api-sports",
+            "gender":             d.get("gender") or ("W" if _has_w_suffix(team_name) else "M"),
         }
 
     # 7. Merge with existing previous SDI so we don't drop teams that didn't play in this window

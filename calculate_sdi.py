@@ -50,6 +50,60 @@ def _current_season_start_str():
     return f"{now.year if now.month >= 8 else now.year - 1}-08-01"
 
 
+def _is_ncaa_lid(lid) -> bool:
+    try:
+        v = int(lid)
+        return v in (116, 423, 9116, 9423) or (11600 <= v <= 11699) or (42300 <= v <= 42399)
+    except (TypeError, ValueError):
+        return False
+
+
+def load_historical_api_games(season_start: str):
+    """Load current-season finished non-NCAA games from data/historical/api_basketball_*.json."""
+    lid_to_name = {}
+    slug_map_path = os.path.join(DATA_DIR, "league_slug_map.json")
+    if os.path.exists(slug_map_path):
+        try:
+            with open(slug_map_path, "r", encoding="utf-8") as f:
+                for slug, lid in json.load(f).items():
+                    lid_to_name.setdefault(int(lid), slug.replace("_", " ").replace("-", " "))
+        except Exception:
+            pass
+
+    games = {}
+    for fpath in sorted(glob.glob(os.path.join(DATA_DIR, "historical", "api_basketball_*.json"))):
+        base = os.path.basename(fpath).replace("api_basketball_", "").replace(".json", "")
+        if not base.isdigit():
+            continue
+        lid = int(base)
+        if _is_ncaa_lid(lid):
+            continue
+        lname = lid_to_name.get(lid, f"League {lid}")
+        try:
+            with open(fpath, "r", encoding="utf-8") as f:
+                glist = json.load(f)
+            for g in glist:
+                gid = g.get("game_id")
+                d_str = str(g.get("date") or "")
+                hs, as_ = g.get("home_score"), g.get("away_score")
+                if not gid or d_str < season_start or not hs or not as_:
+                    continue
+                games[int(gid)] = {
+                    "id": int(gid),
+                    "home_id": g.get("home_id"),
+                    "home_name": g.get("home_team"),
+                    "home_score": int(hs),
+                    "away_id": g.get("away_id"),
+                    "away_name": g.get("away_team"),
+                    "away_score": int(as_),
+                    "league_id": lid,
+                    "league_name": lname,
+                }
+        except Exception:
+            continue
+    return games
+
+
 def load_match_center_games():
     """Load all finished games from local match_center cache."""
     games = {}
@@ -245,6 +299,7 @@ def main():
     parser.add_argument("--days", type=int, default=7, help="Number of past days to fetch (default: 7)")
     parser.add_argument("--min_games", type=int, default=MIN_GAMES_DEFAULT, help="Minimum games required")
     parser.add_argument("--fetch_missing", action="store_true", help="Batch-fetch missing box scores for match_center finished games")
+    parser.add_argument("--full_season", action="store_true", help="Backfill all 2026-27 games from api_basketball_*.json and rebuild api_sdi_state.json cleanly")
     parser.add_argument("--max_fetch", type=int, default=500, help="Max missing games to fetch (default: 500)")
     parser.add_argument("--verbose", action="store_true", help="Print verbose team details")
     args = parser.parse_args()
@@ -253,30 +308,38 @@ def main():
     print("  STAR DEPENDENCY INDEX (SDI) CALCULATOR (API-POWERED)")
     print("=" * 70)
 
+    season_key = _current_season_start_str()
+
     # 1. Load cached boxscores
     cached_boxscores = load_cached_boxscores()
     print(f"  Loaded {len(cached_boxscores)} previously cached game box scores.")
 
-    # 2. Load finished games from match_center cache
+    # 2. Load finished games from match_center cache (and historical archive if --full_season)
     mc_games = load_match_center_games()
     print(f"  Loaded {len(mc_games)} finished games from match_center cache.")
+    hist_games = load_historical_api_games(season_key) if args.full_season else {}
+    if args.full_season:
+        print(f"  Loaded {len(hist_games)} current-season historical games (>={season_key}).")
 
     # 3. Fetch recent games from API if requested
     api_games = []
     if args.days > 0 and API_KEY:
         api_games = fetch_recent_finished_games(days=args.days)
 
-    # Merge into game_lookup (exclude NCAA D1 116/423; handled natively via ncaa-api + build_ncaa_sdi)
+    # Merge into game_lookup (exclude NCAA D1/D2; handled natively via ncaa-api + build_ncaa_sdi)
     game_lookup = {}
-    for g in mc_games.values():
-        if g.get("league_id") in (116, 423):
+    for g in list(hist_games.values()) + list(mc_games.values()):
+        if _is_ncaa_lid(g.get("league_id")):
             continue
-        game_lookup[g["id"]] = g
+        gid = g["id"]
+        if gid in game_lookup and not g.get("home_id") and game_lookup[gid].get("home_id"):
+            continue
+        game_lookup[gid] = g
 
     non_ncaa_api_games = []
     for g in api_games:
         lid = g.get("league", {}).get("id")
-        if lid in (116, 423):
+        if _is_ncaa_lid(lid):
             continue
         non_ncaa_api_games.append(g)
         game_lookup[g["id"]] = {
@@ -292,12 +355,12 @@ def main():
         }
 
     # 4. Fetch missing box scores in batches of 20 if requested
-    if args.fetch_missing and API_KEY:
+    if (args.full_season or args.fetch_missing) and API_KEY:
         missing_gids = [gid for gid in game_lookup if gid not in cached_boxscores]
-        if args.max_fetch:
+        if not args.full_season and args.max_fetch:
             missing_gids = missing_gids[:args.max_fetch]
         if missing_gids:
-            print(f"  Fetching missing boxscores for {len(missing_gids)} games...")
+            print(f"  Fetching missing boxscores for {len(missing_gids)} games ({(len(missing_gids) + 19) // 20} batches)...")
             get_all_boxscores([{"id": gid} for gid in missing_gids], cached_boxscores)
     elif non_ncaa_api_games:
         get_all_boxscores(non_ncaa_api_games, cached_boxscores)
@@ -321,10 +384,9 @@ def main():
         return n.endswith((" w", " (w)", " women", " woman", " ladies"))
 
     import re
-    season_key = _current_season_start_str()
     prev_data = load_previous_sdi()
     state_teams = {}
-    if os.path.exists(STATE_FILE):
+    if not args.full_season and os.path.exists(STATE_FILE):
         try:
             with open(STATE_FILE, "r", encoding="utf-8") as f:
                 st = json.load(f)
@@ -333,8 +395,8 @@ def main():
         except Exception:
             state_teams = {}
 
-    # Seed state cleanly on initial bootstrap from any surviving api-sports entries in team_sdi.json
-    if not state_teams and prev_data and "teams" in prev_data:
+    # Seed state cleanly on initial bootstrap (skipped during --full_season clean rebuild)
+    if not args.full_season and not state_teams and prev_data and "teams" in prev_data:
         for t in prev_data["teams"]:
             if t.get("source") not in (None, "api-sports"):
                 continue
@@ -419,14 +481,22 @@ def main():
             if tid:
                 team_players[tid].append(p)
 
+        team_pts = {tid: sum((p.get("points") or 0) for p in plist) for tid, plist in team_players.items()}
+        h_sc, a_sc = ginfo["home_score"], ginfo["away_score"]
         for side in ("home", "away"):
-            t_id = ginfo[f"{side}_id"]
+            t_id = ginfo.get(f"{side}_id")
             t_name = ginfo[f"{side}_name"]
             if is_w_game and t_name and not _has_w_suffix(t_name):
                 t_name = f"{t_name} W"
             t_gender = "W" if (is_w_game or _has_w_suffix(t_name)) else "M"
             t_score = ginfo[f"{side}_score"]
-            if t_id in team_players and _accumulate_team_game(t_name, team_players[t_id], t_score, t_gender, gid):
+            side_players = team_players.get(t_id) if t_id in team_players else None
+            if side_players is None and h_sc != a_sc and len(team_players) == 2:
+                for cand_tid, pts_sum in team_pts.items():
+                    if pts_sum == t_score:
+                        side_players = team_players[cand_tid]
+                        break
+            if side_players and _accumulate_team_game(t_name, side_players, t_score, t_gender, gid):
                 newly_accumulated += 1
 
         processed_games += 1

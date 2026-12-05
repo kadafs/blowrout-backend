@@ -1870,6 +1870,9 @@ def main():
                             else:
                                 shootout_trigger = "SHOOTOUT"
 
+                # Classify game into its statistical archetype segment (also feeds Women's SDI guard below)
+                seg_code, seg_label = classify_basketball_segment(country, lname, home=home, away=away)
+
                 # Star Dependency Index (SDI) lookup (strictly gender-, reserve-, and NCAA-isolated)
                 lid_int = int(lid) if str(lid).isdigit() else 0
                 is_ncaa_row = lid_int in (116, 423, 9116, 9423) or (11600 <= lid_int <= 11699) or (42300 <= lid_int <= 42399)
@@ -1912,9 +1915,6 @@ def main():
                     srs_h=sH.get("srs_rating") if sH else None,
                     srs_a=sA.get("srs_rating") if sA else None,
                 )
-
-                # Classify game into its statistical archetype segment
-                seg_code, seg_label = classify_basketball_segment(country, lname, home=home, away=away)
 
                 # Smart Edge Multi-Engine Adaptive Evaluation:
                 # Segment-specific routing prevents cross-league statistical pollution

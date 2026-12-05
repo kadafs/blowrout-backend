@@ -16,6 +16,22 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HISTORICAL_DIR = os.path.join(BASE_DIR, "data", "historical")
 BACKEND_SDI = os.path.join(BASE_DIR, "data", "basketball", "team_sdi.json")
 FRONTEND_SDI = os.path.join(os.path.dirname(BASE_DIR), "Sports Analytics", "public", "data", "basketball", "team_sdi.json")
+SEASON_START = datetime(2026, 8, 1)
+
+
+def _parse_game_date(raw_date):
+    if not raw_date or raw_date == "Unknown":
+        return None
+    s = str(raw_date).strip()
+    for fmt in ("%Y-%m-%d", "%b %d, %Y"):
+        try:
+            return datetime.strptime(s, fmt)
+        except ValueError:
+            pass
+    try:
+        return datetime.strptime(s[:10], "%Y-%m-%d")
+    except ValueError:
+        return None
 
 def clean_player_name(raw_name):
     if not raw_name:
@@ -64,6 +80,13 @@ def build_ncaa_sdi():
             with open(fpath, "r", encoding="utf-8") as f:
                 games = json.load(f)
                 if isinstance(games, list):
+                    total_raw = len(games)
+                    games = [
+                        g for g in games
+                        if (_parse_game_date(g.get("date") or g.get("game_date")) or datetime.min) >= SEASON_START
+                    ]
+                    if not games:
+                        continue
                     src_tag = "ncaa-api" if bname.startswith(("ncaa_d1_", "ncaa_d2_")) else "proballers"
                     is_women_src = _is_women_source_file(bname)
                     if is_women_src:
@@ -95,7 +118,7 @@ def build_ncaa_sdi():
                                     team_sources[at] = src_tag
                                 team_genders.setdefault(at, "W" if at.endswith((" W", " (W)")) else "M")
                         all_games.extend(games)
-                    print(f"Loaded {len(games)} games from {os.path.basename(fpath)}.")
+                    print(f"Loaded {len(games)}/{total_raw} current-season games from {os.path.basename(fpath)}.")
         except Exception as e:
             print(f"Error reading {fpath}: {e}")
 
@@ -200,15 +223,22 @@ def build_ncaa_sdi():
         with open(BACKEND_SDI, "r", encoding="utf-8") as f:
             existing = json.load(f)
 
-    existing_teams = {
-        t["team"].lower(): t
-        for t in existing.get("teams", [])
-        if t.get("source") not in ("proballers_ncaa", "proballers", "ncaa-api")
-    }
+    existing_teams = {}
+    for t in existing.get("teams", []):
+        if t.get("source") in ("proballers_ncaa", "proballers", "ncaa-api"):
+            continue
+        t_rec = dict(t)
+        if not t_rec.get("source"):
+            t_rec["source"] = "api-sports"
+        if not t_rec.get("gender"):
+            tn = (t_rec.get("team") or "").strip().lower()
+            t_rec["gender"] = "W" if tn.endswith((" w", " (w)", " women", " woman", " ladies")) else "M"
+        existing_teams[t_rec["team"].lower()] = t_rec
     print(f"Existing api-sports teams in SDI database before merge: {len(existing_teams)}")
 
-    # Format NCAA teams
+    # Merge 2026-27 NCAA & Proballers records while prioritizing live api-sports data for non-NCAA clubs
     added_count = 0
+    kept_apisports = 0
     updated_count = 0
 
     for t_name, d in team_data.items():
@@ -261,15 +291,12 @@ def build_ncaa_sdi():
             "source": team_sources.get(t_name, "proballers")
         }
 
-        # Also register normalized college nickname aliases (e.g., "Alabama" for "Alabama Crimson Tide")
-        # if the first word/token is distinct
         t_lower = t_name.lower()
         if t_lower in existing_teams:
-            # Preserve existing creator metrics if current proballers record lacks assist data
-            if record.get("avg_top1_off_share") is None and existing_teams[t_lower].get("avg_top1_off_share") is not None:
-                record["avg_top1_off_share"] = existing_teams[t_lower]["avg_top1_off_share"]
-                record["playmaker_risk"] = existing_teams[t_lower]["playmaker_risk"]
-                record["top_creator"] = existing_teams[t_lower]["top_creator"]
+            # Priority rule: live 2026-27 api-sports box scores win over Proballers (avoids stale/stitched rosters)
+            if record["source"] != "ncaa-api" and (existing_teams[t_lower].get("games_tracked") or 0) > 0:
+                kept_apisports += 1
+                continue
             existing_teams[t_lower].update(record)
             updated_count += 1
         else:

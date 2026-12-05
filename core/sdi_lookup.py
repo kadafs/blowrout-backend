@@ -19,6 +19,8 @@ GENERIC_CLUB_WORDS = frozenset({
     'east', 'west', 'central', 'women', 'woman', 'ladies',
 })
 
+MIN_SDI_GAMES = 5
+
 
 def normalize_name(name):
     if not name:
@@ -53,8 +55,11 @@ def _record_compatible(
     query_name: str,
     is_women=None,
     is_ncaa=None,
+    min_games: int = MIN_SDI_GAMES,
 ) -> bool:
     if not rec:
+        return False
+    if (rec.get("games_tracked") or 0) < min_games:
         return False
     rec_name = rec.get("team", "")
     # 1. Strict reserve / B-team / youth team boundary
@@ -125,7 +130,10 @@ def load_sdi_index(custom_path=None):
         with open(sdi_path, 'r', encoding='utf-8') as f:
             data = json.load(f)
         index = {}
-        teams = data.get('teams', [])
+        teams = [
+            t for t in data.get('teams', [])
+            if (t.get('games_tracked') or 0) >= MIN_SDI_GAMES
+        ]
 
         # Pass 1: Exact raw and normalized names ALWAYS take priority over variants/aliases
         for t in teams:

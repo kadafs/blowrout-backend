@@ -24,6 +24,7 @@ def _current_season_start():
 
 
 SEASON_START = _current_season_start()
+MIN_GAMES_SDI = 5
 
 
 def _parse_game_date(raw_date):
@@ -63,7 +64,7 @@ def _is_women_source_file(bname: str) -> bool:
     )
 
 
-def build_ncaa_sdi():
+def build_ncaa_sdi(min_games: int = MIN_GAMES_SDI):
     # Scan all Proballers & NCAA D1/D2 historical boxscore files
     files = sorted(
         glob.glob(os.path.join(HISTORICAL_DIR, "proballers_*.json"))
@@ -235,6 +236,8 @@ def build_ncaa_sdi():
     for t in existing.get("teams", []):
         if t.get("source") in ("proballers_ncaa", "proballers", "ncaa-api"):
             continue
+        if (t.get("games_tracked") or 0) < min_games:
+            continue
         t_rec = dict(t)
         if not t_rec.get("source"):
             t_rec["source"] = "api-sports"
@@ -242,15 +245,17 @@ def build_ncaa_sdi():
             tn = (t_rec.get("team") or "").strip().lower()
             t_rec["gender"] = "W" if tn.endswith((" w", " (w)", " women", " woman", " ladies")) else "M"
         existing_teams[t_rec["team"].lower()] = t_rec
-    print(f"Existing api-sports teams in SDI database before merge: {len(existing_teams)}")
+    print(f"Existing api-sports teams (>={min_games}g) in SDI database before merge: {len(existing_teams)}")
 
     # Merge 2026-27 NCAA & Proballers records while prioritizing live api-sports data for non-NCAA clubs
     added_count = 0
     kept_apisports = 0
     updated_count = 0
+    skipped_low_sample = 0
 
     for t_name, d in team_data.items():
-        if not d["sdi_samples"]:
+        if not d["sdi_samples"] or d["game_count"] < min_games:
+            skipped_low_sample += 1
             continue
         avg_sdi = round(sum(d["sdi_samples"]) / len(d["sdi_samples"]), 1)
         avg_top1 = round(sum(d["top1_samples"]) / len(d["top1_samples"]), 1)

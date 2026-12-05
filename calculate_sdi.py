@@ -37,11 +37,17 @@ DATA_DIR       = os.path.join(BASE_DIR, "data")
 BASKETBALL_DIR = os.path.join(DATA_DIR, "basketball")
 CACHE_DIR      = os.path.join(DATA_DIR, "cache", "boxscores")
 OUTPUT_FILE    = os.path.join(BASKETBALL_DIR, "team_sdi.json")
+STATE_FILE     = os.path.join(BASKETBALL_DIR, "api_sdi_state.json")
 FRONTEND_SDI   = os.path.join(os.path.dirname(BASE_DIR), "Sports Analytics", "public", "data", "basketball", "team_sdi.json")
 API_KEY        = os.getenv("API_BASKETBALL_KEY", "")
 API_URL        = "https://v1.basketball.api-sports.io"
 
-MIN_GAMES_DEFAULT = 1
+MIN_GAMES_DEFAULT = 5
+
+
+def _current_season_start_str():
+    now = datetime.now()
+    return f"{now.year if now.month >= 8 else now.year - 1}-08-01"
 
 
 def load_match_center_games():
@@ -298,17 +304,7 @@ def main():
 
     all_boxscores = cached_boxscores
 
-    # 5. Process player stats by team
-    team_data = defaultdict(lambda: {
-        "sdi_samples": [],
-        "top1_samples": [],
-        "top_scorers": defaultdict(int),
-        "off_share_samples": [],
-        "top_creators": defaultdict(int),
-        "game_count": 0,
-        "gender": None,
-    })
-
+    # 5. Load persistent cumulative API-Sports season state (survives ephemeral CI runners)
     def _is_women_league(league_name: str, lid_val=None) -> bool:
         ln = (league_name or "").strip().lower()
         return (
@@ -324,7 +320,91 @@ def main():
         n = (name or "").strip().lower()
         return n.endswith((" w", " (w)", " women", " woman", " ladies"))
 
+    import re
+    season_key = _current_season_start_str()
+    prev_data = load_previous_sdi()
+    state_teams = {}
+    if os.path.exists(STATE_FILE):
+        try:
+            with open(STATE_FILE, "r", encoding="utf-8") as f:
+                st = json.load(f)
+            if st.get("season_start") == season_key and isinstance(st.get("teams"), dict):
+                state_teams = st["teams"]
+        except Exception:
+            state_teams = {}
+
+    # Seed state cleanly on initial bootstrap from any surviving api-sports entries in team_sdi.json
+    if not state_teams and prev_data and "teams" in prev_data:
+        for t in prev_data["teams"]:
+            if t.get("source") not in (None, "api-sports"):
+                continue
+            tname = (t.get("team") or "").strip()
+            g_cnt = int(t.get("games_tracked") or 0)
+            if not tname or g_cnt <= 0:
+                continue
+            off_val = t.get("avg_top1_off_share")
+            state_teams[tname] = {
+                "team": tname,
+                "gender": t.get("gender") or ("W" if _has_w_suffix(tname) else "M"),
+                "game_count": g_cnt,
+                "sdi_sum": round(float(t.get("avg_sdi") or 0.0) * g_cnt, 2),
+                "top1_sum": round(float(t.get("avg_top1_pct") or 0.0) * g_cnt, 2),
+                "max_sdi": float(t.get("max_sdi") or 0.0),
+                "min_sdi": float(t.get("min_sdi") if t.get("min_sdi") is not None else 100.0),
+                "top_scorers": {
+                    re.sub(r"\s+", " ", p["name"]).strip(): int(p.get("times_top2") or 1)
+                    for p in t.get("top_players", []) if p.get("name")
+                },
+                "off_share_sum": round(float(off_val) * g_cnt, 2) if off_val is not None else 0.0,
+                "off_share_count": g_cnt if off_val is not None else 0,
+                "top_creators": ({t["top_creator"]: 1} if t.get("top_creator") else {}),
+                "seen_game_ids": [],
+            }
+
+    def _accumulate_team_game(team_name, players_list, score, gender, gid):
+        if not team_name or not players_list or not score or score <= 0:
+            return False
+        sdi, top1, stars, top1_off, creator = compute_sdi_for_players(players_list, score)
+        if sdi is None:
+            return False
+        entry = state_teams.setdefault(team_name, {
+            "team": team_name,
+            "gender": gender,
+            "game_count": 0,
+            "sdi_sum": 0.0,
+            "top1_sum": 0.0,
+            "max_sdi": 0.0,
+            "min_sdi": 100.0,
+            "top_scorers": {},
+            "off_share_sum": 0.0,
+            "off_share_count": 0,
+            "top_creators": {},
+            "seen_game_ids": [],
+        })
+        seen_ids = entry.setdefault("seen_game_ids", [])
+        if gid in seen_ids:
+            return False
+        entry["gender"] = gender
+        entry["game_count"] += 1
+        entry["sdi_sum"] = round(entry["sdi_sum"] + sdi, 2)
+        entry["top1_sum"] = round(entry["top1_sum"] + top1, 2)
+        entry["max_sdi"] = max(entry["max_sdi"], sdi)
+        entry["min_sdi"] = min(entry["min_sdi"], sdi)
+        for star in stars:
+            clean_star = re.sub(r"\s+", " ", star).strip()
+            entry["top_scorers"][clean_star] = entry["top_scorers"].get(clean_star, 0) + 1
+        if top1_off is not None and creator:
+            clean_creator = re.sub(r"\s+", " ", creator).strip()
+            entry["off_share_sum"] = round(entry["off_share_sum"] + top1_off, 2)
+            entry["off_share_count"] += 1
+            entry["top_creators"][clean_creator] = entry["top_creators"].get(clean_creator, 0) + 1
+        seen_ids.append(gid)
+        if len(seen_ids) > 120:
+            entry["seen_game_ids"] = seen_ids[-120:]
+        return True
+
     processed_games = 0
+    newly_accumulated = 0
     for gid, players in all_boxscores.items():
         if not players:
             continue
@@ -333,71 +413,48 @@ def main():
             continue
 
         is_w_game = _is_women_league(ginfo.get("league_name", ""), ginfo.get("league_id"))
-
-        # Group players by team_id
         team_players = defaultdict(list)
         for p in players:
             tid = p.get("team", {}).get("id")
             if tid:
                 team_players[tid].append(p)
 
-        # For home team
-        h_id = ginfo["home_id"]
-        h_name = ginfo["home_name"]
-        if is_w_game and h_name and not _has_w_suffix(h_name):
-            h_name = f"{h_name} W"
-        h_gender = "W" if (is_w_game or _has_w_suffix(h_name)) else "M"
-        h_score = ginfo["home_score"]
-        if h_id in team_players and h_score > 0:
-            sdi, top1, stars, top1_off, creator = compute_sdi_for_players(team_players[h_id], h_score)
-            if sdi is not None:
-                team_data[h_name]["sdi_samples"].append(sdi)
-                team_data[h_name]["top1_samples"].append(top1)
-                team_data[h_name]["game_count"] += 1
-                team_data[h_name]["gender"] = h_gender
-                for star in stars:
-                    team_data[h_name]["top_scorers"][star] += 1
-                if top1_off is not None:
-                    team_data[h_name]["off_share_samples"].append(top1_off)
-                    team_data[h_name]["top_creators"][creator] += 1
-
-        # For away team
-        a_id = ginfo["away_id"]
-        a_name = ginfo["away_name"]
-        if is_w_game and a_name and not _has_w_suffix(a_name):
-            a_name = f"{a_name} W"
-        a_gender = "W" if (is_w_game or _has_w_suffix(a_name)) else "M"
-        a_score = ginfo["away_score"]
-        if a_id in team_players and a_score > 0:
-            sdi, top1, stars, top1_off, creator = compute_sdi_for_players(team_players[a_id], a_score)
-            if sdi is not None:
-                team_data[a_name]["sdi_samples"].append(sdi)
-                team_data[a_name]["top1_samples"].append(top1)
-                team_data[a_name]["game_count"] += 1
-                team_data[a_name]["gender"] = a_gender
-                for star in stars:
-                    team_data[a_name]["top_scorers"][star] += 1
-                if top1_off is not None:
-                    team_data[a_name]["off_share_samples"].append(top1_off)
-                    team_data[a_name]["top_creators"][creator] += 1
+        for side in ("home", "away"):
+            t_id = ginfo[f"{side}_id"]
+            t_name = ginfo[f"{side}_name"]
+            if is_w_game and t_name and not _has_w_suffix(t_name):
+                t_name = f"{t_name} W"
+            t_gender = "W" if (is_w_game or _has_w_suffix(t_name)) else "M"
+            t_score = ginfo[f"{side}_score"]
+            if t_id in team_players and _accumulate_team_game(t_name, team_players[t_id], t_score, t_gender, gid):
+                newly_accumulated += 1
 
         processed_games += 1
 
-    print(f"  Processed player statistics across {processed_games} games.")
+    print(f"  Processed {processed_games} boxscore games ({newly_accumulated} new team-game samples accumulated).")
 
-    # 6. Build new team SDI list
+    # Save persistent state (tracks 1-4 game teams across runs until they hit min_games)
+    os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
+    with open(STATE_FILE, "w", encoding="utf-8") as f:
+        json.dump({
+            "season_start": season_key,
+            "updated_at": datetime.now().isoformat(),
+            "teams": state_teams,
+        }, f, indent=2, ensure_ascii=False)
+
+    # 6. Build API-Sports SDI records meeting the credibility floor (args.min_games)
     new_team_records = {}
-    for team_name, d in team_data.items():
-        g = d["game_count"]
+    for team_name, d in state_teams.items():
+        g = int(d.get("game_count") or 0)
         if g < args.min_games:
             continue
 
-        avg_sdi  = round(sum(d["sdi_samples"])  / g, 1)
-        avg_top1 = round(sum(d["top1_samples"]) / g, 1)
-        max_sdi  = round(max(d["sdi_samples"]),  1)
-        min_sdi  = round(min(d["sdi_samples"]),  1)
+        avg_sdi  = round(d["sdi_sum"] / g, 1)
+        avg_top1 = round(d["top1_sum"] / g, 1)
+        max_sdi  = round(d["max_sdi"], 1)
+        min_sdi  = round(d["min_sdi"], 1)
 
-        top_players = sorted(d["top_scorers"].items(), key=lambda x: x[1], reverse=True)
+        top_players = sorted(d.get("top_scorers", {}).items(), key=lambda x: x[1], reverse=True)
         top_players_list = [{"name": n, "times_top2": t} for n, t in top_players[:5]]
 
         if avg_sdi >= 55:
@@ -410,8 +467,8 @@ def main():
             risk = "GREEN"
             risk_label = "BALANCED"
 
-        # Playmaker Dependency calculation
-        avg_off_share = round(sum(d["off_share_samples"]) / len(d["off_share_samples"]), 1) if d["off_share_samples"] else None
+        off_cnt = int(d.get("off_share_count") or 0)
+        avg_off_share = round(d["off_share_sum"] / off_cnt, 1) if off_cnt > 0 else None
         if avg_off_share is not None:
             if avg_off_share >= 38.8:
                 playmaker_risk = "HIGH"
@@ -419,7 +476,7 @@ def main():
                 playmaker_risk = "LOW"
             else:
                 playmaker_risk = "MODERATE"
-            top_creator_sorted = sorted(d["top_creators"].items(), key=lambda x: x[1], reverse=True)
+            top_creator_sorted = sorted(d.get("top_creators", {}).items(), key=lambda x: x[1], reverse=True)
             top_creator_name = top_creator_sorted[0][0] if top_creator_sorted else None
         else:
             playmaker_risk = None
@@ -442,24 +499,20 @@ def main():
             "gender":             d.get("gender") or ("W" if _has_w_suffix(team_name) else "M"),
         }
 
-    # 7. Merge with existing previous SDI so we don't drop teams that didn't play in this window
-    prev_data = load_previous_sdi()
+    # 7. Merge surviving NCAA / Proballers records (>= args.min_games) + credible API-Sports records
     merged_teams = {}
     if prev_data and "teams" in prev_data:
         for t in prev_data["teams"]:
+            if t.get("source") in (None, "api-sports"):
+                continue
+            if (t.get("games_tracked") or 0) < args.min_games:
+                continue
             for p in t.get("top_players", []):
                 if "name" in p:
-                    import re
                     p["name"] = re.sub(r"\s+", " ", p["name"]).strip()
             merged_teams[t["team"]] = t
 
-    # Overwrite / update with fresh records (preserving existing creator metrics if fresh has none)
     for team_name, rec in new_team_records.items():
-        if team_name in merged_teams:
-            if rec.get("avg_top1_off_share") is None and merged_teams[team_name].get("avg_top1_off_share") is not None:
-                rec["avg_top1_off_share"] = merged_teams[team_name]["avg_top1_off_share"]
-                rec["playmaker_risk"] = merged_teams[team_name]["playmaker_risk"]
-                rec["top_creator"] = merged_teams[team_name]["top_creator"]
         merged_teams[team_name] = rec
 
     results = list(merged_teams.values())
@@ -489,7 +542,7 @@ def main():
         with open(FRONTEND_SDI, "w", encoding="utf-8") as f:
             json.dump(output, f, indent=2, ensure_ascii=False)
 
-    print(f"\n  Results: {len(results)} teams tracked ({len(new_team_records)} updated from fresh API data).")
+    print(f"\n  Results: {len(results)} teams published (>={args.min_games}g) | {len(state_teams)} total API-Sports teams tracked in state.")
     print(f"  Risk breakdown: RED={red_count} | AMBER={amber_count} | GREEN={green_count}")
     print(f"  Output saved -> {OUTPUT_FILE}")
 
@@ -507,7 +560,7 @@ def main():
         print("\n" + "=" * 70)
         print("  MERGING PROBALLERS (NCAA & OTHER) BOX SCORES INTO SDI DATABASE")
         print("=" * 70)
-        build_ncaa_sdi()
+        build_ncaa_sdi(min_games=args.min_games)
     except Exception as e:
         print(f"  [!] Note: Could not auto-merge Proballers SDI: {e}")
 

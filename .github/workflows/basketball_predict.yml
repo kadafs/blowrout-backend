@@ -48,12 +48,13 @@ jobs:
             echo "No date override. Running for today."
           fi
           
-          echo "--- 1. Fetching recent results ---"
+          echo "--- 1. Fetching recent results & API-Sports team boxscores ---"
           python auto_update_historical.py $DATE_FLAG
           python fetch_ncaa_d1.py $DATE_FLAG --days 3 || true
           python fetch_ncaa_d2.py $DATE_FLAG --days 3 || true
           
-          echo "--- 1b. Calculating Star Dependency Index (SDI) & Merging Proballers NCAA ---"
+          echo "--- 1b. Backfilling international player boxscores & accumulating SDI (>=5g) ---"
+          python scripts/backfill_international_boxscores.py --max_games 300 || true
           python calculate_sdi.py --days 7
           
           DAY_OF_MONTH=$(date +%d)
@@ -76,10 +77,7 @@ jobs:
           echo "--- 4. Running Daily Predictions (V2) ---"
           python run_basketball_daily_v2.py --mode full --refresh $DATE_FLAG
           
-          echo "--- 4b. Backfilling International Boxscores for Creator Index ---"
-          python scripts/backfill_international_boxscores.py --max_games 300 || true
-
-          echo "--- 4c. Building NCAA SDI & Merging Creator Metrics ---"
+          echo "--- 4b. Rebuilding NCAA/Proballers SDI & Merging Creator Metrics ---"
           python scripts/build_ncaa_sdi.py || true
 
           echo "--- 4d. Enriching Daily Predictions with SDI & Creator Metrics ---"

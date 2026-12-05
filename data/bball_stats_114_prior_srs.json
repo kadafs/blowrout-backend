@@ -2,21 +2,25 @@
     "league_id": "114",
     "season": 2026,
     "model_architecture": "[  SRS   ]",
-    "calculated_at": "2026-12-05T03:47:01.892707",
+    "calculated_at": "2026-12-05T05:44:42.814116",
     "teams": [
         {
             "team_name": "Las Animas",
             "team_id": 0,
             "adj_off": 101.3,
-            "adj_def": 104.4,
+            "adj_def": 104.3,
             "adj_t": 78.0,
             "std_dev_totals": 15.25,
             "games_played": 20,
             "current_season_games": 20,
             "wins": 9,
             "win_pct": 0.45,
-            "srs_rating": -3.06,
-            "sos": -1.86
+            "srs_rating": -3.04,
+            "sos": -1.85,
+            "efg_perc": null,
+            "to_perc": null,
+            "or_perc": null,
+            "ftr": null
         },
         {
             "team_name": "Puerto Montt",
@@ -29,8 +33,12 @@
             "current_season_games": 20,
             "wins": 13,
             "win_pct": 0.65,
-            "srs_rating": 0.96,
-            "sos": 0.35
+            "srs_rating": 0.97,
+            "sos": 0.37,
+            "efg_perc": null,
+            "to_perc": null,
+            "or_perc": null,
+            "ftr": null
         },
         {
             "team_name": "Catolica",
@@ -43,8 +51,12 @@
             "current_season_games": 24,
             "wins": 12,
             "win_pct": 0.5,
-            "srs_rating": -6.08,
-            "sos": -4.71
+            "srs_rating": -6.07,
+            "sos": -4.7,
+            "efg_perc": null,
+            "to_perc": null,
+            "or_perc": null,
+            "ftr": null
         },
         {
             "team_name": "Espanol de Talca",
@@ -57,8 +69,12 @@
             "current_season_games": 21,
             "wins": 7,
             "win_pct": 0.333,
-            "srs_rating": -10.22,
-            "sos": -3.41
+            "srs_rating": -10.2,
+            "sos": -3.39,
+            "efg_perc": null,
+            "to_perc": null,
+            "or_perc": null,
+            "ftr": null
         },
         {
             "team_name": "Naviera Ulloa",
@@ -71,8 +87,12 @@
             "current_season_games": 10,
             "wins": 5,
             "win_pct": 0.5,
-            "srs_rating": -2.32,
-            "sos": -4.31
+            "srs_rating": -2.3,
+            "sos": -4.3,
+            "efg_perc": null,
+            "to_perc": null,
+            "or_perc": null,
+            "ftr": null
         },
         {
             "team_name": "Valdivia",
@@ -85,8 +105,12 @@
             "current_season_games": 37,
             "wins": 29,
             "win_pct": 0.784,
-            "srs_rating": 7.63,
-            "sos": -0.97
+            "srs_rating": 7.64,
+            "sos": -0.95,
+            "efg_perc": null,
+            "to_perc": null,
+            "or_perc": null,
+            "ftr": null
         },
         {
             "team_name": "Puente Alto",
@@ -99,8 +123,12 @@
             "current_season_games": 34,
             "wins": 14,
             "win_pct": 0.412,
-            "srs_rating": -2.1,
-            "sos": 1.54
+            "srs_rating": -2.09,
+            "sos": 1.56,
+            "efg_perc": null,
+            "to_perc": null,
+            "or_perc": null,
+            "ftr": null
         },
         {
             "team_name": "Leones Quilpue",
@@ -113,36 +141,12 @@
             "current_season_games": 33,
             "wins": 30,
             "win_pct": 0.909,
-            "srs_rating": 11.53,
-            "sos": -2.19
-        },
-        {
-            "team_name": "Ancud",
-            "team_id": 0,
-            "adj_off": 100.8,
-            "adj_def": 104.4,
-            "adj_t": 78.0,
-            "std_dev_totals": 14.93,
-            "games_played": 29,
-            "current_season_games": 29,
-            "wins": 7,
-            "win_pct": 0.241,
-            "srs_rating": -2.91,
-            "sos": 2.28
-        },
-        {
-            "team_name": "Espanol Osorno",
-            "team_id": 0,
-            "adj_off": 95.3,
-            "adj_def": 97.7,
-            "adj_t": 78.0,
-            "std_dev_totals": 14.17,
-            "games_played": 36,
-            "current_season_games": 36,
-            "wins": 14,
-            "win_pct": 0.389,
-            "srs_rating": -1.97,
-            "sos": 2.98
+            "srs_rating": 11.54,
+            "sos": -2.18,
+            "efg_perc": null,
+            "to_perc": null,
+            "or_perc": null,
+            "ftr": null
         },
         {
             "team_name": "Colo Colo",
@@ -155,8 +159,48 @@
             "current_season_games": 27,
             "wins": 12,
             "win_pct": 0.444,
-            "srs_rating": -5.03,
-            "sos": -5.9
+            "srs_rating": -5.02,
+            "sos": -5.88,
+            "efg_perc": null,
+            "to_perc": null,
+            "or_perc": null,
+            "ftr": null
+        },
+        {
+            "team_name": "Espanol Osorno",
+            "team_id": 0,
+            "adj_off": 95.3,
+            "adj_def": 97.7,
+            "adj_t": 78.0,
+            "std_dev_totals": 14.17,
+            "games_played": 36,
+            "current_season_games": 36,
+            "wins": 14,
+            "win_pct": 0.389,
+            "srs_rating": -1.96,
+            "sos": 3.0,
+            "efg_perc": null,
+            "to_perc": null,
+            "or_perc": null,
+            "ftr": null
+        },
+        {
+            "team_name": "Ancud",
+            "team_id": 0,
+            "adj_off": 100.9,
+            "adj_def": 104.4,
+            "adj_t": 78.0,
+            "std_dev_totals": 14.93,
+            "games_played": 29,
+            "current_season_games": 29,
+            "wins": 7,
+            "win_pct": 0.241,
+            "srs_rating": -2.9,
+            "sos": 2.3,
+            "efg_perc": null,
+            "to_perc": null,
+            "or_perc": null,
+            "ftr": null
         },
         {
             "team_name": "CD Puerto Varas",
@@ -169,8 +213,12 @@
             "current_season_games": 36,
             "wins": 12,
             "win_pct": 0.333,
-            "srs_rating": -2.36,
-            "sos": 3.63
+            "srs_rating": -2.34,
+            "sos": 3.64,
+            "efg_perc": null,
+            "to_perc": null,
+            "or_perc": null,
+            "ftr": null
         },
         {
             "team_name": "U. De Concepcion",
@@ -183,8 +231,12 @@
             "current_season_games": 34,
             "wins": 21,
             "win_pct": 0.618,
-            "srs_rating": 3.22,
-            "sos": 0.45
+            "srs_rating": 3.24,
+            "sos": 0.47,
+            "efg_perc": null,
+            "to_perc": null,
+            "or_perc": null,
+            "ftr": null
         },
         {
             "team_name": "Boston C. C.",
@@ -197,8 +249,12 @@
             "current_season_games": 13,
             "wins": 2,
             "win_pct": 0.154,
-            "srs_rating": -13.59,
-            "sos": -3.17
+            "srs_rating": -13.57,
+            "sos": -3.15,
+            "efg_perc": null,
+            "to_perc": null,
+            "or_perc": null,
+            "ftr": null
         }
     ]
 }

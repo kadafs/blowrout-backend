@@ -63,12 +63,19 @@ def main():
     existing_box = {int(os.path.basename(f).replace(".json", "")) for f in glob.glob(os.path.join(CACHE_DIR, "*.json"))}
     print(f"Existing boxscores in local cache: {len(existing_box)}")
 
-    # 2. Identify target leagues (today's active leagues from universal predictions or match_center)
+    # 2. Identify target leagues (today's active leagues from universal predictions)
     target_lids = set()
-    today_preds_file = os.path.join(os.path.dirname(BASE_DIR), "Sports Analytics", "public", "data", "basketball", f"universal_predictions_{datetime.now().strftime('%Y-%m-%d')}_v2.json")
-    if not os.path.exists(today_preds_file):
-        # Fallback to any recent predictions file
-        cand_files = sorted(glob.glob(os.path.join(os.path.dirname(BASE_DIR), "Sports Analytics", "public", "data", "basketball", "universal_predictions_*_v2.json")))
+    today_tag = datetime.now().strftime("%Y-%m-%d")
+    candidate_paths = [
+        os.path.join(DATA_DIR, "basketball", f"universal_predictions_{today_tag}_v2.json"),
+        os.path.join(os.path.dirname(BASE_DIR), "Sports Analytics", "public", "data", "basketball", f"universal_predictions_{today_tag}_v2.json"),
+    ]
+    today_preds_file = next((p for p in candidate_paths if os.path.exists(p)), "")
+    if not today_preds_file:
+        cand_files = sorted(
+            glob.glob(os.path.join(DATA_DIR, "basketball", "universal_predictions_*_v2.json"))
+            + glob.glob(os.path.join(os.path.dirname(BASE_DIR), "Sports Analytics", "public", "data", "basketball", "universal_predictions_*_v2.json"))
+        )
         if cand_files:
             today_preds_file = cand_files[-1]
 

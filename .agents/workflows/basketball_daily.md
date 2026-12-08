@@ -27,14 +27,18 @@ Output: `data/api_basketball_today_YYYY-MM-DD.json`
 
 ---
 
-## Step 1.5 — Update Advanced Form (Proballers)
+## Step 1.5 — Update Advanced Form & SDI (API-Sports + NCAA)
 
-Run the mass batch extractor for active leagues today (or pass `--file configs/proballers_leagues.txt`) to fetch the most recent data points and recalibrate True Offense/Defense metrics.
+Backfill recent finished results, team boxscores (`/games/statistics/teams`), and player boxscores (`SDI`) directly from API-Sports and NCAA APIs, then rebuild team efficiency ratings (`[ADVANCED]` / `[SRS]`):
 
 ```bash
-python scrape_proballers.py --daily today
-python generate_advanced_metrics.py
+python auto_update_historical.py
+python auto_update_historical.py --backfill_stats --all_active --max_batches 25
+python fetch_ncaa_d1.py --days 3
+python fetch_ncaa_d2.py --days 3
+python calculate_sdi.py --days 7
 python generate_advanced_metrics_v2.py
+python scripts/build_ncaa_sdi.py
 ```
 
 ---

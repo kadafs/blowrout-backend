@@ -130,5 +130,9 @@ def refresh_session():
             return True
 
 if __name__ == "__main__":
+    if "--force" not in sys.argv:
+        print("[RETIRED] refresh_proballers_session.py has been retired (Proballers scraping replaced by API-Sports + ncaa-api).")
+        print("  Pass --force to run manually.")
+        sys.exit(0)
     success = refresh_session()
     sys.exit(0 if success else 1)

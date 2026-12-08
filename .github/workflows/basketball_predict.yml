@@ -50,6 +50,7 @@ jobs:
           
           echo "--- 1. Fetching recent results & API-Sports team boxscores ---"
           python auto_update_historical.py $DATE_FLAG
+          python auto_update_historical.py --backfill_stats --all_active --max_batches 25 || true
           python fetch_ncaa_d1.py $DATE_FLAG --days 3 || true
           python fetch_ncaa_d2.py $DATE_FLAG --days 3 || true
           
@@ -77,7 +78,7 @@ jobs:
           echo "--- 4. Running Daily Predictions (V2) ---"
           python run_basketball_daily_v2.py --mode full --refresh $DATE_FLAG
           
-          echo "--- 4b. Rebuilding NCAA/Proballers SDI & Merging Creator Metrics ---"
+          echo "--- 4b. Rebuilding NCAA D1/D2 SDI & Merging Creator Metrics ---"
           python scripts/build_ncaa_sdi.py || true
 
           echo "--- 4d. Enriching Daily Predictions with SDI & Creator Metrics ---"

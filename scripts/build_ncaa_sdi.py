@@ -64,15 +64,15 @@ def _is_women_source_file(bname: str) -> bool:
     )
 
 
-def build_ncaa_sdi(min_games: int = MIN_GAMES_SDI):
-    # Scan all Proballers & NCAA D1/D2 historical boxscore files
+def build_ncaa_sdi(min_games: int = MIN_GAMES_SDI, include_legacy_proballers: bool = False):
+    # Scan NCAA D1/D2 historical boxscore files (Proballers retired by default; pass include_legacy_proballers=True only if needed)
     files = sorted(
-        glob.glob(os.path.join(HISTORICAL_DIR, "proballers_*.json"))
-        + glob.glob(os.path.join(HISTORICAL_DIR, "ncaa_d1_*.json"))
+        glob.glob(os.path.join(HISTORICAL_DIR, "ncaa_d1_*.json"))
         + glob.glob(os.path.join(HISTORICAL_DIR, "ncaa_d2_*.json"))
+        + (glob.glob(os.path.join(HISTORICAL_DIR, "proballers_*.json")) if include_legacy_proballers else [])
     )
     if not files:
-        print(f"Warning: No proballers_*.json, ncaa_d1_*.json, or ncaa_d2_*.json files found in {HISTORICAL_DIR}.")
+        print(f"Warning: No ncaa_d1_*.json or ncaa_d2_*.json files found in {HISTORICAL_DIR}.")
         return
 
     has_d1_men = any(os.path.basename(p) == "ncaa_d1_116.json" for p in files)
@@ -132,10 +132,10 @@ def build_ncaa_sdi(min_games: int = MIN_GAMES_SDI):
             print(f"Error reading {fpath}: {e}")
 
     if not all_games:
-        print("No Proballers games found to process.")
+        print("No NCAA D1/D2 games found to process.")
         return
 
-    print(f"Total Proballers games to process: {len(all_games)}")
+    print(f"Total NCAA D1/D2 games to process: {len(all_games)}")
 
     team_data = defaultdict(lambda: {
         "sdi_samples": [],
@@ -223,7 +223,7 @@ def build_ncaa_sdi(min_games: int = MIN_GAMES_SDI):
                     team_data[a_name]["off_share_samples"].append(off_share)
                     team_data[a_name]["top_creators"][top_creator_name] += 1
 
-    print(f"Processed {len(team_data)} unique Proballers teams.")
+    print(f"Processed {len(team_data)} unique NCAA D1/D2 teams.")
 
     # Load existing team_sdi.json and prune stale proballers / proballers_ncaa / ncaa-api entries
     # so previously mixed-gender records are cleanly rebuilt from historical files
@@ -326,7 +326,7 @@ def build_ncaa_sdi(min_games: int = MIN_GAMES_SDI):
     merged_output = {
         "generated_at": datetime.now().isoformat(),
         "total_teams": len(merged_list),
-        "source": "api-sports + ncaa-api + proballers",
+        "source": "api-sports + ncaa-api" + (" + proballers" if include_legacy_proballers else ""),
         "summary": {
             "red_high_dependency": red_total,
             "amber_moderate": amber_total,

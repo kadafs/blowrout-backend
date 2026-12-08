@@ -156,17 +156,24 @@ def fetch_team_stats_batches(game_objs, max_batches=None):
     return enriched
 
 
-def backfill_srs_league_team_stats(season_start="2026-08-01", max_batches=None):
-    """Backfill team boxscores onto current-season SRS-fallback api_basketball_*.json files."""
+def backfill_srs_league_team_stats(season_start="2026-08-01", max_batches=None, all_active=False):
+    """Backfill team boxscores onto current-season api_basketball_*.json files."""
     target_lids = []
-    for adv_path in sorted(glob.glob("data/bball_stats_*_adv_v2.json")):
-        try:
-            with open(adv_path, "r", encoding="utf-8") as f:
-                adv = json.load(f)
-            if adv.get("note") == "Insufficient box-score coverage; using SRS fallback" and adv.get("league_id"):
-                target_lids.append(adv["league_id"])
-        except Exception:
-            continue
+    if all_active:
+        for hist_path in sorted(glob.glob("data/historical/api_basketball_*.json")):
+            lid = os.path.basename(hist_path).replace("api_basketball_", "").replace(".json", "")
+            if lid in ("116", "423"):
+                continue
+            target_lids.append(lid)
+    else:
+        for adv_path in sorted(glob.glob("data/bball_stats_*_adv_v2.json")):
+            try:
+                with open(adv_path, "r", encoding="utf-8") as f:
+                    adv = json.load(f)
+                if adv.get("note") == "Insufficient box-score coverage; using SRS fallback" and adv.get("league_id"):
+                    target_lids.append(adv["league_id"])
+            except Exception:
+                continue
 
     total_enriched = 0
     remaining_batches = max_batches
@@ -193,13 +200,14 @@ def backfill_srs_league_team_stats(season_start="2026-08-01", max_batches=None):
         if remaining_batches is not None:
             remaining_batches = max(0, remaining_batches - min(used_batches, batch_cap))
         print(f"  [Backfill {lid}] {got}/{len(recent_missing)} games enriched with team boxscores.")
-    print(f"  Total backfilled games across SRS leagues: {total_enriched}")
+    print(f"  Total backfilled games across {'all active' if all_active else 'SRS'} leagues: {total_enriched}")
 
 
 def main():
     parser = argparse.ArgumentParser(description="Fetch daily games from API-Basketball.")
     parser.add_argument("--date", type=str, help="Target date in YYYY-MM-DD format (default: yesterday)")
     parser.add_argument("--backfill_stats", action="store_true", help="Backfill team boxscores for 2026-27 SRS-fallback leagues")
+    parser.add_argument("--all_active", action="store_true", help="When used with --backfill_stats, backfill all active api_basketball_*.json leagues (not just SRS-fallback)")
     parser.add_argument("--max_batches", type=int, default=None, help="Max 20-game API batches during --backfill_stats")
     parser.add_argument("--skip_stats", action="store_true", help="Skip fetching team boxscores for newly appended games")
     args = parser.parse_args()
@@ -210,7 +218,7 @@ def main():
         print("===========================================================")
         now = datetime.now()
         season_start = f"{now.year if now.month >= 8 else now.year - 1}-08-01"
-        backfill_srs_league_team_stats(season_start=season_start, max_batches=args.max_batches)
+        backfill_srs_league_team_stats(season_start=season_start, max_batches=args.max_batches, all_active=args.all_active)
         return
 
     if args.date:

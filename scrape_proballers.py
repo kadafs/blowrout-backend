@@ -581,8 +581,17 @@ if __name__ == "__main__":
     parser.add_argument("--refresh", action="store_true", help="Launch interactive Chrome window to solve Cloudflare and refresh cf_clearance")
     parser.add_argument("--cf_clearance", type=str, help="Cloudflare clearance cookie override")
     parser.add_argument("--user_agent", type=str, help="User-Agent string override")
+    parser.add_argument("--force", action="store_true", help="Override retirement guard (not recommended; Proballers stats now require sign-in)")
     
     args = parser.parse_args()
+
+    if not args.force:
+        print("[RETIRED] scrape_proballers.py has been retired.")
+        print("  Proballers gated boxscore statistics behind sign-in; team & player boxscores")
+        print("  are now sourced from API-Sports + ncaa-api via auto_update_historical.py,")
+        print("  calculate_sdi.py, fetch_ncaa_d1.py, and fetch_ncaa_d2.py.")
+        print("  Pass --force only if debugging legacy Proballers parsing.")
+        sys.exit(0)
 
     if args.refresh:
         from refresh_proballers_session import refresh_session

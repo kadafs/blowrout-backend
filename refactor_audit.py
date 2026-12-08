@@ -98,7 +98,7 @@ def print_audit_data(data):
 sdi_print = """
     if sdi_matches:
         print("\\n" + "-"*70)
-        print(" STAR DEPENDENCY INDEX (SDI) — Based on Proballers box score data")
+        print(" STAR DEPENDENCY INDEX (SDI) — Based on API-Sports & NCAA box score data")
         print("-"*70)
         print(f" {'Team':<35} {'SDI':>6} {'Top1':>5} {'Risk':<16} {'Key Stars'}")
         print(" " + "-"*90)
@@ -112,10 +112,9 @@ sdi_print = """
         print()
     else:
         if search_term.lower() not in [''] and len(all_team_names) > 0:
-            print("\\n  [SDI] No player box-score data for this league in Proballers.")
-            print("  SDI requires per-game player scoring — either this league has")
-            print("  never been scraped, or was scraped before player data was captured.")
-            print("  Fix: python scrape_proballers_batch.py  (then re-run calculate_sdi.py)\\n")
+            print("\\n  [SDI] No player box-score data for this league in team_sdi.json.")
+            print("  SDI requires per-game player scoring — run calculate_sdi.py")
+            print("  or scripts/build_ncaa_sdi.py to update.\\n")
 
     print("\\n")
 

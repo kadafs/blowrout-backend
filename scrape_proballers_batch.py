@@ -46,7 +46,14 @@ def main():
                         help="Max games per league (default: 200)")
     parser.add_argument("--delay", type=int, default=10,
                         help="Seconds to pause between leagues (default: 10)")
+    parser.add_argument("--force", action="store_true",
+                        help="Override retirement guard")
     args = parser.parse_args()
+
+    if not args.force:
+        print("[RETIRED] scrape_proballers_batch.py has been retired.")
+        print("  Use auto_update_historical.py --backfill_stats --all_active and calculate_sdi.py instead.")
+        return
 
     total = len(PROBALLERS_LEAGUES)
     print(f"\n{'='*60}")

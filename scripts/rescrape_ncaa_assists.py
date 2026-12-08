@@ -46,7 +46,12 @@ def main():
     parser.add_argument("--url", type=str, default=None, help="Direct schedule URL (league or team schedule)")
     parser.add_argument("--delay_min", type=float, default=1.2, help="Min delay between requests (s)")
     parser.add_argument("--delay_max", type=float, default=2.5, help="Max delay between requests (s)")
+    parser.add_argument("--force", action="store_true", help="Override retirement guard")
     args = parser.parse_args()
+
+    if not args.force:
+        print("[RETIRED] scripts/rescrape_ncaa_assists.py has been retired (NCAA assists are fetched via fetch_ncaa_d1.py / fetch_ncaa_d2.py).")
+        return
 
     print("=" * 70)
     print("  NCAA BOXSCORE ASSIST BACKFILL TOOL")

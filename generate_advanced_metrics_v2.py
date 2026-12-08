@@ -719,7 +719,7 @@ def process_leagues(target_league_id=None):
                         continue
                     if hs == 0 and as_ == 0:
                         continue
-                    if g.get("status") not in ("Game Finished", "Final", "AOT", "FT") and hs == 0 and as_ == 0:
+                    if g.get("status") not in ("Game Finished", "Final", "AOT", "FT"):
                         continue
                     clean = {
                         "date": str(g.get("time", "") or day_data.get("date", ""))[:10],

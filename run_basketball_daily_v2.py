@@ -903,7 +903,10 @@ def _load_teams_from_file(path):
 
 
 def get_srs_stats(league_id, season, refresh=False):
-    """Load cached [  SRS   ] matrix strictly from V2."""
+    """Load cached [  SRS   ] matrix strictly from V2.
+    Returns (team_dict, derived_pivots) so SRS crossmatch math stays centered
+    around the matrix's own mean efficiency rather than drifted/clamped config pivots.
+    """
     from fetch_universal_bball_stats import attach_prior_season_stats
     srs_candidates = []
     try:
@@ -919,16 +922,33 @@ def get_srs_stats(league_id, season, refresh=False):
         f"data/bball_stats_{league_id}_srs.json",
     ])
     merged_teams = {}
+    derived_pivots = None
     for matrix_path in srs_candidates:
         if os.path.exists(matrix_path):
+            data = load_json(matrix_path)
+            if not data:
+                continue
+            if derived_pivots is None and data.get("derived_eff_pivot") is not None:
+                derived_pivots = {
+                    "pace_pivot": data.get("derived_pace_pivot"),
+                    "eff_pivot": data["derived_eff_pivot"],
+                }
             teams = _load_teams_from_file(matrix_path)
             if teams:
                 for k, v in teams.items():
                     if k not in merged_teams:
                         merged_teams[k] = v
     if merged_teams:
-        return attach_prior_season_stats(merged_teams, league_id, season)
-    return {}
+        if derived_pivots is None:
+            eff_vals = [
+                0.5 * (t["adj_off"] + t["adj_def"])
+                for t in merged_teams.values()
+                if isinstance(t, dict) and t.get("adj_off") is not None and t.get("adj_def") is not None
+            ]
+            if eff_vals:
+                derived_pivots = {"pace_pivot": None, "eff_pivot": round(sum(eff_vals) / len(eff_vals), 1)}
+        return attach_prior_season_stats(merged_teams, league_id, season), derived_pivots
+    return {}, None
 
 
 # ------------------------------------------------------------------
@@ -1236,8 +1256,10 @@ def predict_game(away_name, home_name, away_id, home_id, team_stats, config, con
     config_pace = cfg.get("pace_pivot", 76)
     eff_pivot = cfg.get("eff_pivot", 108.0)
     if derived_pivots:
-        config_pace = derived_pivots["pace_pivot"]
-        eff_pivot = derived_pivots["eff_pivot"]
+        if derived_pivots.get("pace_pivot") is not None:
+            config_pace = derived_pivots["pace_pivot"]
+        if derived_pivots.get("eff_pivot") is not None:
+            eff_pivot = derived_pivots["eff_pivot"]
 
     MIN_GAMES_TRUST = 8
     a_tot_gp = sA.get("games_played", sA.get("games", 0))
@@ -1637,7 +1659,7 @@ def main():
             continue
 
         # Step 3: team stats
-        stats_srs = get_srs_stats(lid, season, refresh=args.refresh)
+        stats_srs, srs_derived_pivots = get_srs_stats(lid, season, refresh=args.refresh)
         stats_adv, adv_derived_pivots = get_advanced_stats(lid)
         
         ghost_injuries = {}
@@ -1693,7 +1715,7 @@ def main():
             result_srs, err_srs = None, None
             if stats_srs:
                 result_srs, err_srs = predict_game(
-                    away, home, away_id, home_id, stats_srs, config, config_path, args.mode, args.trace, yesterday_fatigued_teams, ghost_injuries, market_total=live_market
+                    away, home, away_id, home_id, stats_srs, config, config_path, args.mode, args.trace, yesterday_fatigued_teams, ghost_injuries, market_total=live_market, derived_pivots=srs_derived_pivots
                 )
 
             if not result_adv and not result_srs:

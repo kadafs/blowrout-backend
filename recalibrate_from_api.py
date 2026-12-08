@@ -222,7 +222,7 @@ def derive_parameters(games, league_id, league_name, tier_name):
     is_48 = _is_48min_league(league_id, league_name, avg_total)
     tier_pace = 98.0 if is_48 else TIER_TEMPLATES[tier_name]["pace_pivot"]
     eff_pivot = (avg_total * 100.0) / (2.0 * tier_pace)
-    eff_pivot = max(88.0, min(140.0, eff_pivot))
+    eff_pivot = max(70.0, min(140.0, eff_pivot))
 
     regression_factor = min(0.90, 0.50 + 0.40 * (min(n, 120) / 120.0))
 

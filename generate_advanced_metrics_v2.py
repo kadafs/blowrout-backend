@@ -1115,11 +1115,23 @@ def process_leagues(target_league_id=None):
                 
             output_stats.append(team_obj)
             
-        # Write [  SRS   ] Fallback unconditionally for all leagues
+        # Write [  SRS   ] Fallback unconditionally for all leagues.
+        # Derive the actual mean efficiency of this SRS team set so the crossmatch
+        # formula (adjO + adjD - eff_pivot) stays zero-centered instead of double-shifting
+        # when current-season scoring differs from 2-season or clamped config pivots.
+        srs_eff_vals = [
+            0.5 * (t["adj_off"] + t["adj_def"])
+            for t in output_stats
+            if t.get("adj_off") is not None and t.get("adj_def") is not None
+        ]
+        srs_derived_eff = round(sum(srs_eff_vals) / len(srs_eff_vals), 1) if srs_eff_vals else eff_pivot
+
         payload_srs = {
             "league_id": league_id,
             "season": season,
             "model_architecture": "[  SRS   ]",
+            "derived_pace_pivot": round(pace_pivot, 1),
+            "derived_eff_pivot": srs_derived_eff,
             "calculated_at": datetime.datetime.now().isoformat(),
             "teams": output_stats
         }

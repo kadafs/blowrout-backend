@@ -38,8 +38,8 @@ TIER_TEMPLATES = {
         "_tier": "elite_pro",
         "_tier_desc": "Top professional leagues (NBA, EuroLeague, ACB)",
         "game_duration_mins": 40,
-        "pace_pivot": 98.0,
-        "eff_pivot": 113.0,
+        "pace_pivot": 78.0,
+        "eff_pivot": 112.0,
         "regression_factor": 0.96,
         "hca_total_bump": 2.5,
         "pace_delta_weight": 1.4,
@@ -106,6 +106,8 @@ TIER_TEMPLATES = {
 
 KNOWN_TIER_MAP = {
     12:  "elite_pro",   # NBA
+    20:  "elite_pro",   # NBA G League
+    422: "elite_pro",   # NBA Cup
     117: "elite_pro",   # ACB Spain
     120: "elite_pro",   # Euroleague
     40:  "top_domestic",  # BBL Germany
@@ -189,6 +191,19 @@ def fetch_finished_games_for_seasons(league_id, seasons_to_fetch):
 
     return finished
 
+def _is_48min_league(league_id, league_name, avg_total=0.0):
+    """Identify 48-minute NBA / G-League / high-total leagues that use ~98 pace instead of 40-min FIBA pace."""
+    try:
+        if int(league_id) in (12, 20, 404, 422):
+            return True
+    except (TypeError, ValueError):
+        pass
+    ln = (league_name or "").lower()
+    if "nba" in ln and "wnba" not in ln:
+        return True
+    return avg_total >= 205.0
+
+
 def derive_parameters(games, league_id, league_name, tier_name):
     """Derive mathematical parameters from actual finished games."""
     n = len(games)
@@ -204,7 +219,8 @@ def derive_parameters(games, league_id, league_name, tier_name):
     hca = sum(margins) / n
     hca = max(0.5, min(7.5, hca))
 
-    tier_pace = TIER_TEMPLATES[tier_name]["pace_pivot"]
+    is_48 = _is_48min_league(league_id, league_name, avg_total)
+    tier_pace = 98.0 if is_48 else TIER_TEMPLATES[tier_name]["pace_pivot"]
     eff_pivot = (avg_total * 100.0) / (2.0 * tier_pace)
     eff_pivot = max(88.0, min(140.0, eff_pivot))
 
@@ -215,6 +231,7 @@ def derive_parameters(games, league_id, league_name, tier_name):
         "avg_total": round(avg_total, 1),
         "std_total": round(std_total, 1),
         "hca": round(hca, 2),
+        "game_duration_mins": 48 if is_48 else TIER_TEMPLATES[tier_name]["game_duration_mins"],
         "pace_pivot": round(tier_pace, 1),
         "eff_pivot": round(eff_pivot, 1),
         "regression_factor": round(regression_factor, 3),
@@ -312,6 +329,7 @@ def calibrate_league(league_id, force_tier=None, verbose=True):
         cfg["hca_total_bump"] = derived["hca"]
         if "hca_spread" in derived:
             cfg["hca_spread_bump"] = derived["hca_spread"]
+        cfg["game_duration_mins"] = derived["game_duration_mins"]
         cfg["pace_pivot"] = derived["pace_pivot"]
         cfg["eff_pivot"] = derived["eff_pivot"]
         cfg["regression_factor"] = derived["regression_factor"]

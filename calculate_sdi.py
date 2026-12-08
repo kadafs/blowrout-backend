@@ -354,31 +354,7 @@ def main():
             "league_name": g.get("league", {}).get("name", "Unknown"),
         }
 
-    # 4. Fetch missing box scores in batches of 20 if requested
-    if (args.full_season or args.fetch_missing) and API_KEY:
-        missing_gids = [gid for gid in game_lookup if gid not in cached_boxscores]
-        if not args.full_season and args.max_fetch:
-            missing_gids = missing_gids[:args.max_fetch]
-        if missing_gids:
-            print(f"  Fetching missing boxscores for {len(missing_gids)} games ({(len(missing_gids) + 19) // 20} batches)...")
-            get_all_boxscores([{"id": gid} for gid in missing_gids], cached_boxscores)
-    elif non_ncaa_api_games:
-        get_all_boxscores(non_ncaa_api_games, cached_boxscores)
-
-    all_boxscores = cached_boxscores
-
-    # 5. Load persistent cumulative API-Sports season state (survives ephemeral CI runners)
-    def _is_women_league(league_name: str, lid_val=None) -> bool:
-        ln = (league_name or "").strip().lower()
-        return (
-            lid_val in (423, 9423)
-            or ("women" in ln)
-            or ln.endswith((" w", " (w)"))
-            or ("fem" in ln)
-            or ("ladies" in ln)
-            or any(tag in ln for tag in ("wnba", "wnbl", "lf2", "lbwl", "lfb"))
-        )
-
+    # 3b. Load persistent cumulative API-Sports season state early so CI skips re-fetching already-accumulated games
     def _has_w_suffix(name: str) -> bool:
         n = (name or "").strip().lower()
         return n.endswith((" w", " (w)", " women", " woman", " ladies"))
@@ -394,6 +370,45 @@ def main():
                 state_teams = st["teams"]
         except Exception:
             state_teams = {}
+
+    seen_state_gids = {
+        gid
+        for entry in state_teams.values()
+        for gid in entry.get("seen_game_ids", [])
+    }
+
+    # 4. Fetch missing box scores in batches of 20 if requested
+    if (args.full_season or args.fetch_missing) and API_KEY:
+        missing_gids = [gid for gid in game_lookup if gid not in cached_boxscores]
+        if not args.full_season and args.max_fetch:
+            missing_gids = missing_gids[:args.max_fetch]
+        if missing_gids:
+            print(f"  Fetching missing boxscores for {len(missing_gids)} games ({(len(missing_gids) + 19) // 20} batches)...")
+            get_all_boxscores([{"id": gid} for gid in missing_gids], cached_boxscores)
+    elif non_ncaa_api_games:
+        pending_recent = [
+            g for g in non_ncaa_api_games
+            if g["id"] not in cached_boxscores and g["id"] not in seen_state_gids
+        ]
+        if pending_recent:
+            print(f"  Skipping {len(non_ncaa_api_games) - len(pending_recent)} already-accumulated games; fetching {len(pending_recent)} new games.")
+            get_all_boxscores(pending_recent, cached_boxscores)
+        else:
+            print(f"  All {len(non_ncaa_api_games)} recent finished games already accumulated in api_sdi_state.json; 0 API calls needed.")
+
+    all_boxscores = cached_boxscores
+
+    # 5. Season state team bootstrap & gender helpers
+    def _is_women_league(league_name: str, lid_val=None) -> bool:
+        ln = (league_name or "").strip().lower()
+        return (
+            lid_val in (423, 9423)
+            or ("women" in ln)
+            or ln.endswith((" w", " (w)"))
+            or ("fem" in ln)
+            or ("ladies" in ln)
+            or any(tag in ln for tag in ("wnba", "wnbl", "lf2", "lbwl", "lfb"))
+        )
 
     # Seed state cleanly on initial bootstrap (skipped during --full_season clean rebuild)
     if not args.full_season and not state_teams and prev_data and "teams" in prev_data:

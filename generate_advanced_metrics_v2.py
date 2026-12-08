@@ -628,10 +628,12 @@ def process_leagues(target_league_id=None):
     os.makedirs("data/team_stats", exist_ok=True)
     
     # League Aliases: Ensure specific IDs inherit data from related slugs/IDs
-    # (e.g. Belgium Pro League 374 inherits from BNXT 368 and legacy 24)
+    # (e.g. Belgium Pro League 374 inherits from BNXT 368 and legacy 24;
+    #  NBA Cup 422 inherits full-season NBA 12 game logs & boxscores)
     LEAGUE_ALIASES = {
         374: [368, 24],
-        65:  [368]
+        65:  [368],
+        422: [12],
     }
     
     season = datetime.datetime.now().year

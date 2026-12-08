@@ -86,17 +86,31 @@ def parse_prop_selection(bet_name, val_dict):
     return None
 
 def backfill_recent_boxscores(api_key, max_games=50):
-    """Fetches missing finished NBA game boxscores to build up the player database."""
+    """Fetches missing finished NBA & NBA Cup game boxscores to build up the player database."""
     print(f"\nChecking recent NBA finished games in local cache...")
     boxscores = load_boxscores_cache()
-    
-    url = "https://v1.basketball.api-sports.io/games?league=12&season=2026-2027"
+
     headers = {"x-apisports-key": api_key}
-    r = requests.get(url, headers=headers, timeout=20).json()
-    all_games = r.get("response", [])
-    
-    finished = [g for g in all_games if g.get("status", {}).get("short") == "FT"]
-    print(f"Total finished NBA games this season: {len(finished)}")
+    all_games = []
+    seen_ids = set()
+    for url in (
+        "https://v1.basketball.api-sports.io/games?league=12&season=2026-2027",
+        "https://v1.basketball.api-sports.io/games?league=422&season=2026",
+    ):
+        try:
+            r = requests.get(url, headers=headers, timeout=20).json()
+            for g in r.get("response", []):
+                if g.get("id") not in seen_ids:
+                    seen_ids.add(g.get("id"))
+                    all_games.append(g)
+        except Exception:
+            pass
+
+    finished = sorted(
+        (g for g in all_games if g.get("status", {}).get("short") in ("FT", "AOT")),
+        key=lambda g: g.get("date", ""),
+    )
+    print(f"Total finished NBA/NBA Cup games this season: {len(finished)}")
     
     finished.reverse()
     
@@ -157,12 +171,12 @@ def run():
     profiles = build_player_profiles(boxscores, max_date=args.date)
     print(f"[✓] Successfully built profiles for {len(profiles)} active NBA players.")
     
-    # 3. Fetch games for target date
-    url = f"https://v1.basketball.api-sports.io/games?league=12&season=2026-2027&date={args.date}"
+    # 3. Fetch games for target date (include regular NBA league 12 + NBA Cup league 422)
+    url = f"https://v1.basketball.api-sports.io/games?date={args.date}"
     headers = {"x-apisports-key": api_key}
     r = requests.get(url, headers=headers, timeout=20).json()
-    games = r.get("response", [])
-    print(f"\nFound {len(games)} NBA games on {args.date}:")
+    games = [g for g in r.get("response", []) if g.get("league", {}).get("id") in (12, 422)]
+    print(f"\nFound {len(games)} NBA/NBA Cup games on {args.date}:")
     
     all_evaluated_props = []
     
@@ -383,8 +397,10 @@ def run():
         "alt_value_plays": alt_value
     }
     
-    # Immutability Guard: Never overwrite a file that had plays with an empty payload
-    if len(std_value) == 0 and len(alt_value) == 0 and os.path.exists(out_file) and existing_payload and (existing_payload.get("standard_value_count", 0) > 0 or existing_payload.get("alt_value_count", 0) > 0):
+    # Immutability Guard: Never overwrite a populated file with empty payload, and skip creating empty files on 0-game dates
+    if len(games) == 0 and len(all_evaluated_props) == 0 and not os.path.exists(out_file):
+        print(f"\n[!] 0 NBA/NBA Cup games found on {args.date}; skipping empty file export.")
+    elif len(std_value) == 0 and len(alt_value) == 0 and os.path.exists(out_file) and existing_payload and (existing_payload.get("standard_value_count", 0) > 0 or existing_payload.get("alt_value_count", 0) > 0):
         print(f"[!] Safety Guard Triggered: Refusing to overwrite populated {out_file} with empty payload.")
     else:
         with open(out_file, "w", encoding="utf-8") as fp:

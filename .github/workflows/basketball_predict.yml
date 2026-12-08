@@ -49,7 +49,8 @@ jobs:
           fi
           
           echo "--- 1. Fetching recent results & API-Sports team boxscores ---"
-          python auto_update_historical.py $DATE_FLAG
+          python auto_update_historical.py
+          if [ -n "$DATE_FLAG" ]; then python auto_update_historical.py $DATE_FLAG || true; fi
           python auto_update_historical.py --backfill_stats --all_active --max_batches 25 || true
           python fetch_ncaa_d1.py $DATE_FLAG --days 3 || true
           python fetch_ncaa_d2.py $DATE_FLAG --days 3 || true

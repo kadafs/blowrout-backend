@@ -49,6 +49,8 @@ def _parse_team_stat_row(row):
 
     fg2_m = int(fg2.get("total") or 0)
     fg2_a = int(fg2.get("attempts") or 0)
+    if fg2.get("attempts") is None or fg2_a <= 0:
+        return None, 0
     fg3_m = int(fg3.get("total") or 0)
     fg3_a = int(fg3.get("attempts") or 0)
     ft_m = int(ft.get("total") or 0)

@@ -23,6 +23,7 @@ from dotenv import load_dotenv
 from core.ncaa_api_client import (
     NCAA_D2_LEAGUE_IDS,
     fetch_ncaa_halftime,
+    fetch_ncaa_period_scores,
     fetch_ncaa_scoreboard,
 )
 
@@ -142,6 +143,182 @@ def is_corrupt_score(h_s, a_s, model_total=None, h_scores=None, a_scores=None) -
             
     return False, ""
 
+
+def _to_int_or_none(val):
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        return int(val)
+    except (ValueError, TypeError):
+        return None
+
+
+def _extract_api_period_scores(h_scores: dict, a_scores: dict) -> dict | None:
+    """Extract Q1-Q4 (or 1H/2H when feed provides verified halves) + optional OT from API-Basketball scores."""
+    if not h_scores or not a_scores:
+        return None
+
+    hq = [_to_int_or_none(h_scores.get(f"quarter_{i}")) for i in range(1, 5)]
+    aq = [_to_int_or_none(a_scores.get(f"quarter_{i}")) for i in range(1, 5)]
+    h_ot = _to_int_or_none(h_scores.get("over_time"))
+    a_ot = _to_int_or_none(a_scores.get("over_time"))
+    h_tot = _to_int_or_none(h_scores.get("total"))
+    a_tot = _to_int_or_none(a_scores.get("total"))
+
+    period_scores = None
+    if all(v is not None for v in hq + aq):
+        period_scores = {
+            "format": "quarters",
+            "periods": [
+                {"label": f"Q{i + 1}", "home": hq[i], "away": aq[i]}
+                for i in range(4)
+            ],
+        }
+    elif h_tot is not None and a_tot is not None:
+        ot_h = h_ot or 0
+        ot_a = a_ot or 0
+        if hq[0] is not None and hq[1] is not None and aq[0] is not None and aq[1] is not None and hq[2] is None and hq[3] is None:
+            if (hq[0] + hq[1] + ot_h == h_tot) and (aq[0] + aq[1] + ot_a == a_tot):
+                period_scores = {
+                    "format": "halves",
+                    "periods": [
+                        {"label": "1H", "home": hq[0], "away": aq[0]},
+                        {"label": "2H", "home": hq[1], "away": aq[1]},
+                    ],
+                }
+        elif hq[0] is not None and hq[2] is not None and aq[0] is not None and aq[2] is not None and hq[1] is None and hq[3] is None:
+            if (hq[0] + hq[2] + ot_h == h_tot) and (aq[0] + aq[2] + ot_a == a_tot):
+                period_scores = {
+                    "format": "halves",
+                    "periods": [
+                        {"label": "1H", "home": hq[0], "away": aq[0]},
+                        {"label": "2H", "home": hq[2], "away": aq[2]},
+                    ],
+                }
+
+    if period_scores and h_ot is not None and a_ot is not None:
+        period_scores["overtime"] = {"home": h_ot, "away": a_ot}
+
+    return period_scores
+
+
+def _find_match_entry(pred: dict, by_game_id: dict, results_map: dict):
+    """Look up graded result entry by game_id, exact league+team, parent NCAA league, or normalized name."""
+    home_t = pred.get("home_team")
+    away_t = pred.get("away_team")
+    if not home_t or not away_t:
+        return None
+
+    pred_lid = pred.get("league_id", 0)
+    gid = pred.get("game_id")
+    if gid and gid in by_game_id:
+        return by_game_id[gid]
+
+    key = (pred_lid, home_t, away_t)
+    if key in results_map:
+        return results_map[key]
+
+    parent_lid = 116 if (11600 <= pred_lid <= 11699) else (423 if (42300 <= pred_lid <= 42399) else pred_lid)
+    parent_key = (parent_lid, home_t, away_t)
+    if parent_key in results_map:
+        return results_map[parent_key]
+
+    pred_home_n = _normalize_name(home_t)
+    pred_away_n = _normalize_name(away_t)
+    for (lid, h, a), val in results_map.items():
+        if lid in (pred_lid, parent_lid) and _normalize_name(h) == pred_home_n and _normalize_name(a) == pred_away_n:
+            return val
+    return None
+
+
+def _build_results_lookup(date: str, target_preds: list) -> tuple[dict, dict]:
+    """Fetch API-Basketball & NCAA finished games for target_preds and return (by_game_id, results_map)."""
+    has_d1_ncaa = any(str(p.get("game_id") or "").startswith("ncaa_d1_") for p in target_preds)
+    has_d2 = any(
+        (p.get("league_id") in NCAA_D2_LEAGUE_IDS) or str(p.get("game_id") or "").startswith("ncaa_d2_")
+        for p in target_preds
+    )
+    has_api = any(
+        not str(p.get("game_id") or "").startswith("ncaa_d1_")
+        and not str(p.get("game_id") or "").startswith("ncaa_d2_")
+        and (p.get("league_id") not in NCAA_D2_LEAGUE_IDS)
+        for p in target_preds
+    )
+    fixtures = fetch_fixtures_for_date(date) if (has_api or not (has_d1_ncaa or has_d2)) else []
+    print(f"  Got {len(fixtures)} finished games from API")
+
+    results_map = {}
+    by_game_id = {}
+    for fix in fixtures:
+        lid = fix["league"]["id"]
+        h_name = fix["teams"]["home"]["name"]
+        a_name = fix["teams"]["away"]["name"]
+        status = fix.get("status", {}).get("short")
+        h_scores = fix.get("scores", {}).get("home", {})
+        a_scores = fix.get("scores", {}).get("away", {})
+        h_score = h_scores.get("total")
+        a_score = a_scores.get("total")
+        h_q1 = h_scores.get("quarter_1") or 0
+        h_q2 = h_scores.get("quarter_2") or 0
+        a_q1 = a_scores.get("quarter_1") or 0
+        a_q2 = a_scores.get("quarter_2") or 0
+        ht_home = (h_q1 + h_q2) if (h_scores.get("quarter_1") is not None) else None
+        ht_away = (a_q1 + a_q2) if (a_scores.get("quarter_1") is not None) else None
+        period_scores = _extract_api_period_scores(h_scores, a_scores)
+
+        # Upstream API-Basketball Inversion Guard for NCAA Men text feeds
+        if (lid == 116 or (11600 <= lid <= 11699)) and h_scores.get("quarter_1") is None:
+            if h_score is not None and a_score is not None:
+                h_score, a_score = a_score, h_score
+
+        if h_score is not None and a_score is not None:
+            corrupt, reason = is_corrupt_score(int(h_score), int(a_score), h_scores=h_scores, a_scores=a_scores)
+            if corrupt:
+                print(f"  [!] Omitting corrupt API feed: {h_name} vs {a_name} ({h_score}-{a_score}) - {reason}")
+                continue
+            entry = (int(h_score), int(a_score), status, ht_home, ht_away, period_scores)
+            gid = fix.get("id")
+            if gid:
+                by_game_id[gid] = entry
+            results_map[(lid, h_name, a_name)] = entry
+
+    ncaa_levels_needed = []
+    if has_d1_ncaa:
+        ncaa_levels_needed.append("d1")
+    if has_d2:
+        ncaa_levels_needed.append("d2")
+
+    if ncaa_levels_needed:
+        ncaa_finished = []
+        for lvl in ncaa_levels_needed:
+            for div in ("men", "women"):
+                for g in fetch_ncaa_scoreboard(date, division=div, level=lvl):
+                    if g["status_short"] == "FT" and g["home_score"] is not None and g["away_score"] is not None:
+                        g["_div"] = div
+                        ncaa_finished.append(g)
+        if ncaa_finished:
+            print(f"  Got {len(ncaa_finished)} finished NCAA ({'/'.join(l.upper() for l in ncaa_levels_needed)}) games from ncaa-api")
+            period_map = {}
+            with ThreadPoolExecutor(max_workers=8) as ht_pool:
+                futs = {ht_pool.submit(fetch_ncaa_period_scores, g["contest_id"], g.get("_div")): g["id"] for g in ncaa_finished}
+                for fut in as_completed(futs):
+                    try:
+                        period_map[futs[fut]] = fut.result()
+                    except Exception:
+                        pass
+            for g in ncaa_finished:
+                h_s, a_s = int(g["home_score"]), int(g["away_score"])
+                corrupt, reason = is_corrupt_score(h_s, a_s)
+                if corrupt:
+                    print(f"  [!] Omitting corrupt NCAA feed: {g['home']} vs {g['away']} ({h_s}-{a_s}) - {reason}")
+                    continue
+                ht_h, ht_a, period_scores = period_map.get(g["id"], (None, None, None))
+                entry = (h_s, a_s, "FT", ht_h, ht_a, period_scores)
+                by_game_id[g["id"]] = entry
+                results_map[(g["league_id"], g["home"], g["away"])] = entry
+
+    return by_game_id, results_map
+
 def resolve_target_date(date_arg: Optional[str] = None) -> str:
     if date_arg:
         return date_arg
@@ -175,6 +352,8 @@ def main():
                         help="Re-fetch finished games from API and re-grade all predictions from scratch")
     parser.add_argument("--regrade", action="store_true",
                         help="Recalculate Delta Matrix fields on already-graded games (no API call needed)")
+    parser.add_argument("--backfill-periods", action="store_true",
+                        help="Fetch and attach period_scores (and missing halftime scores) to already-graded games")
     args = parser.parse_args()
 
     date = resolve_target_date(args.date)
@@ -225,7 +404,7 @@ def main():
                     p["total_delta"] = None
                     p["signed_delta"] = None
                     p["total_rpe"] = None
-                    for k in ["halftime_home_score", "halftime_away_score", "halftime_total", "halftime_pct_of_model"]:
+                    for k in ["halftime_home_score", "halftime_away_score", "halftime_total", "halftime_pct_of_model", "period_scores"]:
                         p.pop(k, None)
                     graded_list.append(p)
                     continue
@@ -266,103 +445,59 @@ def main():
             save_predictions(date, data)
         return
 
+    if args.backfill_periods:
+        missing_periods = [
+            p for p in predictions
+            if p.get("actual_result")
+            and not p.get("awarded_match")
+            and not p.get("incomplete_feed")
+            and not p.get("period_scores")
+        ]
+        if not missing_periods:
+            print("  ✅ All graded games already have period_scores.")
+            return
+        print(f"  🔄 Backfilling period_scores for {len(missing_periods)} graded games...")
+        by_game_id, results_map = _build_results_lookup(date, missing_periods)
+        patched = 0
+        graded_list = []
+        for pred in predictions:
+            if pred.get("actual_result") and not pred.get("awarded_match") and not pred.get("incomplete_feed") and not pred.get("period_scores"):
+                found = _find_match_entry(pred, by_game_id, results_map)
+                if found:
+                    _, _, _, ht_home, ht_away, period_scores = found
+                    p = pred.copy()
+                    changed = False
+                    if period_scores:
+                        p["period_scores"] = period_scores
+                        changed = True
+                    if ht_home is not None and ht_away is not None and p.get("halftime_total") is None:
+                        ht_total = ht_home + ht_away
+                        model_total_for_ht = p.get("model_total") or p.get("model", {}).get("total")
+                        p["halftime_home_score"] = ht_home
+                        p["halftime_away_score"] = ht_away
+                        p["halftime_total"] = ht_total
+                        if model_total_for_ht:
+                            p["halftime_pct_of_model"] = round((ht_total / model_total_for_ht) * 100, 1)
+                        changed = True
+                    if changed:
+                        patched += 1
+                    graded_list.append(p)
+                    continue
+            graded_list.append(pred)
+        print(f"  Patched period_scores on {patched}/{len(missing_periods)} games.")
+        if not args.dry_run and patched > 0:
+            data["predictions"] = graded_list
+            save_predictions(date, data)
+        return
+
     if not ungraded and not args.force:
         print("  ✅ Already graded. Run with --regrade to backfill Delta fields, or --force to re-grade.")
         return
 
-    has_d1_ncaa_ungraded = any(
-        str(p.get("game_id") or "").startswith("ncaa_d1_")
-        for p in ungraded
-    )
-    has_d2_ungraded = any(
-        (p.get("league_id") in NCAA_D2_LEAGUE_IDS) or str(p.get("game_id") or "").startswith("ncaa_d2_")
-        for p in ungraded
-    )
-    has_api_ungraded = any(
-        not str(p.get("game_id") or "").startswith("ncaa_d1_")
-        and not str(p.get("game_id") or "").startswith("ncaa_d2_")
-        and (p.get("league_id") not in NCAA_D2_LEAGUE_IDS)
-        for p in ungraded
-    )
-    fixtures = fetch_fixtures_for_date(date) if (has_api_ungraded or not (has_d1_ncaa_ungraded or has_d2_ungraded)) else []
-    print(f"  Got {len(fixtures)} finished games from API")
-
-    if not fixtures and not has_d1_ncaa_ungraded and not has_d2_ungraded: return
-
-    # Map (league_id, home, away) -> (home_score, away_score, status, ht_home, ht_away)
-    results_map = {}
-    by_game_id = {}
-    for fix in fixtures:
-        lid = fix["league"]["id"]
-        h_name = fix["teams"]["home"]["name"]
-        a_name = fix["teams"]["away"]["name"]
-        status = fix.get("status", {}).get("short")
-        h_scores = fix.get("scores", {}).get("home", {})
-        a_scores = fix.get("scores", {}).get("away", {})
-        h_score = h_scores.get("total")
-        a_score = a_scores.get("total")
-        # Halftime = Q1 + Q2 (may be None if API didn't return quarters)
-        h_q1 = h_scores.get("quarter_1") or 0
-        h_q2 = h_scores.get("quarter_2") or 0
-        a_q1 = a_scores.get("quarter_1") or 0
-        a_q2 = a_scores.get("quarter_2") or 0
-        ht_home = (h_q1 + h_q2) if (h_scores.get("quarter_1") is not None) else None
-        ht_away = (a_q1 + a_q2) if (a_scores.get("quarter_1") is not None) else None
-
-        # Upstream API-Basketball Inversion Guard:
-        # In NCAA Men (League 116 or 11600-11699), when quarter_1 is None,
-        # API-Basketball ingests text feeds formatted as "Visitor Score - Home Score"
-        # and naively places the visitor score into scores.home and host into scores.away.
-        # Detect this and restore the true home/away scores.
-        if (lid == 116 or (11600 <= lid <= 11699)) and h_scores.get("quarter_1") is None:
-            if h_score is not None and a_score is not None:
-                h_score, a_score = a_score, h_score
-
-        if h_score is not None and a_score is not None:
-            corrupt, reason = is_corrupt_score(int(h_score), int(a_score), h_scores=h_scores, a_scores=a_scores)
-            if corrupt:
-                print(f"  [!] Omitting corrupt API feed: {h_name} vs {a_name} ({h_score}-{a_score}) - {reason}")
-                continue
-            entry = (int(h_score), int(a_score), status, ht_home, ht_away)
-            gid = fix.get("id")
-            if gid:
-                by_game_id[gid] = entry
-            results_map[(lid, h_name, a_name)] = entry
-
-    ncaa_levels_needed = []
-    if has_d1_ncaa_ungraded:
-        ncaa_levels_needed.append("d1")
-    if has_d2_ungraded:
-        ncaa_levels_needed.append("d2")
-
-    if ncaa_levels_needed:
-        ncaa_finished = []
-        for lvl in ncaa_levels_needed:
-            for div in ("men", "women"):
-                for g in fetch_ncaa_scoreboard(date, division=div, level=lvl):
-                    if g["status_short"] == "FT" and g["home_score"] is not None and g["away_score"] is not None:
-                        g["_div"] = div
-                        ncaa_finished.append(g)
-        if ncaa_finished:
-            print(f"  Got {len(ncaa_finished)} finished NCAA ({'/'.join(l.upper() for l in ncaa_levels_needed)}) games from ncaa-api")
-            ht_map = {}
-            with ThreadPoolExecutor(max_workers=8) as ht_pool:
-                futs = {ht_pool.submit(fetch_ncaa_halftime, g["contest_id"], g.get("_div")): g["id"] for g in ncaa_finished}
-                for fut in as_completed(futs):
-                    try:
-                        ht_map[futs[fut]] = fut.result()
-                    except Exception:
-                        pass
-            for g in ncaa_finished:
-                h_s, a_s = int(g["home_score"]), int(g["away_score"])
-                corrupt, reason = is_corrupt_score(h_s, a_s)
-                if corrupt:
-                    print(f"  [!] Omitting corrupt NCAA feed: {g['home']} vs {g['away']} ({h_s}-{a_s}) - {reason}")
-                    continue
-                ht_h, ht_a = ht_map.get(g["id"], (None, None))
-                entry = (h_s, a_s, "FT", ht_h, ht_a)
-                by_game_id[g["id"]] = entry
-                results_map[(g["league_id"], g["home"], g["away"])] = entry
+    target_preds = predictions if args.force else ungraded
+    by_game_id, results_map = _build_results_lookup(date, target_preds)
+    if not by_game_id and not results_map:
+        return
 
     matched = 0
     graded_list = []
@@ -387,52 +522,17 @@ def main():
                 p["total_delta"] = None
                 p["signed_delta"] = None
                 p["total_rpe"] = None
-                for k in ["halftime_home_score", "halftime_away_score", "halftime_total", "halftime_pct_of_model"]:
+                for k in ["halftime_home_score", "halftime_away_score", "halftime_total", "halftime_pct_of_model", "period_scores"]:
                     p.pop(k, None)
                 graded_list.append(p)
                 continue
             graded_list.append(pred)
             continue
-        
-        home_t = pred.get("home_team")
-        away_t = pred.get("away_team")
-        if not home_t or not away_t:
-            graded_list.append(pred)
-            continue
 
-        pred_lid = pred.get("league_id", 0)
-
-        found_result = None
-        # 1. Match by exact game_id if available
-        gid = pred.get("game_id")
-        if gid and gid in by_game_id:
-            found_result = by_game_id[gid]
-
-        # 2. Match by exact (league_id, home, away)
-        if not found_result:
-            key = (pred_lid, home_t, away_t)
-            if key in results_map:
-                found_result = results_map[key]
-
-        # 3. Match with NCAA parent league fallback (11600-11699 -> 116, 42300-42399 -> 423)
-        if not found_result:
-            parent_lid = 116 if (11600 <= pred_lid <= 11699) else (423 if (42300 <= pred_lid <= 42399) else pred_lid)
-            parent_key = (parent_lid, home_t, away_t)
-            if parent_key in results_map:
-                found_result = results_map[parent_key]
-
-        # 4. Fuzzy fallback across league_id and parent_lid
-        if not found_result:
-            parent_lid = 116 if (11600 <= pred_lid <= 11699) else (423 if (42300 <= pred_lid <= 42399) else pred_lid)
-            pred_home_n = _normalize_name(home_t)
-            pred_away_n = _normalize_name(away_t)
-            for (lid, h, a), val in results_map.items():
-                if lid in (pred_lid, parent_lid) and _normalize_name(h) == pred_home_n and _normalize_name(a) == pred_away_n:
-                    found_result = val
-                    break
+        found_result = _find_match_entry(pred, by_game_id, results_map)
 
         if found_result:
-            h_s, a_s, status, ht_home, ht_away = found_result
+            h_s, a_s, status, ht_home, ht_away, period_scores = found_result
 
             # Skip awarded/forfeited matches — 0-20 or 20-0 scores are not real game totals.
             # API short codes for awarded: 'FT:AW', 'AWD', 'WO' (walkover).
@@ -473,6 +573,8 @@ def main():
                 p["halftime_total"]      = ht_total
                 if model_total_for_ht:
                     p["halftime_pct_of_model"] = round((ht_total / model_total_for_ht) * 100, 1)
+            if period_scores:
+                p["period_scores"] = period_scores
             
             # The Delta Grading Matrix
             # Bug 1 Fix: read flat model_total key (set by run_basketball_daily.py)

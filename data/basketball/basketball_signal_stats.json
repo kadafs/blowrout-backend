@@ -1,8 +1,8 @@
 {
-  "updated_at": "2026-12-09T06:46:15.331764",
+  "updated_at": "2026-12-09T12:36:24.783985",
   "scope": "MULTI_SEGMENT_CALIBRATED",
   "scope_description": "Empirically audited basketball performance benchmarks partitioned by league archetype",
-  "total_graded_games": 13488,
+  "total_graded_games": 13500,
   "baseline": {
     "moneyline_pct": 67.7,
     "under_model_pct": 56.5,
@@ -77,21 +77,21 @@
     "moneyline_pct": 68.8
   },
   "smart_edge": {
-    "sample": 505,
+    "sample": 508,
     "under": {
-      "sample": 225,
-      "mkt_sample": 224,
-      "market_under_pct": 54.5,
+      "sample": 227,
+      "mkt_sample": 226,
+      "market_under_pct": 54.4,
       "avg_market_delta": -1.0,
       "ultra": {
-        "mkt_sample": 77,
-        "under_mkt_pct": 57.1,
+        "mkt_sample": 78,
+        "under_mkt_pct": 57.7,
         "avg_market_delta": -0.9
       },
       "elite": {
-        "mkt_sample": 147,
-        "under_mkt_pct": 53.1,
-        "avg_market_delta": -1.1
+        "mkt_sample": 148,
+        "under_mkt_pct": 52.7,
+        "avg_market_delta": -1.0
       },
       "standard": {
         "mkt_sample": 0,
@@ -100,10 +100,10 @@
       }
     },
     "over": {
-      "sample": 280,
-      "mkt_sample": 251,
-      "market_over_pct": 56.6,
-      "avg_market_delta": 4.7
+      "sample": 281,
+      "mkt_sample": 252,
+      "market_over_pct": 56.3,
+      "avg_market_delta": 4.6
     }
   },
   "league_warnings": {
@@ -149,16 +149,16 @@
       "status": "WARNING",
       "threshold_pct": 55.0,
       "min_sample": 3,
-      "sample": 13,
+      "sample": 14,
       "hits": 6,
-      "win_rate": 46.2,
+      "win_rate": 42.9,
       "under_plays": 4,
       "under_hits": 1,
       "under_wr": 25.0,
-      "over_plays": 9,
+      "over_plays": 10,
       "over_hits": 5,
-      "over_wr": 55.6,
-      "net_units": -1.55,
+      "over_wr": 50.0,
+      "net_units": -2.55,
       "reason": "Volatility Hazard: Smart Under hit rate is only 25.0% (1/4). High second-half pace breaks Under suppression.",
       "country": "Russia",
       "league": "VTB United League",
@@ -168,16 +168,16 @@
       "status": "WARNING",
       "threshold_pct": 55.0,
       "min_sample": 3,
-      "sample": 13,
+      "sample": 14,
       "hits": 6,
-      "win_rate": 46.2,
+      "win_rate": 42.9,
       "under_plays": 4,
       "under_hits": 1,
       "under_wr": 25.0,
-      "over_plays": 9,
+      "over_plays": 10,
       "over_hits": 5,
-      "over_wr": 55.6,
-      "net_units": -1.55,
+      "over_wr": 50.0,
+      "net_units": -2.55,
       "reason": "Volatility Hazard: Smart Under hit rate is only 25.0% (1/4). High second-half pace breaks Under suppression.",
       "country": "Russia",
       "league": "VTB United League",
@@ -1156,22 +1156,22 @@
   "segments": {
     "FIBA_CORE": {
       "name": "FIBA Core (40m)",
-      "sample": 6431,
-      "market_sample": 5972,
+      "sample": 6436,
+      "market_sample": 5977,
       "under": {
-        "sample": 225,
-        "mkt_sample": 224,
-        "market_under_pct": 54.5,
+        "sample": 227,
+        "mkt_sample": 226,
+        "market_under_pct": 54.4,
         "avg_market_delta": -1.0,
         "ultra": {
-          "mkt_sample": 77,
-          "under_mkt_pct": 57.1,
+          "mkt_sample": 78,
+          "under_mkt_pct": 57.7,
           "avg_market_delta": -0.9
         },
         "elite": {
-          "mkt_sample": 147,
-          "under_mkt_pct": 53.1,
-          "avg_market_delta": -1.1
+          "mkt_sample": 148,
+          "under_mkt_pct": 52.7,
+          "avg_market_delta": -1.0
         },
         "standard": {
           "mkt_sample": 0,
@@ -1180,15 +1180,15 @@
         }
       },
       "over": {
-        "sample": 280,
-        "mkt_sample": 251,
-        "market_over_pct": 56.6,
-        "avg_market_delta": 4.7
+        "sample": 281,
+        "mkt_sample": 252,
+        "market_over_pct": 56.3,
+        "avg_market_delta": 4.6
       }
     },
     "NBA_MEN": {
       "name": "NBA Men (48m)",
-      "sample": 400,
+      "sample": 401,
       "market_sample": 367,
       "under": {
         "sample": 0,
@@ -1220,7 +1220,7 @@
     },
     "NCAA_MEN": {
       "name": "NCAA Men (College)",
-      "sample": 1874,
+      "sample": 1875,
       "market_sample": 1197,
       "under": {
         "sample": 137,
@@ -1252,7 +1252,7 @@
     },
     "NBA_GLEAGUE": {
       "name": "NBA G-League",
-      "sample": 162,
+      "sample": 164,
       "market_sample": 51,
       "under": {
         "sample": 27,

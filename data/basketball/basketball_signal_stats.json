@@ -1,11 +1,11 @@
 {
-  "updated_at": "2026-12-09T19:43:51.636023",
+  "updated_at": "2026-12-09T21:43:22.146069",
   "scope": "MULTI_SEGMENT_CALIBRATED",
   "scope_description": "Empirically audited basketball performance benchmarks partitioned by league archetype",
-  "total_graded_games": 13580,
+  "total_graded_games": 13639,
   "baseline": {
     "moneyline_pct": 67.6,
-    "under_model_pct": 56.4,
+    "under_model_pct": 56.3,
     "avg_signed_delta": -2.6,
     "under_market_pct": 50.0,
     "avg_market_delta": 0.3
@@ -39,49 +39,49 @@
     }
   },
   "shootout": {
-    "sample": 333,
-    "over_model_pct": 31.8,
-    "under_model_pct": 68.2,
+    "sample": 335,
+    "over_model_pct": 31.9,
+    "under_model_pct": 68.1,
     "avg_score_delta": -5.9,
-    "moneyline_pct": 61.0,
-    "market_sample": 306,
+    "moneyline_pct": 61.2,
+    "market_sample": 308,
     "market_over_pct": 52.6,
-    "market_under_pct": 46.7,
+    "market_under_pct": 46.8,
     "avg_market_delta": 1.8,
     "sharp_shootout": {
-      "sample": 181,
-      "over_model_pct": 19.3,
-      "avg_score_delta": -11.3,
-      "mkt_sample": 181,
-      "over_mkt_pct": 56.4,
+      "sample": 182,
+      "over_model_pct": 19.2,
+      "avg_score_delta": -11.2,
+      "mkt_sample": 182,
+      "over_mkt_pct": 56.0,
       "avg_mkt_delta": 2.3
     },
     "regular": {
-      "sample": 152,
-      "over_model_pct": 46.7,
+      "sample": 153,
+      "over_model_pct": 47.1,
       "avg_score_delta": 0.5,
-      "mkt_sample": 125,
-      "over_mkt_pct": 47.2,
-      "avg_mkt_delta": 1.0
+      "mkt_sample": 126,
+      "over_mkt_pct": 47.6,
+      "avg_mkt_delta": 1.1
     }
   },
   "drag_down": {
-    "sample": 736,
-    "mkt_sample": 647,
+    "sample": 738,
+    "mkt_sample": 649,
     "under_mkt_pct": 51.9,
     "over_mkt_pct": 46.7,
     "avg_market_delta": -1.0,
-    "under_model_pct": 59.4,
-    "over_model_pct": 40.6,
+    "under_model_pct": 59.3,
+    "over_model_pct": 40.7,
     "avg_score_delta": -4.4,
     "moneyline_pct": 68.8
   },
   "smart_edge": {
-    "sample": 511,
+    "sample": 514,
     "under": {
-      "sample": 227,
-      "mkt_sample": 226,
-      "market_under_pct": 54.4,
+      "sample": 230,
+      "mkt_sample": 229,
+      "market_under_pct": 54.1,
       "avg_market_delta": -1.1,
       "ultra": {
         "mkt_sample": 77,
@@ -89,8 +89,8 @@
         "avg_market_delta": -0.9
       },
       "elite": {
-        "mkt_sample": 149,
-        "under_mkt_pct": 53.0,
+        "mkt_sample": 152,
+        "under_mkt_pct": 52.6,
         "avg_market_delta": -1.2
       },
       "standard": {
@@ -453,17 +453,17 @@
       "status": "WARNING",
       "threshold_pct": 55.0,
       "min_sample": 3,
-      "sample": 13,
+      "sample": 14,
       "hits": 6,
-      "win_rate": 46.2,
-      "under_plays": 5,
+      "win_rate": 42.9,
+      "under_plays": 6,
       "under_hits": 1,
-      "under_wr": 20.0,
+      "under_wr": 16.7,
       "over_plays": 8,
       "over_hits": 5,
       "over_wr": 62.5,
-      "net_units": -1.55,
-      "reason": "Volatility Hazard: Smart Under hit rate is only 20.0% (1/5). High second-half pace breaks Under suppression.",
+      "net_units": -2.55,
+      "reason": "Volatility Hazard: Smart Under hit rate is only 16.7% (1/6). High second-half pace breaks Under suppression.",
       "country": "Spain",
       "league": "Segunda FEB",
       "segment": "FIBA_CORE"
@@ -472,17 +472,17 @@
       "status": "WARNING",
       "threshold_pct": 55.0,
       "min_sample": 3,
-      "sample": 13,
+      "sample": 14,
       "hits": 6,
-      "win_rate": 46.2,
-      "under_plays": 5,
+      "win_rate": 42.9,
+      "under_plays": 6,
       "under_hits": 1,
-      "under_wr": 20.0,
+      "under_wr": 16.7,
       "over_plays": 8,
       "over_hits": 5,
       "over_wr": 62.5,
-      "net_units": -1.55,
-      "reason": "Volatility Hazard: Smart Under hit rate is only 20.0% (1/5). High second-half pace breaks Under suppression.",
+      "net_units": -2.55,
+      "reason": "Volatility Hazard: Smart Under hit rate is only 16.7% (1/6). High second-half pace breaks Under suppression.",
       "country": "Spain",
       "league": "Segunda FEB",
       "segment": "FIBA_CORE"
@@ -1156,12 +1156,12 @@
   "segments": {
     "FIBA_CORE": {
       "name": "FIBA Core (40m)",
-      "sample": 6477,
-      "market_sample": 6001,
+      "sample": 6505,
+      "market_sample": 6021,
       "under": {
-        "sample": 227,
-        "mkt_sample": 226,
-        "market_under_pct": 54.4,
+        "sample": 230,
+        "mkt_sample": 229,
+        "market_under_pct": 54.1,
         "avg_market_delta": -1.1,
         "ultra": {
           "mkt_sample": 77,
@@ -1169,8 +1169,8 @@
           "avg_market_delta": -0.9
         },
         "elite": {
-          "mkt_sample": 149,
-          "under_mkt_pct": 53.0,
+          "mkt_sample": 152,
+          "under_mkt_pct": 52.6,
           "avg_market_delta": -1.2
         },
         "standard": {
@@ -1220,8 +1220,8 @@
     },
     "NCAA_MEN": {
       "name": "NCAA Men (College)",
-      "sample": 1876,
-      "market_sample": 1197,
+      "sample": 1877,
+      "market_sample": 1198,
       "under": {
         "sample": 137,
         "mkt_sample": 134,
@@ -1252,22 +1252,22 @@
     },
     "NBA_GLEAGUE": {
       "name": "NBA G-League",
-      "sample": 164,
-      "market_sample": 51,
+      "sample": 165,
+      "market_sample": 52,
       "under": {
-        "sample": 27,
-        "mkt_sample": 27,
-        "market_under_pct": 55.6,
-        "avg_market_delta": -1.7,
+        "sample": 28,
+        "mkt_sample": 28,
+        "market_under_pct": 57.1,
+        "avg_market_delta": -2.1,
         "ultra": {
           "mkt_sample": 0,
           "under_mkt_pct": 0.0,
           "avg_market_delta": 0.0
         },
         "elite": {
-          "mkt_sample": 27,
-          "under_mkt_pct": 55.6,
-          "avg_market_delta": -1.7
+          "mkt_sample": 28,
+          "under_mkt_pct": 57.1,
+          "avg_market_delta": -2.1
         },
         "standard": {
           "mkt_sample": 0,

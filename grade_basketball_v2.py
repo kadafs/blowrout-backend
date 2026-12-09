@@ -341,12 +341,13 @@ def main():
             for div in ("men", "women"):
                 for g in fetch_ncaa_scoreboard(date, division=div, level=lvl):
                     if g["status_short"] == "FT" and g["home_score"] is not None and g["away_score"] is not None:
+                        g["_div"] = div
                         ncaa_finished.append(g)
         if ncaa_finished:
             print(f"  Got {len(ncaa_finished)} finished NCAA ({'/'.join(l.upper() for l in ncaa_levels_needed)}) games from ncaa-api")
             ht_map = {}
             with ThreadPoolExecutor(max_workers=8) as ht_pool:
-                futs = {ht_pool.submit(fetch_ncaa_halftime, g["contest_id"]): g["id"] for g in ncaa_finished}
+                futs = {ht_pool.submit(fetch_ncaa_halftime, g["contest_id"], g.get("_div")): g["id"] for g in ncaa_finished}
                 for fut in as_completed(futs):
                     try:
                         ht_map[futs[fut]] = fut.result()

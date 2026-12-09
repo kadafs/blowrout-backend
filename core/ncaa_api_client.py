@@ -283,8 +283,8 @@ def fetch_ncaa_boxscore(contest_id: str) -> dict | None:
     return {"home": home_stats, "away": away_stats}
 
 
-def fetch_ncaa_halftime(contest_id: str) -> tuple[int | None, int | None]:
-    """Fetch 1H (period 1) home/away score for a finished NCAA contest (D1 or D2)."""
+def fetch_ncaa_halftime(contest_id: str, division: str | None = None) -> tuple[int | None, int | None]:
+    """Fetch 1H home/away score for a finished NCAA contest (period 1 for 2-half games; Q1+Q2 for 4-quarter games)."""
     cid = strip_ncaa_game_prefix(contest_id)
     data = _get_json(f"/game/{cid}", timeout=15)
     if not data:
@@ -292,7 +292,19 @@ def fetch_ncaa_halftime(contest_id: str) -> tuple[int | None, int | None]:
     contests = data.get("contests") or []
     if not contests:
         return None, None
+
+    by_period = {}
     for line in contests[0].get("linescores") or []:
-        if str(line.get("period")) == "1":
-            return _parse_score(line.get("home")), _parse_score(line.get("visit"))
-    return None, None
+        per = str(line.get("period") or "").strip()
+        if per:
+            by_period[per] = (_parse_score(line.get("home")), _parse_score(line.get("visit")))
+
+    is_four_quarters = (division == "women") or ("3" in by_period) or ("4" in by_period)
+    if is_four_quarters:
+        h1, a1 = by_period.get("1", (None, None))
+        h2, a2 = by_period.get("2", (None, None))
+        if h1 is None or h2 is None or a1 is None or a2 is None:
+            return None, None
+        return h1 + h2, a1 + a2
+
+    return by_period.get("1", (None, None))

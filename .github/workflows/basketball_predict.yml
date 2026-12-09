@@ -41,11 +41,13 @@ jobs:
           echo "Starting basketball predictions pipeline..."
           
           if [ -n "${{ github.event.inputs.date }}" ]; then
-            DATE_FLAG="--date ${{ github.event.inputs.date }}"
+            TARGET_DATE="${{ github.event.inputs.date }}"
+            DATE_FLAG="--date $TARGET_DATE"
             echo "Using DATE_FLAG: $DATE_FLAG"
           else
+            TARGET_DATE=$(date -u +'%Y-%m-%d')
             DATE_FLAG=""
-            echo "No date override. Running for today."
+            echo "No date override. Running for today ($TARGET_DATE)."
           fi
           
           echo "--- 1. Fetching recent results & API-Sports team boxscores ---"
@@ -83,7 +85,7 @@ jobs:
           python scripts/build_ncaa_sdi.py || true
 
           echo "--- 4d. Enriching Daily Predictions with SDI & Creator Metrics ---"
-          python scripts/enrich_predictions_sdi.py || true
+          python scripts/enrich_predictions_sdi.py --date "$TARGET_DATE" || true
 
           echo "--- 4e. Running NBA Quantitative Player Props Engine ---"
           python scripts/run_nba_props_daily.py $DATE_FLAG --backfill 150 || true

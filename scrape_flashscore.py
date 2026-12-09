@@ -114,6 +114,9 @@ def scrape_one_league(url, browser):
 
 
 def main():
+    if "--force-retired" not in sys.argv:
+        print("[RETIRED] scrape_flashscore.py has been retired (replaced by API-Sports + ncaa-api).")
+        return
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if not args:
         if os.path.exists("batch_failed_urls.txt"):

@@ -613,8 +613,6 @@ def process_leagues(target_league_id=None):
     with open(map_file, encoding="utf-8") as f:
         slug_map = json.load(f)
         
-    f_files = glob.glob("data/historical/flashscore_*.json")
-    p_files = glob.glob("data/historical/proballers_*.json")
     a_files = glob.glob("data/historical/api_basketball_*.json")
     n_files = glob.glob("data/historical/nbl1_official_*.json")
     d2_files = glob.glob("data/historical/ncaa_d2_*.json")
@@ -624,7 +622,7 @@ def process_leagues(target_league_id=None):
         for p in d1_files
         if os.path.basename(p).replace("ncaa_d1_", "").replace(".json", "").isdigit()
     }
-    historical_files = f_files + p_files + a_files + n_files + d2_files + d1_files
+    historical_files = a_files + n_files + d2_files + d1_files
     os.makedirs("data/team_stats", exist_ok=True)
     
     # League Aliases: Ensure specific IDs inherit data from related slugs/IDs

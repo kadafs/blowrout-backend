@@ -1598,6 +1598,39 @@ def main():
     print(f"  Loading leaderboard for runtime confidence scoring...")
     lb_index = load_leaderboard()
 
+    league_rankings = {}
+    for _lb_path in ("data/basketball/league_leaderboard_v2.json", "data/basketball/league_leaderboard.json"):
+        if os.path.exists(_lb_path):
+            try:
+                with open(_lb_path, "r", encoding="utf-8") as _lf:
+                    for _le in json.load(_lf).get("leaderboard", []):
+                        _le_lid = _le.get("league_id")
+                        if _le_lid is not None and _le_lid not in league_rankings:
+                            league_rankings[_le_lid] = _le
+                break
+            except Exception:
+                pass
+
+    def _league_rank_fields(entry):
+        if not entry:
+            return {
+                "league_tier": "UNPROVEN",
+                "league_edge_score": None,
+                "league_ou_record": None,
+                "league_ou_win_rate": None,
+                "league_mae_edge": None,
+            }
+        rw, rl = entry.get("recent_ou_w") or 0, entry.get("recent_ou_l") or 0
+        use_recent = (rw + rl) >= 5
+        w, l = (rw, rl) if use_recent else (entry.get("ou_w") or 0, entry.get("ou_l") or 0)
+        return {
+            "league_tier": entry.get("league_tier", "UNPROVEN"),
+            "league_edge_score": entry.get("shrunk_edge_score"),
+            "league_ou_record": f"{w}-{l}" if (w + l) > 0 else None,
+            "league_ou_win_rate": entry.get("recent_ou_win_rate") if use_recent else entry.get("ou_win_rate"),
+            "league_mae_edge": entry.get("mae_edge_vs_market"),
+        }
+
     for league_entry in leagues:
         lid      = league_entry["league_id"]
         lname    = league_entry["league_name"]
@@ -2112,6 +2145,7 @@ def main():
                     "smart_edge":       smart_edge,
                     "league_segment":   seg_code,
                     "league_segment_label": seg_label,
+                    **_league_rank_fields(league_rankings.get(lid)),
                     "early_season_flag": (_h_csg < 8 or _a_csg < 8),
                     "home_season_games": _h_csg,
                     "away_season_games": _a_csg,

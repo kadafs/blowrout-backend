@@ -41,7 +41,8 @@ TIER_TEMPLATES = {
         "pace_pivot": 78.0,
         "eff_pivot": 112.0,
         "regression_factor": 0.96,
-        "hca_total_bump": 2.5,
+        "hca_total_bump": 0.0,
+        "hca_spread_bump": 2.5,
         "pace_delta_weight": 1.4,
         "eff_delta_weight": 0.75,
         "situational": {
@@ -58,7 +59,8 @@ TIER_TEMPLATES = {
         "pace_pivot": 78.0,
         "eff_pivot": 108.0,
         "regression_factor": 0.90,
-        "hca_total_bump": 3.5,
+        "hca_total_bump": 0.0,
+        "hca_spread_bump": 3.5,
         "pace_delta_weight": 1.1,
         "eff_delta_weight": 0.7,
         "situational": {
@@ -75,7 +77,8 @@ TIER_TEMPLATES = {
         "pace_pivot": 74.0,
         "eff_pivot": 105.0,
         "regression_factor": 0.88,
-        "hca_total_bump": 4.5,
+        "hca_total_bump": 0.0,
+        "hca_spread_bump": 4.5,
         "pace_delta_weight": 0.9,
         "eff_delta_weight": 0.65,
         "situational": {
@@ -92,7 +95,8 @@ TIER_TEMPLATES = {
         "pace_pivot": 70.0,
         "eff_pivot": 103.0,
         "regression_factor": 0.82,
-        "hca_total_bump": 5.5,
+        "hca_total_bump": 0.0,
+        "hca_spread_bump": 5.5,
         "pace_delta_weight": 0.7,
         "eff_delta_weight": 0.6,
         "situational": {
@@ -216,8 +220,10 @@ def derive_parameters(games, league_id, league_name, tier_name):
     avg_total = sum(totals) / n
     std_total = math.sqrt(sum((t - avg_total) ** 2 for t in totals) / n)
 
-    hca = sum(margins) / n
-    hca = max(0.5, min(7.5, hca))
+    # Home winning margin belongs strictly in hca_spread_bump; adding it to total points
+    # double-counts because team efficiencies already average home and away games.
+    raw_hca = sum(margins) / n
+    hca_spread = max(0.5, min(6.0, raw_hca))
 
     is_48 = _is_48min_league(league_id, league_name, avg_total)
     tier_pace = 98.0 if is_48 else TIER_TEMPLATES[tier_name]["pace_pivot"]
@@ -230,7 +236,8 @@ def derive_parameters(games, league_id, league_name, tier_name):
         "n_games": n,
         "avg_total": round(avg_total, 1),
         "std_total": round(std_total, 1),
-        "hca": round(hca, 2),
+        "hca": 0.0,
+        "hca_spread": round(hca_spread, 2),
         "game_duration_mins": 48 if is_48 else TIER_TEMPLATES[tier_name]["game_duration_mins"],
         "pace_pivot": round(tier_pace, 1),
         "eff_pivot": round(eff_pivot, 1),
@@ -337,7 +344,7 @@ def calibrate_league(league_id, force_tier=None, verbose=True):
         cfg["_avg_total"] = derived["avg_total"]
         cfg["_std_total"] = derived["std_total"]
         if verbose:
-            print(f"  ✅ Derived: Games={derived['n_games']} | AvgTotal={derived['avg_total']} | Pace={derived['pace_pivot']} | Eff={derived['eff_pivot']} | HCA={derived['hca']:+.2f}")
+            print(f"  ✅ Derived: Games={derived['n_games']} | AvgTotal={derived['avg_total']} | Pace={derived['pace_pivot']} | Eff={derived['eff_pivot']} | HCA_Spread={derived.get('hca_spread', 0):+.2f}")
     else:
         if verbose:
             print(f"  ⚠️ Thin Data ({len(games)} games) — using {tier_name} defaults.")

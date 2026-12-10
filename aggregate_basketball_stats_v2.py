@@ -51,8 +51,9 @@ def _blank_model_stats():
         "signed_deltas": [],
         # Halftime tracking
         "ht_count": 0, "ht_pct_sum": 0.0, "ht_on_pace": 0,
-        # Hit Rate tracking (-5 pt buffer floor)
+        # Hit Rate tracking (-5 pt buffer floor) — full epoch & rolling 45-day window
         "flat_floor_hits": 0, "flat_floor_total": 0,
+        "rec_flat_floor_hits": 0, "rec_flat_floor_total": 0,
         # Market O/U edge tracking (|edge| >= 3.0) — full epoch & rolling 45-day window
         "ou_w": 0, "ou_l": 0, "ou_p": 0,
         "rec_ou_w": 0, "rec_ou_l": 0, "rec_ou_p": 0,
@@ -247,6 +248,8 @@ def process_file(file_path, file_date_str, stats_dict, team_stats_dict, recent_c
                         if ht_pct >= 50.0:
                             team_stats_dict[t_key]["system"]["ht_on_pace"] += 1
 
+                is_recent = (recent_cutoff_str is None) or (file_date_str >= recent_cutoff_str)
+
                 # Hit Rate tracking (-5 pt buffer floor)
                 act_h = p.get("actual_home_score")
                 act_a = p.get("actual_away_score")
@@ -259,6 +262,11 @@ def process_file(file_path, file_date_str, stats_dict, team_stats_dict, recent_c
                     stats_dict[key][model_key]["flat_floor_total"] += 1
                     stats_dict[key]["system"]["flat_floor_hits"]   += hit
                     stats_dict[key]["system"]["flat_floor_total"]  += 1
+                    if is_recent:
+                        stats_dict[key][model_key]["rec_flat_floor_hits"]  += hit
+                        stats_dict[key][model_key]["rec_flat_floor_total"] += 1
+                        stats_dict[key]["system"]["rec_flat_floor_hits"]   += hit
+                        stats_dict[key]["system"]["rec_flat_floor_total"]  += 1
                     # Team level
                     for t_name in [home_team, away_team]:
                         t_key = (t_name, str(league_id))
@@ -266,6 +274,11 @@ def process_file(file_path, file_date_str, stats_dict, team_stats_dict, recent_c
                         team_stats_dict[t_key][model_key]["flat_floor_total"] += 1
                         team_stats_dict[t_key]["system"]["flat_floor_hits"]   += hit
                         team_stats_dict[t_key]["system"]["flat_floor_total"]  += 1
+                        if is_recent:
+                            team_stats_dict[t_key][model_key]["rec_flat_floor_hits"]  += hit
+                            team_stats_dict[t_key][model_key]["rec_flat_floor_total"] += 1
+                            team_stats_dict[t_key]["system"]["rec_flat_floor_hits"]   += hit
+                            team_stats_dict[t_key]["system"]["rec_flat_floor_total"]  += 1
 
                 # Market O/U Edge tracking (vs closing market_total)
                 market_total = p.get("market_total")
@@ -275,7 +288,6 @@ def process_file(file_path, file_date_str, stats_dict, team_stats_dict, recent_c
                     and model_total is not None and market_total is not None and edge_val is not None
                 ):
                     actual_total = act_h + act_a
-                    is_recent = (recent_cutoff_str is None) or (file_date_str >= recent_cutoff_str)
                     _tally_market_ou(stats_dict[key][model_key], actual_total, model_total, market_total, edge_val, is_recent)
                     _tally_market_ou(stats_dict[key]["system"], actual_total, model_total, market_total, edge_val, is_recent)
                     for t_name in [home_team, away_team]:
@@ -386,6 +398,12 @@ def main():
         model_mkt_mae = round(use_mdl_sum / use_mkt_cnt, 2) if use_mkt_cnt > 0 else None
         mae_edge_vs_market = round(market_mae - model_mkt_mae, 2) if (market_mae is not None and model_mkt_mae is not None) else None
 
+        ff_hits_full = s.get("flat_floor_hits", 0)
+        ff_tot_full = s.get("flat_floor_total", 0)
+        rec_ff_hits = s.get("rec_flat_floor_hits", 0)
+        rec_ff_tot = s.get("rec_flat_floor_total", 0)
+        use_ff_hits, use_ff_tot = (rec_ff_hits, rec_ff_tot) if rec_ff_tot >= 5 else (ff_hits_full, ff_tot_full)
+
         return {
             "mape":              round(s["sum_rpe"] / count_rpe, 2) if count_rpe else 0.0,
             "mae":               round(s.get("sum_delta", 0) / count_delta, 2) if count_delta else None,
@@ -415,10 +433,14 @@ def main():
             "market_mae":        market_mae,
             "mae_edge_vs_market": mae_edge_vs_market,
             "league_tier":       league_tier,
-            # Hit Rate (-5 pt buffer)
-            "flat_floor_hits":   s.get("flat_floor_hits", 0),
-            "flat_floor_total":  s.get("flat_floor_total", 0),
-            "flat_floor_rate":   round(s["flat_floor_hits"] / s["flat_floor_total"], 4) if s.get("flat_floor_total", 0) > 0 else None,
+            # Hit Rate (-5 pt buffer; uses 45-day rolling form once >= 5 recent games exist)
+            "flat_floor_hits":       use_ff_hits,
+            "flat_floor_total":      use_ff_tot,
+            "flat_floor_rate":       round(use_ff_hits / use_ff_tot, 4) if use_ff_tot > 0 else None,
+            "full_flat_floor_hits":  ff_hits_full,
+            "full_flat_floor_total": ff_tot_full,
+            "rec_flat_floor_hits":   rec_ff_hits,
+            "rec_flat_floor_total":  rec_ff_tot,
             # Halftime metrics (None until grader starts populating halftime fields)
             "avg_ht_pace":       round(s["ht_pct_sum"] / s["ht_count"], 1) if s.get("ht_count", 0) > 0 else None,
             "ht_on_pace_rate":   round(s["ht_on_pace"] / s["ht_count"] * 100, 1) if s.get("ht_count", 0) > 0 else None,

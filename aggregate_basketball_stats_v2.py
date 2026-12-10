@@ -370,15 +370,15 @@ def main():
         rec_w, rec_l, rec_p = s["rec_ou_w"], s["rec_ou_l"], s["rec_ou_p"]
         rec_n = rec_w + rec_l
 
-        # Prefer rolling 45-day record once >= 5 graded edge bets exist; else full epoch
-        use_w, use_l, use_n = (rec_w, rec_l, rec_n) if rec_n >= 5 else (ou_w, ou_l, ou_n)
+        # Prefer rolling 45-day record once >= 10 graded edge bets exist; else full epoch
+        use_w, use_l, use_n = (rec_w, rec_l, rec_n) if rec_n >= 10 else (ou_w, ou_l, ou_n)
         shrunk_edge_score = round((use_w + 10.0) / (use_n + 20.0) * 100.0, 2) if use_n > 0 else None
 
         if use_n == 0:
             league_tier = "MODEL_ONLY"
         elif use_n < 10:
             league_tier = "UNPROVEN"
-        elif shrunk_edge_score >= 58.0:
+        elif shrunk_edge_score >= 60.0:
             league_tier = "TIER_S"
         elif shrunk_edge_score >= 54.0:
             league_tier = "TIER_A"

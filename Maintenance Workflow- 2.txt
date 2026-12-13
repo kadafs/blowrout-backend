@@ -29,7 +29,12 @@ python -m streamlit run audit_dashboard.py
 
 python audit_volatility_tiers.py
 
+### NCAA D2 MANUAL ODDS
 
+How to reuse it on any future day
+Paste your sportsbook lines into data/manual_odds/YYYY-MM-DD_d2.txt and run:
+powershell
+python scripts/inject_manual_odds.py --date YYYY-MM-DD
 
 # 1. Update the raw stats from Proballers 
 python scrape_proballers.py --file configs/proballers_leagues.txt --cutoff_date 2026-03-01 

@@ -202,6 +202,84 @@ def _extract_api_period_scores(h_scores: dict, a_scores: dict) -> dict | None:
     return period_scores
 
 
+def _normalize_team_boxscore(side: dict | None) -> dict | None:
+    """Normalize uppercase (API-Basketball) or lowercase (NCAA) team boxscore stats."""
+    if not isinstance(side, dict) or not side:
+        return None
+    def _num(*keys):
+        for k in keys:
+            if side.get(k) is not None:
+                try:
+                    return int(side[k])
+                except (TypeError, ValueError):
+                    pass
+        return None
+
+    fgm, fga = _num("fgm", "FGM"), _num("fga", "FGA")
+    tpm, tpa = _num("3pm", "3PM"), _num("3pa", "3PA")
+    ftm, fta = _num("ftm", "FTM"), _num("fta", "FTA")
+    reb = _num("reb", "TRB", "trb")
+    orb = _num("orb", "ORB")
+    ast = _num("ast", "AST")
+    tov = _num("tov", "TOV")
+    stl = _num("stl", "STL")
+    blk = _num("blk", "BLK")
+
+    if fga is None and tpa is None and fta is None and reb is None:
+        return None
+
+    return {
+        "fgm": fgm, "fga": fga, "fg_pct": round(fgm / fga * 100, 1) if (fgm is not None and fga) else None,
+        "tpm": tpm, "tpa": tpa, "tp_pct": round(tpm / tpa * 100, 1) if (tpm is not None and tpa) else None,
+        "ftm": ftm, "fta": fta, "ft_pct": round(ftm / fta * 100, 1) if (ftm is not None and fta) else None,
+        "reb": reb, "orb": orb, "ast": ast, "tov": tov, "stl": stl, "blk": blk,
+    }
+
+
+def _build_boxscore_lookup(date: str):
+    """Load local historical team boxscores for `date` from API-Basketball & NCAA archives."""
+    import glob
+    box_by_gid = {}
+    box_by_teams = {}
+    hist_dir = os.path.join(os.path.dirname(__file__), "data", "historical")
+    patterns = [
+        os.path.join(hist_dir, "api_basketball_*.json"),
+        os.path.join(hist_dir, "ncaa_d1_*.json"),
+        os.path.join(hist_dir, "ncaa_d2_*.json"),
+    ]
+    for pat in patterns:
+        for path in glob.glob(pat):
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    raw = json.load(f)
+            except Exception:
+                continue
+            games = raw if isinstance(raw, list) else raw.get("games", [])
+            base = os.path.basename(path)
+            lid_str = base.split("_")[-1].replace(".json", "")
+            lid = int(lid_str) if lid_str.isdigit() else 0
+            for g in games:
+                g_date = str(g.get("date") or "")[:10]
+                if g_date != date:
+                    continue
+                stats = g.get("stats")
+                if not isinstance(stats, dict):
+                    continue
+                h_box = _normalize_team_boxscore(stats.get("home"))
+                a_box = _normalize_team_boxscore(stats.get("away"))
+                if not h_box or not a_box:
+                    continue
+                payload = {"home": h_box, "away": a_box}
+                gid = g.get("game_id") or g.get("id")
+                if gid:
+                    box_by_gid[gid] = payload
+                ht = g.get("home_team") or g.get("home") or ""
+                at = g.get("away_team") or g.get("away") or ""
+                if ht and at:
+                    box_by_teams[(lid, ht, at)] = payload
+    return box_by_gid, box_by_teams
+
+
 def _find_match_entry(pred: dict, by_game_id: dict, results_map: dict):
     """Look up graded result entry by game_id, exact league+team, parent NCAA league, or normalized name."""
     home_t = pred.get("home_team")
@@ -354,6 +432,8 @@ def main():
                         help="Recalculate Delta Matrix fields on already-graded games (no API call needed)")
     parser.add_argument("--backfill-periods", action="store_true",
                         help="Fetch and attach period_scores (and missing halftime scores) to already-graded games")
+    parser.add_argument("--backfill-boxscores", action="store_true",
+                        help="Attach team boxscore stats from local historical archives to already-graded games")
     args = parser.parse_args()
 
     date = resolve_target_date(args.date)
@@ -490,6 +570,37 @@ def main():
             save_predictions(date, data)
         return
 
+    if args.backfill_boxscores:
+        missing_box = [
+            p for p in predictions
+            if p.get("actual_result")
+            and not p.get("awarded_match")
+            and not p.get("incomplete_feed")
+            and not p.get("boxscore")
+        ]
+        if not missing_box:
+            print("  ✅ All graded games already have boxscores.")
+            return
+        print(f"  🔄 Backfilling boxscores for {len(missing_box)} graded games...")
+        box_by_gid, box_by_teams = _build_boxscore_lookup(date)
+        patched = 0
+        graded_list = []
+        for pred in predictions:
+            if pred.get("actual_result") and not pred.get("awarded_match") and not pred.get("incomplete_feed") and not pred.get("boxscore"):
+                found_box = _find_match_entry(pred, box_by_gid, box_by_teams)
+                if found_box:
+                    p = pred.copy()
+                    p["boxscore"] = found_box
+                    patched += 1
+                    graded_list.append(p)
+                    continue
+            graded_list.append(pred)
+        print(f"  Patched boxscores on {patched}/{len(missing_box)} games.")
+        if not args.dry_run and patched > 0:
+            data["predictions"] = graded_list
+            save_predictions(date, data)
+        return
+
     if not ungraded and not args.force:
         print("  ✅ Already graded. Run with --regrade to backfill Delta fields, or --force to re-grade.")
         return
@@ -498,6 +609,7 @@ def main():
     by_game_id, results_map = _build_results_lookup(date, target_preds)
     if not by_game_id and not results_map:
         return
+    box_by_gid, box_by_teams = _build_boxscore_lookup(date)
 
     matched = 0
     graded_list = []
@@ -522,7 +634,7 @@ def main():
                 p["total_delta"] = None
                 p["signed_delta"] = None
                 p["total_rpe"] = None
-                for k in ["halftime_home_score", "halftime_away_score", "halftime_total", "halftime_pct_of_model", "period_scores"]:
+                for k in ["halftime_home_score", "halftime_away_score", "halftime_total", "halftime_pct_of_model", "period_scores", "boxscore"]:
                     p.pop(k, None)
                 graded_list.append(p)
                 continue
@@ -575,6 +687,9 @@ def main():
                     p["halftime_pct_of_model"] = round((ht_total / model_total_for_ht) * 100, 1)
             if period_scores:
                 p["period_scores"] = period_scores
+            found_box = _find_match_entry(pred, box_by_gid, box_by_teams)
+            if found_box:
+                p["boxscore"] = found_box
             
             # The Delta Grading Matrix
             # Bug 1 Fix: read flat model_total key (set by run_basketball_daily.py)

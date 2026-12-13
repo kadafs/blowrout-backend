@@ -2217,6 +2217,11 @@ def main():
                             "sos": sH.get("sos", 0.0) if sH else 0.0,
                             "rank": sH.get("rank") if sH else None,
                             "prior_blended": bool(sH.get("prior_blended")) if sH else False,
+                            "adj_t": sH.get("adj_t") if sH else None,
+                            "ts_pct": sH.get("ts_pct") if sH else None,
+                            "opp_ts_pct": sH.get("opp_ts_pct") if sH else None,
+                            "orb_rate": sH.get("orb_rate") if sH else None,
+                            "tov_rate": sH.get("tov_rate") if sH else None,
                         },
                         "statsA": {
                             "played": sA.get("current_season_games") if (sA and sA.get("current_season_games") is not None) else (sA.get("played", sA.get("games_played", 0)) if sA else 0),
@@ -2228,6 +2233,11 @@ def main():
                             "sos": sA.get("sos", 0.0) if sA else 0.0,
                             "rank": sA.get("rank") if sA else None,
                             "prior_blended": bool(sA.get("prior_blended")) if sA else False,
+                            "adj_t": sA.get("adj_t") if sA else None,
+                            "ts_pct": sA.get("ts_pct") if sA else None,
+                            "opp_ts_pct": sA.get("opp_ts_pct") if sA else None,
+                            "orb_rate": sA.get("orb_rate") if sA else None,
+                            "tov_rate": sA.get("tov_rate") if sA else None,
                         },
                         "sdiH": {
                             "avg_sdi": sdi_h.get("avg_sdi"),

@@ -2260,7 +2260,7 @@ def main():
                             "playmaker_risk": sdi_a.get("playmaker_risk"),
                             "top_creator": sdi_a.get("top_creator"),
                         } if sdi_a else None,
-                        "season_boxscore": get_matchup_season_boxscore(lid, home_team, away_team),
+                        "season_boxscore": get_matchup_season_boxscore(lid, home, away),
                     }
                 })
             total_predicted += 1

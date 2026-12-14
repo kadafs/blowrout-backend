@@ -90,6 +90,9 @@ jobs:
           echo "--- 4e. Running NBA Quantitative Player Props Engine ---"
           python scripts/run_nba_props_daily.py $DATE_FLAG --backfill 150 || true
 
+          echo "--- 4f. Building FIBA Core T-Rank Ratings ---"
+          python scripts/build_fiba_trank.py || true
+
       - name: Commit local data changes
         run: |
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -124,6 +127,7 @@ jobs:
           cp data/basketball/*leaderboard*.json sports-analytics/public/data/basketball/ 2>/dev/null || true
           cp *leaderboard*.json sports-analytics/public/data/basketball/ 2>/dev/null || true
           cp data/basketball/team_sdi.json sports-analytics/public/data/basketball/ 2>/dev/null || true
+          cp data/basketball/fiba_trank_ratings.json sports-analytics/public/data/basketball/ 2>/dev/null || true
           cp data/basketball/nba_player_props*.json sports-analytics/public/data/basketball/ 2>/dev/null || true
           
           # Commit and push

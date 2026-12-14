@@ -1,0 +1,418 @@
+"""
+build_fiba_trank.py
+===================
+Generate Bart Torvik T-Rank-style efficiency, Four Factors, and betting-edge
+ratings for all FIBA Core (40m international/domestic) leagues.
+
+Output: data/basketball/fiba_trank_ratings.json
+"""
+
+import glob
+import json
+import os
+import re
+import shutil
+import sys
+from datetime import datetime
+
+if sys.platform == "win32":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
+
+from core.sdi_lookup import load_sdi_index, get_sdi_record
+from run_basketball_daily_v2 import classify_basketball_segment
+
+DATA_DIR = os.path.join(REPO_ROOT, "data")
+BBALL_DIR = os.path.join(DATA_DIR, "basketball")
+HIST_DIR = os.path.join(DATA_DIR, "historical")
+OUT_PATH = os.path.join(BBALL_DIR, "fiba_trank_ratings.json")
+FRONTEND_OUT = os.path.join(os.path.dirname(REPO_ROOT), "Sports Analytics", "public", "data", "basketball", "fiba_trank_ratings.json")
+
+
+def _season_start_str() -> str:
+    now = datetime.now()
+    y = now.year if now.month >= 8 else now.year - 1
+    return f"{y}-08-01"
+
+
+def _norm(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", (name or "").lower()).strip()
+
+
+def _num(d: dict, *keys):
+    for k in keys:
+        if d.get(k) is not None:
+            try:
+                return float(d[k])
+            except (TypeError, ValueError):
+                pass
+    return None
+
+
+def _compute_league_box_factors(lid: int) -> dict:
+    """Compute exact offensive & defensive Four Factors from current-season historical boxscores."""
+    hist_path = os.path.join(HIST_DIR, f"api_basketball_{lid}.json")
+    if not os.path.exists(hist_path):
+        return {}
+
+    try:
+        with open(hist_path, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+    except Exception:
+        return {}
+
+    games = raw if isinstance(raw, list) else raw.get("games", [])
+    cutoff = _season_start_str()
+    acc = {}
+
+    for g in games:
+        g_date = str(g.get("date") or "")[:10]
+        if g_date and g_date < cutoff:
+            continue
+        stats = g.get("stats")
+        if not isinstance(stats, dict):
+            continue
+        hs = stats.get("home")
+        as_ = stats.get("away")
+        if not isinstance(hs, dict) or not isinstance(as_, dict):
+            continue
+        h_name = g.get("home_team") or g.get("home") or ""
+        a_name = g.get("away_team") or g.get("away") or ""
+        h_pts = _num(g, "home_score", "h_score") or _num(hs, "pts", "PTS")
+        a_pts = _num(g, "away_score", "a_score") or _num(as_, "pts", "PTS")
+
+        for t_name, own, opp, own_pts, opp_pts in (
+            (h_name, hs, as_, h_pts, a_pts),
+            (a_name, as_, hs, a_pts, h_pts),
+        ):
+            nk = _norm(t_name)
+            if not nk:
+                continue
+            fga = _num(own, "FGA", "fga")
+            fgm = _num(own, "FGM", "fgm")
+            if fga is None or fga <= 0 or fgm is None:
+                continue
+
+            tpa = _num(own, "3PA", "3pa") or 0.0
+            tpm = _num(own, "3PM", "3pm") or 0.0
+            fta = _num(own, "FTA", "fta") or 0.0
+            ftm = _num(own, "FTM", "ftm") or 0.0
+            orb = _num(own, "ORB", "orb")
+            drb = _num(own, "DRB", "drb")
+            trb = _num(own, "TRB", "reb")
+            ast = _num(own, "AST", "ast")
+            tov = _num(own, "TOV", "tov")
+
+            opp_fga = _num(opp, "FGA", "fga") or 0.0
+            opp_fgm = _num(opp, "FGM", "fgm") or 0.0
+            opp_tpa = _num(opp, "3PA", "3pa") or 0.0
+            opp_tpm = _num(opp, "3PM", "3pm") or 0.0
+            opp_fta = _num(opp, "FTA", "fta") or 0.0
+            opp_drb = _num(opp, "DRB", "drb")
+
+            b = acc.setdefault(nk, {
+                "g": 0,
+                "pts": 0.0, "opp_pts": 0.0,
+                "fgm": 0.0, "fga": 0.0, "tpm": 0.0, "tpa": 0.0, "ftm": 0.0, "fta": 0.0,
+                "orb": 0.0, "opp_drb": 0.0, "orb_g": 0,
+                "trb": 0.0, "trb_g": 0, "ast": 0.0, "ast_g": 0,
+                "tov": 0.0, "tov_poss_denom": 0.0, "tov_g": 0,
+                "opp_fgm": 0.0, "opp_fga": 0.0, "opp_tpm": 0.0, "opp_tpa": 0.0, "opp_fta": 0.0,
+            })
+            b["g"] += 1
+            if own_pts is not None:
+                b["pts"] += own_pts
+            else:
+                b["pts"] += (2 * (fgm - tpm) + 3 * tpm + ftm)
+            if opp_pts is not None:
+                b["opp_pts"] += opp_pts
+            b["fgm"] += fgm
+            b["fga"] += fga
+            b["tpm"] += tpm
+            b["tpa"] += tpa
+            b["ftm"] += ftm
+            b["fta"] += fta
+            if orb is not None and opp_drb is not None and (orb + opp_drb) > 0:
+                b["orb"] += orb
+                b["opp_drb"] += opp_drb
+                b["orb_g"] += 1
+            if trb is not None:
+                b["trb"] += trb
+                b["trb_g"] += 1
+            if ast is not None:
+                b["ast"] += ast
+                b["ast_g"] += 1
+            if tov is not None:
+                b["tov"] += tov
+                b["tov_poss_denom"] += (fga + 0.44 * fta + tov)
+                b["tov_g"] += 1
+            if opp_fga > 0:
+                b["opp_fgm"] += opp_fgm
+                b["opp_fga"] += opp_fga
+                b["opp_tpm"] += opp_tpm
+                b["opp_tpa"] += opp_tpa
+                b["opp_fta"] += opp_fta
+
+    out = {}
+    for nk, b in acc.items():
+        g = b["g"]
+        if g <= 0 or b["fga"] <= 0:
+            continue
+        ts_denom = 2.0 * (b["fga"] + 0.44 * b["fta"])
+        opp_ts_denom = 2.0 * (b["opp_fga"] + 0.44 * b["opp_fta"])
+        out[nk] = {
+            "box_games": g,
+            "fg_pct": round(b["fgm"] / b["fga"] * 100, 1),
+            "efg_pct": round((b["fgm"] + 0.5 * b["tpm"]) / b["fga"] * 100, 1),
+            "ts_pct": round(b["pts"] / ts_denom * 100, 1) if ts_denom > 0 else None,
+            "tp_pct": round(b["tpm"] / b["tpa"] * 100, 1) if b["tpa"] > 0 else None,
+            "tp_rate": round(b["tpa"] / b["fga"] * 100, 1),
+            "ft_pct": round(b["ftm"] / b["fta"] * 100, 1) if b["fta"] > 0 else None,
+            "ftr": round(b["fta"] / b["fga"] * 100, 1),
+            "orb_pct": round(b["orb"] / (b["orb"] + b["opp_drb"]) * 100, 1) if (b["orb"] + b["opp_drb"]) > 0 else None,
+            "tov_pct": round(b["tov"] / b["tov_poss_denom"] * 100, 1) if b["tov_poss_denom"] > 0 else None,
+            "reb_pg": round(b["trb"] / b["trb_g"], 1) if b["trb_g"] > 0 else None,
+            "ast_pg": round(b["ast"] / b["ast_g"], 1) if b["ast_g"] > 0 else None,
+            "tov_pg": round(b["tov"] / b["tov_g"], 1) if b["tov_g"] > 0 else None,
+            "opp_efg_pct": round((b["opp_fgm"] + 0.5 * b["opp_tpm"]) / b["opp_fga"] * 100, 1) if b["opp_fga"] > 0 else None,
+            "opp_ts_pct": round(b["opp_pts"] / opp_ts_denom * 100, 1) if (opp_ts_denom > 0 and b["opp_pts"] > 0) else None,
+            "opp_tp_pct": round(b["opp_tpm"] / b["opp_tpa"] * 100, 1) if b["opp_tpa"] > 0 else None,
+        }
+    return out
+
+
+def main():
+    # 1. Build league metadata lookup from league_leaderboard_v2.json + configs/leagues_v2/*.json
+    league_meta = {}
+    lb_path = os.path.join(BBALL_DIR, "league_leaderboard_v2.json")
+    if os.path.exists(lb_path):
+        with open(lb_path, "r", encoding="utf-8") as f:
+            for row in json.load(f).get("leaderboard", []):
+                lid = row.get("league_id")
+                if not lid:
+                    continue
+                full_name = row.get("name") or ""
+                if " \u2014 " in full_name:
+                    country, lname = full_name.split(" \u2014 ", 1)
+                elif " - " in full_name:
+                    country, lname = full_name.split(" - ", 1)
+                else:
+                    country, lname = "", full_name
+                league_meta[int(lid)] = {
+                    "league_id": int(lid),
+                    "country": country.strip(),
+                    "league": lname.strip(),
+                    "display_name": full_name,
+                    "league_tier": row.get("league_tier"),
+                    "shrunk_edge_score": row.get("shrunk_edge_score"),
+                    "ou_w": row.get("ou_w", 0),
+                    "ou_l": row.get("ou_l", 0),
+                }
+
+    # Supplement country/league from recent prediction files so clean names match dashboard
+    for pf in sorted(glob.glob(os.path.join(BBALL_DIR, "universal_predictions_*_v2.json")))[-10:]:
+        try:
+            with open(pf, "r", encoding="utf-8") as f:
+                for p in json.load(f).get("predictions", []):
+                    lid = p.get("league_id")
+                    if not lid:
+                        continue
+                    lid = int(lid)
+                    m = league_meta.setdefault(lid, {"league_id": lid})
+                    if p.get("country"):
+                        m["country"] = p["country"]
+                    if p.get("league"):
+                        m["league"] = p["league"]
+                        c_up = (m.get("country") or "").upper()
+                        l_up = p["league"].upper()
+                        m["display_name"] = f"{c_up} — {l_up}" if c_up else l_up
+        except Exception:
+            continue
+
+    # 2. Load team leaderboard for buffer floor & MAE/bias
+    team_lb_map = {}
+    tlb_path = os.path.join(BBALL_DIR, "basketball_leaderboard_v2.json")
+    if os.path.exists(tlb_path):
+        with open(tlb_path, "r", encoding="utf-8") as f:
+            for row in json.load(f).get("leaderboard", []):
+                lid = row.get("league_id")
+                name = row.get("name")
+                if lid is not None and name:
+                    team_lb_map[(int(lid), _norm(name))] = row
+
+    # 3. Load SDI index
+    sdi_index = load_sdi_index()
+
+    # 4. Iterate over all bball_stats_*_adv_v2.json files and keep FIBA_CORE leagues
+    adv_files = sorted(glob.glob(os.path.join(DATA_DIR, "bball_stats_*_adv_v2.json")))
+    all_teams = []
+    fiba_leagues = []
+
+    excluded_ids = {116, 423, 9116, 9423, 12, 20, 422}
+
+    for af in adv_files:
+        base = os.path.basename(af)
+        m_id = re.match(r"bball_stats_(\d+)_adv_v2\.json$", base)
+        if not m_id:
+            continue
+        lid = int(m_id.group(1))
+        if lid in excluded_ids or (11600 <= lid <= 11699) or (42300 <= lid <= 42399):
+            continue
+
+        meta = league_meta.get(lid)
+        if not meta:
+            cfg_path = os.path.join(DATA_DIR, "..", "configs", "leagues_v2", f"{lid}.json")
+            if os.path.exists(cfg_path):
+                try:
+                    with open(cfg_path, "r", encoding="utf-8") as cf:
+                        cfg = json.load(cf)
+                    meta = {
+                        "league_id": lid,
+                        "country": "",
+                        "league": cfg.get("name", f"League {lid}"),
+                        "display_name": cfg.get("name", f"League {lid}").upper(),
+                    }
+                except Exception:
+                    meta = {"league_id": lid, "country": "", "league": f"League {lid}", "display_name": f"LEAGUE {lid}"}
+            else:
+                continue
+
+        seg, _ = classify_basketball_segment(meta.get("country", ""), meta.get("league", ""))
+        if seg != "FIBA_CORE":
+            continue
+
+        try:
+            with open(af, "r", encoding="utf-8") as f:
+                adv_data = json.load(f)
+        except Exception:
+            continue
+
+        teams = adv_data.get("teams") or []
+        if not teams:
+            continue
+
+        box_factors = _compute_league_box_factors(lid)
+
+        league_teams = []
+        for t in teams:
+            tname = t.get("team_name")
+            if not tname:
+                continue
+            gp = int(t.get("current_season_games") or t.get("games_played") or 0)
+            if gp <= 0:
+                continue
+            wins = int(t.get("wins") or round((t.get("win_pct") or 0) * gp))
+            losses = max(0, gp - wins)
+            adj_o = t.get("adj_off")
+            adj_d = t.get("adj_def")
+            net = round(adj_o - adj_d, 1) if (adj_o is not None and adj_d is not None) else None
+
+            nk = _norm(tname)
+            bf = box_factors.get(nk)
+            if not bf and nk:
+                for bk, bv in box_factors.items():
+                    if len(nk) >= 4 and (nk in bk or bk in nk):
+                        bf = bv
+                        break
+
+            tlb = team_lb_map.get((lid, nk))
+            sdi = get_sdi_record(tname, sdi_index)
+
+            # Fallback to adv_v2 fields only when bounded safely (0-100%)
+            raw_opp_ts = t.get("opp_ts_pct")
+            safe_opp_ts = round(raw_opp_ts * 100, 1) if (raw_opp_ts is not None and 0.25 <= raw_opp_ts <= 0.85) else None
+            raw_tov = t.get("tov_rate")
+            safe_tov = round(raw_tov * 100, 1) if (raw_tov is not None and 0.05 <= raw_tov <= 0.40) else None
+
+            row = {
+                "team": tname,
+                "league_id": lid,
+                "league": meta.get("display_name") or meta.get("league"),
+                "country": meta.get("country", ""),
+                "league_tier": meta.get("league_tier"),
+                "games": gp,
+                "wins": wins,
+                "losses": losses,
+                "win_pct": round((t.get("win_pct") or (wins / gp)) * 100, 1),
+                "adj_o": round(adj_o, 1) if adj_o is not None else None,
+                "adj_d": round(adj_d, 1) if adj_d is not None else None,
+                "net_rtg": net,
+                "adj_t": round(t["adj_t"], 1) if t.get("adj_t") is not None else None,
+                "sos": round(t["sos"], 2) if t.get("sos") is not None else None,
+                "srs": round(t["srs_rating"], 2) if t.get("srs_rating") is not None else None,
+                "vol": round(t["std_dev_totals"], 1) if t.get("std_dev_totals") is not None else None,
+                # Boxscore / Four Factors
+                "ts_pct": bf.get("ts_pct") if bf else None,
+                "efg_pct": bf.get("efg_pct") if bf else None,
+                "fg_pct": bf.get("fg_pct") if bf else None,
+                "tp_pct": bf.get("tp_pct") if bf else None,
+                "tp_rate": bf.get("tp_rate") if bf else None,
+                "ft_pct": bf.get("ft_pct") if bf else None,
+                "orb_pct": bf.get("orb_pct") if bf else None,
+                "tov_pct": (bf.get("tov_pct") if bf else None) or safe_tov,
+                "opp_ts_pct": (bf.get("opp_ts_pct") if bf else None) or safe_opp_ts,
+                "opp_efg_pct": bf.get("opp_efg_pct") if bf else None,
+                "opp_tp_pct": bf.get("opp_tp_pct") if bf else None,
+                "reb_pg": bf.get("reb_pg") if bf else None,
+                "ast_pg": bf.get("ast_pg") if bf else None,
+                # Betting context
+                "buffer_floor_pct": round(tlb["flat_floor_rate"] * 100, 1) if (tlb and tlb.get("flat_floor_rate") is not None) else None,
+                "team_mae": tlb.get("mae") if tlb else None,
+                "team_bias": tlb.get("avg_signed_delta") if tlb else None,
+                "sdi_pct": sdi.get("avg_sdi") if sdi else None,
+                "sdi_risk": sdi.get("risk") if sdi else None,
+                "creator_pct": sdi.get("avg_top1_off_share") if sdi else None,
+                "creator_risk": sdi.get("playmaker_risk") if sdi else None,
+            }
+            league_teams.append(row)
+
+        if not league_teams:
+            continue
+
+        # Assign within-league rank by Net Rating
+        league_teams.sort(key=lambda x: (x["net_rtg"] if x["net_rtg"] is not None else -999.0, x["win_pct"]), reverse=True)
+        for idx, r in enumerate(league_teams, 1):
+            r["league_rank"] = idx
+
+        all_teams.extend(league_teams)
+        fiba_leagues.append({
+            "league_id": lid,
+            "name": meta.get("display_name") or meta.get("league"),
+            "country": meta.get("country", ""),
+            "league_tier": meta.get("league_tier"),
+            "team_count": len(league_teams),
+        })
+
+    all_teams.sort(key=lambda x: (x["net_rtg"] if x["net_rtg"] is not None else -999.0, x["win_pct"]), reverse=True)
+    for idx, r in enumerate(all_teams, 1):
+        r["rank"] = idx
+
+    fiba_leagues.sort(key=lambda x: x["name"])
+
+    payload = {
+        "updated_at": datetime.now().isoformat(),
+        "segment": "FIBA_CORE",
+        "total_leagues": len(fiba_leagues),
+        "total_teams": len(all_teams),
+        "leagues": fiba_leagues,
+        "teams": all_teams,
+    }
+
+    os.makedirs(BBALL_DIR, exist_ok=True)
+    with open(OUT_PATH, "w", encoding="utf-8") as f:
+        json.dump(payload, f, separators=(",", ":"), ensure_ascii=False)
+    print(f"Generated {OUT_PATH}: {len(all_teams)} FIBA Core teams across {len(fiba_leagues)} leagues.")
+
+    if os.path.isdir(os.path.dirname(FRONTEND_OUT)):
+        shutil.copy2(OUT_PATH, FRONTEND_OUT)
+        print(f"Synced -> {FRONTEND_OUT}")
+
+
+if __name__ == "__main__":
+    main()

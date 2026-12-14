@@ -7,6 +7,7 @@ ratings for all FIBA Core (40m international/domestic) leagues.
 Output: data/basketball/fiba_trank_ratings.json
 """
 
+import bisect
 import glob
 import json
 import os
@@ -202,6 +203,57 @@ def _compute_league_box_factors(lid: int) -> dict:
             "opp_tp_pct": round(b["opp_tpm"] / b["opp_tpa"] * 100, 1) if b["opp_tpa"] > 0 else None,
         }
     return out
+
+
+def _attach_over_under_scores(all_teams: list[dict]):
+    """Compute empirical Smart Over & Smart Under composite scores (0-100) weighted by factor-importance backtest."""
+    metrics_needed = ["adj_d", "adj_o", "ts_pct", "adj_t", "tp_pct", "opp_ts_pct", "tov_pct", "tp_rate"]
+    cohorts = {}
+    for t in all_teams:
+        if t.get("games", 0) < 3:
+            continue
+        key = (t.get("pool"), t.get("gender"))
+        c = cohorts.setdefault(key, {m: [] for m in metrics_needed})
+        for m in metrics_needed:
+            if t.get(m) is not None:
+                c[m].append(float(t[m]))
+    for c in cohorts.values():
+        for m in metrics_needed:
+            c[m].sort()
+
+    def _pct(sorted_vals, val):
+        if not sorted_vals or val is None:
+            return None
+        n = len(sorted_vals)
+        idx = bisect.bisect_left(sorted_vals, float(val))
+        return idx / max(1, n - 1)
+
+    for t in all_teams:
+        c = cohorts.get((t.get("pool"), t.get("gender")), {})
+        p = {m: _pct(c.get(m), t.get(m)) for m in metrics_needed}
+
+        over_parts = [
+            (0.30, p["adj_d"]),
+            (0.25, p["adj_o"]),
+            (0.18, p["ts_pct"]),
+            (0.15, p["adj_t"]),
+            (0.07, p["tp_pct"]),
+            (0.05, p["opp_ts_pct"]),
+        ]
+        under_parts = [
+            (0.30, None if p["adj_d"] is None else 1.0 - p["adj_d"]),
+            (0.22, None if p["adj_o"] is None else 1.0 - p["adj_o"]),
+            (0.15, None if p["adj_t"] is None else 1.0 - p["adj_t"]),
+            (0.12, None if p["ts_pct"] is None else 1.0 - p["ts_pct"]),
+            (0.11, p["tov_pct"]),
+            (0.06, p["tp_rate"]),
+            (0.04, None if p["opp_ts_pct"] is None else 1.0 - p["opp_ts_pct"]),
+        ]
+
+        ow_sum = sum(w for w, v in over_parts if v is not None)
+        uw_sum = sum(w for w, v in under_parts if v is not None)
+        t["over_score"] = round(sum(w * v for w, v in over_parts if v is not None) / ow_sum * 100.0, 1) if ow_sum > 0 else None
+        t["under_score"] = round(sum(w * v for w, v in under_parts if v is not None) / uw_sum * 100.0, 1) if uw_sum > 0 else None
 
 
 def main():
@@ -432,6 +484,8 @@ def main():
             "league_tier": meta.get("league_tier"),
             "team_count": len(league_teams),
         })
+
+    _attach_over_under_scores(all_teams)
 
     all_teams.sort(key=lambda x: (x["net_rtg"] if x["net_rtg"] is not None else -999.0, x["win_pct"]), reverse=True)
     for idx, r in enumerate(all_teams, 1):

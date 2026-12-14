@@ -55,10 +55,27 @@ def _num(d: dict, *keys):
     return None
 
 
+def _hist_path_for_league(lid: int) -> str | None:
+    if lid == 116:
+        p = os.path.join(HIST_DIR, "ncaa_d1_116.json")
+        return p if os.path.exists(p) else None
+    if lid == 423:
+        p = os.path.join(HIST_DIR, "ncaa_d1_423.json")
+        return p if os.path.exists(p) else None
+    if lid == 9116:
+        p = os.path.join(HIST_DIR, "ncaa_d2_9116.json")
+        return p if os.path.exists(p) else None
+    if lid == 9423:
+        p = os.path.join(HIST_DIR, "ncaa_d2_9423.json")
+        return p if os.path.exists(p) else None
+    p = os.path.join(HIST_DIR, f"api_basketball_{lid}.json")
+    return p if os.path.exists(p) else None
+
+
 def _compute_league_box_factors(lid: int) -> dict:
     """Compute exact offensive & defensive Four Factors from current-season historical boxscores."""
-    hist_path = os.path.join(HIST_DIR, f"api_basketball_{lid}.json")
-    if not os.path.exists(hist_path):
+    hist_path = _hist_path_for_league(lid)
+    if not hist_path:
         return {}
 
     try:
@@ -254,7 +271,13 @@ def main():
     all_teams = []
     fiba_leagues = []
 
-    excluded_ids = {116, 423, 9116, 9423, 12, 20, 422}
+    excluded_ids = {12, 20, 422}
+    ncaa_meta_map = {
+        116: {"league_id": 116, "country": "USA", "league": "NCAA Division I Men", "display_name": "USA — NCAA D1 MEN", "pool": "NCAA_D1", "gender": "men"},
+        423: {"league_id": 423, "country": "USA", "league": "NCAA Division I Women", "display_name": "USA — NCAA D1 WOMEN", "pool": "NCAA_D1", "gender": "women"},
+        9116: {"league_id": 9116, "country": "USA", "league": "NCAA Division II Men", "display_name": "USA — NCAA D2 MEN", "pool": "NCAA_D2", "gender": "men"},
+        9423: {"league_id": 9423, "country": "USA", "league": "NCAA Division II Women", "display_name": "USA — NCAA D2 WOMEN", "pool": "NCAA_D2", "gender": "women"},
+    }
 
     for af in adv_files:
         base = os.path.basename(af)
@@ -265,27 +288,44 @@ def main():
         if lid in excluded_ids or (11600 <= lid <= 11699) or (42300 <= lid <= 42399):
             continue
 
-        meta = league_meta.get(lid)
-        if not meta:
-            cfg_path = os.path.join(DATA_DIR, "..", "configs", "leagues_v2", f"{lid}.json")
-            if os.path.exists(cfg_path):
-                try:
-                    with open(cfg_path, "r", encoding="utf-8") as cf:
-                        cfg = json.load(cf)
-                    meta = {
-                        "league_id": lid,
-                        "country": "",
-                        "league": cfg.get("name", f"League {lid}"),
-                        "display_name": cfg.get("name", f"League {lid}").upper(),
-                    }
-                except Exception:
-                    meta = {"league_id": lid, "country": "", "league": f"League {lid}", "display_name": f"LEAGUE {lid}"}
+        if lid in ncaa_meta_map:
+            meta = dict(ncaa_meta_map[lid])
+            lb_m = league_meta.get(lid) or {}
+            if lb_m.get("league_tier"):
+                meta["league_tier"] = lb_m["league_tier"]
+            pool = meta["pool"]
+            gender = meta["gender"]
+        else:
+            meta = league_meta.get(lid)
+            if not meta:
+                cfg_path = os.path.join(DATA_DIR, "..", "configs", "leagues_v2", f"{lid}.json")
+                if os.path.exists(cfg_path):
+                    try:
+                        with open(cfg_path, "r", encoding="utf-8") as cf:
+                            cfg = json.load(cf)
+                        meta = {
+                            "league_id": lid,
+                            "country": "",
+                            "league": cfg.get("name", f"League {lid}"),
+                            "display_name": cfg.get("name", f"League {lid}").upper(),
+                        }
+                    except Exception:
+                        meta = {"league_id": lid, "country": "", "league": f"League {lid}", "display_name": f"LEAGUE {lid}"}
+                else:
+                    continue
+
+            seg, _ = classify_basketball_segment(meta.get("country", ""), meta.get("league", ""))
+            if seg == "FIBA_CORE":
+                pool = "FIBA"
+                gender = "men"
+            elif seg == "WOMEN":
+                lname_l = (meta.get("league") or "").lower()
+                if "wnba" in lname_l or "ncaa" in lname_l or "college" in lname_l:
+                    continue
+                pool = "FIBA"
+                gender = "women"
             else:
                 continue
-
-        seg, _ = classify_basketball_segment(meta.get("country", ""), meta.get("league", ""))
-        if seg != "FIBA_CORE":
-            continue
 
         try:
             with open(af, "r", encoding="utf-8") as f:
@@ -335,6 +375,8 @@ def main():
                 "league_id": lid,
                 "league": meta.get("display_name") or meta.get("league"),
                 "country": meta.get("country", ""),
+                "pool": pool,
+                "gender": gender,
                 "league_tier": meta.get("league_tier"),
                 "games": gp,
                 "wins": wins,
@@ -385,6 +427,8 @@ def main():
             "league_id": lid,
             "name": meta.get("display_name") or meta.get("league"),
             "country": meta.get("country", ""),
+            "pool": pool,
+            "gender": gender,
             "league_tier": meta.get("league_tier"),
             "team_count": len(league_teams),
         })

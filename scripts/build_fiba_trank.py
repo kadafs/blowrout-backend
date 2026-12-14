@@ -389,6 +389,21 @@ def main():
         if not teams:
             continue
 
+        # Ensure Women's leagues ending in " W" (e.g. "NBL W", "LFB W") or "LEAGUE XX" with " W" teams are tagged women
+        if lid not in ncaa_meta_map:
+            lu = (meta.get("league") or "").upper().strip()
+            du = (meta.get("display_name") or "").upper().strip()
+            w_team_cnt = sum(1 for t in teams if (t.get("team_name") or "").upper().strip().endswith((" W", "(W)")))
+            if (
+                lu.endswith(" W") or du.endswith(" W")
+                or any(k in lu for k in ("WOMEN", "WOMAN", "LADIES", "(W)", "WNBA", "FEMENIN", "FEMININ", "FRAUEN", "KOBIET", "MOTERU", "NAISTEN", "DAMER", "KVINNER"))
+                or (len(teams) > 0 and w_team_cnt >= max(1, len(teams) // 2))
+            ):
+                if "wnba" in lu.lower() or "ncaa" in lu.lower() or "college" in lu.lower():
+                    continue
+                gender = "women"
+                pool = "FIBA"
+
         box_factors = _compute_league_box_factors(lid)
 
         league_teams = []

@@ -37,6 +37,7 @@ from core.live_match_center import build_live_match_center
 from core.confidence_score import compute_confidence
 from run_confidence_report import load_leaderboard, get_team_stats
 from core.sdi_lookup import load_sdi_index, get_sdi_record
+from utils.season_boxscore import get_matchup_season_boxscore
 from core.odds_client import fetch_game_odds
 from core.mismatch_detector import detect_mismatch
 from core.ncaa_conference_resolver import resolve_ncaa_conference, is_ncaa_league, get_api_league_id
@@ -2258,7 +2259,8 @@ def main():
                             "avg_off_share": sdi_a.get("avg_top1_off_share"),
                             "playmaker_risk": sdi_a.get("playmaker_risk"),
                             "top_creator": sdi_a.get("top_creator"),
-                        } if sdi_a else None
+                        } if sdi_a else None,
+                        "season_boxscore": get_matchup_season_boxscore(lid, home_team, away_team),
                     }
                 })
             total_predicted += 1

@@ -1,7 +1,7 @@
 {
   "date": "2026-12-15",
   "mode": "full",
-  "total_predictions": 189,
+  "total_predictions": 190,
   "standings_by_league": {
     "228": [
       [
@@ -86331,8 +86331,8 @@
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.81,
-      "odds_under": 1.79,
+      "odds_over": 1.84,
+      "odds_under": 1.83,
       "baseline_total": null,
       "confidence_score_band": "[MODERATE]",
       "confidence_score": 45.3,
@@ -86358,7 +86358,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:39.249496+00:00",
+      "timestamp": "2026-12-15T14:22:21.931906+00:00",
       "match_center": {
         "h2h": [
           {
@@ -86764,7 +86764,7 @@
       "time": "10:05",
       "away_team": "Kagoshima Rebnise",
       "home_team": "Kumamoto",
-      "status": "Not Started",
+      "status": "FT",
       "stage": "",
       "model_total": 175.77,
       "xpts_h": 87.9,
@@ -87164,7 +87164,43 @@
             "blk": 2.0
           }
         }
-      }
+      },
+      "actual_home_score": 118,
+      "actual_away_score": 91,
+      "actual_result": "HOME",
+      "halftime_home_score": 62,
+      "halftime_away_score": 51,
+      "halftime_total": 113,
+      "halftime_pct_of_model": 64.3,
+      "period_scores": {
+        "format": "quarters",
+        "periods": [
+          {
+            "label": "Q1",
+            "home": 32,
+            "away": 36
+          },
+          {
+            "label": "Q2",
+            "home": 30,
+            "away": 15
+          },
+          {
+            "label": "Q3",
+            "home": 31,
+            "away": 17
+          },
+          {
+            "label": "Q4",
+            "home": 25,
+            "away": 23
+          }
+        ]
+      },
+      "total_delta": 33.23,
+      "signed_delta": 33.23,
+      "total_rpe": 15.9,
+      "accuracy_tier": "BUST"
     },
     {
       "is_mismatch": false,
@@ -87262,7 +87298,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:41.162239+00:00",
+      "timestamp": "2026-12-15T14:22:22.515998+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -87695,7 +87731,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "second_division",
-      "timestamp": "2026-12-15T07:37:41.779617+00:00",
+      "timestamp": "2026-12-15T14:22:23.088835+00:00",
       "match_center": {
         "h2h": [
           {
@@ -88079,8 +88115,8 @@
         "tier_gap": 0
       },
       "is_drag_down": false,
-      "is_clash": true,
-      "clash_trigger": "CLASH",
+      "is_clash": false,
+      "clash_trigger": "",
       "is_shootout": false,
       "shootout_trigger": "",
       "smart_edge": null,
@@ -88103,28 +88139,28 @@
       "home_team": "Vaerlose",
       "status": "Not Started",
       "stage": "",
-      "model_total": 168.53,
-      "xpts_h": 82.7,
-      "xpts_a": 85.8,
+      "model_total": 165.16,
+      "xpts_h": 80.3,
+      "xpts_a": 84.9,
       "probs_1x2": {
-        "home": 39.8,
-        "away": 60.2
+        "home": 35.2,
+        "away": 64.8
       },
       "predicted_result": "AWAY",
-      "home_source": "SRS",
-      "away_source": "SRS",
+      "home_source": "ADVANCED",
+      "away_source": "ADVANCED",
       "home_team_volatility": 22.28,
       "away_team_volatility": 14.87,
       "game_id": 503122,
-      "market_total": 167.5,
-      "edge": 1.0,
-      "side": "OVER",
+      "market_total": 166.0,
+      "edge": -0.8,
+      "side": "UNDER",
       "decision": "PASS",
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.87,
-      "odds_under": 1.87,
+      "odds_over": 1.86,
+      "odds_under": 1.88,
       "baseline_total": null,
       "confidence_score_band": "[AVOID]",
       "confidence_score": 20.0,
@@ -88139,18 +88175,18 @@
       "graded_h": 12,
       "graded_a": 11,
       "mbet_threshold": 6.6,
-      "model_architecture": "[  SRS   ]",
-      "selected_model": "SRS",
+      "model_architecture": "[ADVANCED]",
+      "selected_model": "ADV",
       "adv_total": 165.16,
       "srs_total": 168.53,
-      "adv_edge": -2.3,
-      "srs_edge": 1.0,
+      "adv_edge": -0.8,
+      "srs_edge": 2.5,
       "model_agreement": "DISCORDANT",
       "model_divergence": 3.37,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "second_division",
-      "timestamp": "2026-12-15T07:37:41.999007+00:00",
+      "timestamp": "2026-12-15T14:22:23.379749+00:00",
       "match_center": {
         "h2h": [
           {
@@ -88394,32 +88430,32 @@
           "current_season_games": 12,
           "model_games": 12,
           "win_pct": 0.25,
-          "scored": 101.5,
-          "conceded": 118.7,
-          "sos": -1.49,
+          "scored": 90.7,
+          "conceded": 105.7,
+          "sos": -1.22,
           "rank": null,
           "prior_blended": false,
-          "adj_t": 74.0,
-          "ts_pct": null,
-          "opp_ts_pct": null,
-          "orb_rate": null,
-          "tov_rate": null
+          "adj_t": 82.3,
+          "ts_pct": 0.5186,
+          "opp_ts_pct": 0.5907,
+          "orb_rate": 0.2995,
+          "tov_rate": 0.2825
         },
         "statsA": {
           "played": 13,
           "current_season_games": 13,
           "model_games": 13,
           "win_pct": 0.231,
-          "scored": 112.1,
-          "conceded": 122.5,
-          "sos": 3.25,
+          "scored": 95.1,
+          "conceded": 102.8,
+          "sos": 5.68,
           "rank": null,
           "prior_blended": false,
-          "adj_t": 74.0,
-          "ts_pct": null,
-          "opp_ts_pct": null,
-          "orb_rate": null,
-          "tov_rate": null
+          "adj_t": 87.5,
+          "ts_pct": 0.587,
+          "opp_ts_pct": 0.5753,
+          "orb_rate": 0.2952,
+          "tov_rate": 0.2397
         },
         "sdiH": {
           "avg_sdi": 47.9,
@@ -88619,7 +88655,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:42.601896+00:00",
+      "timestamp": "2026-12-15T14:22:24.092459+00:00",
       "match_center": {
         "h2h": [
           {
@@ -89074,7 +89110,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:42.812756+00:00",
+      "timestamp": "2026-12-15T14:22:24.225952+00:00",
       "match_center": {
         "h2h": [
           {
@@ -89543,7 +89579,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:43.019663+00:00",
+      "timestamp": "2026-12-15T14:22:24.353161+00:00",
       "match_center": {
         "h2h": [
           {
@@ -89971,8 +90007,8 @@
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.87,
-      "odds_under": 1.87,
+      "odds_over": 1.86,
+      "odds_under": 1.88,
       "baseline_total": null,
       "confidence_score_band": "[MODERATE]",
       "confidence_score": 50.7,
@@ -89998,7 +90034,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:43.217611+00:00",
+      "timestamp": "2026-12-15T14:22:24.490511+00:00",
       "match_center": {
         "h2h": [
           {
@@ -90453,7 +90489,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:44.742532+00:00",
+      "timestamp": "2026-12-15T14:22:25.619097+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -90659,7 +90695,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:45.321888+00:00",
+      "timestamp": "2026-12-15T14:22:26.125096+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [],
@@ -90794,7 +90830,7 @@
       "time": "11:35",
       "away_team": "Xinjiang",
       "home_team": "Qingdao",
-      "status": "Not Started",
+      "status": "FT",
       "stage": "14",
       "model_total": 174.8,
       "xpts_h": 89.6,
@@ -91235,7 +91271,43 @@
             "blk": 2.7
           }
         }
-      }
+      },
+      "actual_home_score": 90,
+      "actual_away_score": 75,
+      "actual_result": "HOME",
+      "halftime_home_score": 46,
+      "halftime_away_score": 34,
+      "halftime_total": 80,
+      "halftime_pct_of_model": 45.8,
+      "period_scores": {
+        "format": "quarters",
+        "periods": [
+          {
+            "label": "Q1",
+            "home": 27,
+            "away": 18
+          },
+          {
+            "label": "Q2",
+            "home": 19,
+            "away": 16
+          },
+          {
+            "label": "Q3",
+            "home": 24,
+            "away": 21
+          },
+          {
+            "label": "Q4",
+            "home": 20,
+            "away": 20
+          }
+        ]
+      },
+      "total_delta": 9.8,
+      "signed_delta": -9.8,
+      "total_rpe": 5.94,
+      "accuracy_tier": "SOLID"
     },
     {
       "is_mismatch": false,
@@ -91270,7 +91342,7 @@
       "time": "11:35",
       "away_team": "Shandong",
       "home_team": "Shenzhen",
-      "status": "Not Started",
+      "status": "FT",
       "stage": "14",
       "model_total": 176.92,
       "xpts_h": 89.6,
@@ -91668,7 +91740,43 @@
             "blk": 3.0
           }
         }
-      }
+      },
+      "actual_home_score": 81,
+      "actual_away_score": 84,
+      "actual_result": "AWAY",
+      "halftime_home_score": 40,
+      "halftime_away_score": 41,
+      "halftime_total": 81,
+      "halftime_pct_of_model": 45.8,
+      "period_scores": {
+        "format": "quarters",
+        "periods": [
+          {
+            "label": "Q1",
+            "home": 19,
+            "away": 17
+          },
+          {
+            "label": "Q2",
+            "home": 21,
+            "away": 24
+          },
+          {
+            "label": "Q3",
+            "home": 24,
+            "away": 21
+          },
+          {
+            "label": "Q4",
+            "home": 17,
+            "away": 22
+          }
+        ]
+      },
+      "total_delta": 11.92,
+      "signed_delta": -11.92,
+      "total_rpe": 7.22,
+      "accuracy_tier": "SOLID"
     },
     {
       "is_mismatch": false,
@@ -91718,15 +91826,15 @@
       "home_team_volatility": 20.05,
       "away_team_volatility": 22.41,
       "game_id": 523230,
-      "market_total": 168.5,
-      "edge": 3.7,
+      "market_total": 168.0,
+      "edge": 4.2,
       "side": "OVER",
       "decision": "PASS",
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.93,
-      "odds_under": 1.88,
+      "odds_over": 1.89,
+      "odds_under": 1.94,
       "baseline_total": null,
       "confidence_score_band": "[AVOID]",
       "confidence_score": 20.0,
@@ -91745,14 +91853,14 @@
       "selected_model": "ADV",
       "adv_total": 172.21,
       "srs_total": 173.11,
-      "adv_edge": 3.7,
-      "srs_edge": 4.6,
+      "adv_edge": 4.2,
+      "srs_edge": 5.1,
       "model_agreement": "CONFIRMED_OVER",
       "model_divergence": 0.9,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:47.355395+00:00",
+      "timestamp": "2026-12-15T14:22:26.887239+00:00",
       "match_center": {
         "h2h": [
           {
@@ -92186,7 +92294,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:47.550960+00:00",
+      "timestamp": "2026-12-15T14:22:27.015361+00:00",
       "match_center": {
         "h2h": [
           {
@@ -92613,7 +92721,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:47.763138+00:00",
+      "timestamp": "2026-12-15T14:22:27.152871+00:00",
       "match_center": {
         "h2h": [
           {
@@ -92992,15 +93100,15 @@
       "home_team_volatility": 9.33,
       "away_team_volatility": 6.13,
       "game_id": 503268,
-      "market_total": 167.0,
-      "edge": 3.9,
+      "market_total": 165.0,
+      "edge": 5.9,
       "side": "OVER",
       "decision": "PASS",
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.89,
-      "odds_under": 1.91,
+      "odds_over": 1.88,
+      "odds_under": 1.92,
       "baseline_total": null,
       "confidence_score_band": "[SOLID]",
       "confidence_score": 72.0,
@@ -93019,14 +93127,14 @@
       "selected_model": "SRS",
       "adv_total": 171.9,
       "srs_total": 170.9,
-      "adv_edge": 4.9,
-      "srs_edge": 3.9,
+      "adv_edge": 6.9,
+      "srs_edge": 5.9,
       "model_agreement": "CONFIRMED_OVER",
       "model_divergence": 1.0,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:47.969710+00:00",
+      "timestamp": "2026-12-15T14:22:27.282987+00:00",
       "match_center": {
         "h2h": [
           {
@@ -93390,7 +93498,7 @@
       "time": "10:10",
       "away_team": "Tainan TSG GhostHawks",
       "home_team": "Goyang Sono",
-      "status": "Not Started",
+      "status": "FT",
       "stage": "",
       "model_total": 181.18,
       "xpts_h": 92.2,
@@ -93674,7 +93782,43 @@
             "blk": 1.0
           }
         }
-      }
+      },
+      "actual_home_score": 82,
+      "actual_away_score": 73,
+      "actual_result": "HOME",
+      "halftime_home_score": 38,
+      "halftime_away_score": 36,
+      "halftime_total": 74,
+      "halftime_pct_of_model": 40.8,
+      "period_scores": {
+        "format": "quarters",
+        "periods": [
+          {
+            "label": "Q1",
+            "home": 21,
+            "away": 22
+          },
+          {
+            "label": "Q2",
+            "home": 17,
+            "away": 14
+          },
+          {
+            "label": "Q3",
+            "home": 19,
+            "away": 21
+          },
+          {
+            "label": "Q4",
+            "home": 25,
+            "away": 16
+          }
+        ]
+      },
+      "total_delta": 26.18,
+      "signed_delta": -26.18,
+      "total_rpe": 16.89,
+      "accuracy_tier": "BUST"
     },
     {
       "is_mismatch": false,
@@ -93738,15 +93882,15 @@
       "home_team_volatility": 18.7,
       "away_team_volatility": 14.18,
       "game_id": 520926,
-      "market_total": 157.0,
-      "edge": -0.7,
+      "market_total": 158.5,
+      "edge": -2.2,
       "side": "UNDER",
       "decision": "PASS",
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.85,
-      "odds_under": 1.89,
+      "odds_over": 1.88,
+      "odds_under": 1.86,
       "baseline_total": null,
       "confidence_score_band": "[LOW]",
       "confidence_score": 30.7,
@@ -93765,14 +93909,14 @@
       "selected_model": "SRS",
       "adv_total": 163.44,
       "srs_total": 156.35,
-      "adv_edge": 6.4,
-      "srs_edge": -0.7,
+      "adv_edge": 4.9,
+      "srs_edge": -2.2,
       "model_agreement": "DISCORDANT",
       "model_divergence": 7.09,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:50.143148+00:00",
+      "timestamp": "2026-12-15T14:22:28.215397+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -94185,15 +94329,15 @@
       "home_team_volatility": 8.06,
       "away_team_volatility": 14.45,
       "game_id": 520927,
-      "market_total": 163.5,
-      "edge": -0.3,
+      "market_total": 164.0,
+      "edge": -0.8,
       "side": "UNDER",
       "decision": "PASS",
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.84,
-      "odds_under": 1.89,
+      "odds_over": 1.89,
+      "odds_under": 1.85,
       "baseline_total": null,
       "confidence_score_band": "[SOLID]",
       "confidence_score": 60.0,
@@ -94212,14 +94356,14 @@
       "selected_model": "ADV",
       "adv_total": 163.17,
       "srs_total": 161.55,
-      "adv_edge": -0.3,
-      "srs_edge": -1.9,
+      "adv_edge": -0.8,
+      "srs_edge": -2.4,
       "model_agreement": "CONFIRMED_UNDER",
       "model_divergence": 1.62,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:50.328627+00:00",
+      "timestamp": "2026-12-15T14:22:28.336675+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -94604,8 +94748,8 @@
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.9,
-      "odds_under": 1.92,
+      "odds_over": 1.93,
+      "odds_under": 1.89,
       "baseline_total": null,
       "confidence_score_band": "[AVOID]",
       "confidence_score": 20.0,
@@ -94631,7 +94775,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:51.161594+00:00",
+      "timestamp": "2026-12-15T14:22:28.898924+00:00",
       "match_center": {
         "h2h": [
           {
@@ -95086,7 +95230,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:51.368510+00:00",
+      "timestamp": "2026-12-15T14:22:29.025907+00:00",
       "match_center": {
         "h2h": [
           {
@@ -95507,14 +95651,14 @@
       "home_team_volatility": 21.37,
       "away_team_volatility": 14.65,
       "game_id": 503612,
-      "market_total": 166.5,
-      "edge": 2.5,
+      "market_total": 167.0,
+      "edge": 2.0,
       "side": "OVER",
       "decision": "PASS",
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.89,
+      "odds_over": 1.88,
       "odds_under": 1.93,
       "baseline_total": null,
       "confidence_score_band": "[MODERATE]",
@@ -95534,14 +95678,14 @@
       "selected_model": "SRS",
       "adv_total": 169.47,
       "srs_total": 169.04,
-      "adv_edge": 3.0,
-      "srs_edge": 2.5,
+      "adv_edge": 2.5,
+      "srs_edge": 2.0,
       "model_agreement": "CONFIRMED_OVER",
       "model_divergence": 0.43,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:51.564991+00:00",
+      "timestamp": "2026-12-15T14:22:29.157359+00:00",
       "match_center": {
         "h2h": [
           {
@@ -95976,15 +96120,15 @@
       "home_team_volatility": 13.04,
       "away_team_volatility": 14.82,
       "game_id": 503599,
-      "market_total": 171.0,
-      "edge": -0.3,
+      "market_total": 172.5,
+      "edge": -1.8,
       "side": "UNDER",
       "decision": "PASS",
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.89,
-      "odds_under": 1.93,
+      "odds_over": 1.9,
+      "odds_under": 1.92,
       "baseline_total": null,
       "confidence_score_band": "[SOLID]",
       "confidence_score": 66.7,
@@ -96003,14 +96147,14 @@
       "selected_model": "ADV",
       "adv_total": 170.66,
       "srs_total": 167.7,
-      "adv_edge": -0.3,
-      "srs_edge": -3.3,
+      "adv_edge": -1.8,
+      "srs_edge": -4.8,
       "model_agreement": "CONFIRMED_UNDER",
       "model_divergence": 2.96,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:51.770124+00:00",
+      "timestamp": "2026-12-15T14:22:29.294299+00:00",
       "match_center": {
         "h2h": [
           {
@@ -96438,8 +96582,8 @@
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.88,
-      "odds_under": 1.93,
+      "odds_over": 1.91,
+      "odds_under": 1.91,
       "baseline_total": null,
       "confidence_score_band": "[SOLID]",
       "confidence_score": 64.0,
@@ -96465,7 +96609,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:51.960887+00:00",
+      "timestamp": "2026-12-15T14:22:29.433883+00:00",
       "match_center": {
         "h2h": [
           {
@@ -96886,15 +97030,15 @@
       "home_team_volatility": 18.91,
       "away_team_volatility": 9.6,
       "game_id": 503603,
-      "market_total": 175.0,
-      "edge": -4.1,
+      "market_total": 176.5,
+      "edge": -5.6,
       "side": "UNDER",
       "decision": "PASS",
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.93,
-      "odds_under": 1.88,
+      "odds_over": 1.91,
+      "odds_under": 1.91,
       "baseline_total": null,
       "confidence_score_band": "[AVOID]",
       "confidence_score": 24.0,
@@ -96913,14 +97057,14 @@
       "selected_model": "ADV",
       "adv_total": 170.91,
       "srs_total": 168.63,
-      "adv_edge": -4.1,
-      "srs_edge": -6.4,
+      "adv_edge": -5.6,
+      "srs_edge": -7.9,
       "model_agreement": "CONFIRMED_UNDER",
       "model_divergence": 2.28,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:52.194193+00:00",
+      "timestamp": "2026-12-15T14:22:29.563983+00:00",
       "match_center": {
         "h2h": [
           {
@@ -97341,15 +97485,15 @@
       "home_team_volatility": 19.01,
       "away_team_volatility": 21.77,
       "game_id": 508743,
-      "market_total": 177.0,
-      "edge": 6.0,
+      "market_total": 178.5,
+      "edge": 4.5,
       "side": "OVER",
       "decision": "PASS",
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.93,
-      "odds_under": 1.93,
+      "odds_over": 1.91,
+      "odds_under": 1.94,
       "baseline_total": null,
       "confidence_score_band": "[AVOID]",
       "confidence_score": 29.3,
@@ -97368,14 +97512,14 @@
       "selected_model": "SRS",
       "adv_total": 183.37,
       "srs_total": 183.03,
-      "adv_edge": 6.4,
-      "srs_edge": 6.0,
+      "adv_edge": 4.9,
+      "srs_edge": 4.5,
       "model_agreement": "CONFIRMED_OVER",
       "model_divergence": 0.34,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "elite_pro",
-      "timestamp": "2026-12-15T07:37:52.863231+00:00",
+      "timestamp": "2026-12-15T14:22:30.002575+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -97788,14 +97932,14 @@
       "home_team_volatility": 17.74,
       "away_team_volatility": 14.27,
       "game_id": 508751,
-      "market_total": 163.5,
-      "edge": -4.3,
+      "market_total": 164.5,
+      "edge": -5.3,
       "side": "UNDER",
       "decision": "PASS",
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.92,
+      "odds_over": 1.93,
       "odds_under": 1.93,
       "baseline_total": null,
       "confidence_score_band": "[MODERATE]",
@@ -97815,14 +97959,14 @@
       "selected_model": "SRS",
       "adv_total": 156.29,
       "srs_total": 159.23,
-      "adv_edge": -7.2,
-      "srs_edge": -4.3,
+      "adv_edge": -8.2,
+      "srs_edge": -5.3,
       "model_agreement": "CONFIRMED_UNDER",
       "model_divergence": 2.94,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "elite_pro",
-      "timestamp": "2026-12-15T07:37:53.086852+00:00",
+      "timestamp": "2026-12-15T14:22:30.137193+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -98255,7 +98399,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "elite_pro",
-      "timestamp": "2026-12-15T07:37:53.290372+00:00",
+      "timestamp": "2026-12-15T14:22:30.270265+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -98619,8 +98763,8 @@
       "is_drag_down": false,
       "is_clash": false,
       "clash_trigger": "",
-      "is_shootout": false,
-      "shootout_trigger": "",
+      "is_shootout": true,
+      "shootout_trigger": "SHOOTOUT",
       "smart_edge": {
         "signal": "UNDER",
         "tier": "ULTRA",
@@ -98655,27 +98799,27 @@
       "home_team": "Valencia",
       "status": "Not Started",
       "stage": "17",
-      "model_total": 180.36,
-      "xpts_h": 92.1,
-      "xpts_a": 88.3,
+      "model_total": 184.02,
+      "xpts_h": 93.7,
+      "xpts_a": 90.3,
       "probs_1x2": {
-        "home": 62.5,
-        "away": 37.5
+        "home": 61.1,
+        "away": 38.9
       },
       "predicted_result": "HOME",
-      "home_source": "SRS",
-      "away_source": "SRS",
+      "home_source": "ADVANCED",
+      "away_source": "ADVANCED",
       "home_team_volatility": 20.83,
       "away_team_volatility": 19.54,
       "game_id": 508744,
-      "market_total": 181.0,
-      "edge": -0.6,
-      "side": "UNDER",
+      "market_total": 183.5,
+      "edge": 0.5,
+      "side": "OVER",
       "decision": "PASS",
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.92,
+      "odds_over": 1.93,
       "odds_under": 1.93,
       "baseline_total": null,
       "confidence_score_band": "[LOW]",
@@ -98691,18 +98835,18 @@
       "graded_h": 16,
       "graded_a": 16,
       "mbet_threshold": 6.8,
-      "model_architecture": "[  SRS   ]",
-      "selected_model": "SRS",
+      "model_architecture": "[ADVANCED]",
+      "selected_model": "ADV",
       "adv_total": 184.02,
       "srs_total": 180.36,
-      "adv_edge": 3.0,
-      "srs_edge": -0.6,
+      "adv_edge": 0.5,
+      "srs_edge": -3.1,
       "model_agreement": "DISCORDANT",
       "model_divergence": 3.66,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "elite_pro",
-      "timestamp": "2026-12-15T07:37:53.507254+00:00",
+      "timestamp": "2026-12-15T14:22:30.398740+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -98924,32 +99068,32 @@
           "current_season_games": 15,
           "model_games": 15,
           "win_pct": 0.667,
-          "scored": 117.5,
-          "conceded": 112.4,
-          "sos": 0.5,
+          "scored": 118.5,
+          "conceded": 113.9,
+          "sos": 0.71,
           "rank": null,
           "prior_blended": false,
-          "adj_t": 78.0,
-          "ts_pct": null,
-          "opp_ts_pct": null,
-          "orb_rate": null,
-          "tov_rate": null
+          "adj_t": 80.4,
+          "ts_pct": 4.4532,
+          "opp_ts_pct": 0.7018,
+          "orb_rate": 0.3056,
+          "tov_rate": 0.125
         },
         "statsA": {
           "played": 15,
           "current_season_games": 15,
           "model_games": 15,
           "win_pct": 0.733,
-          "scored": 113.2,
-          "conceded": 108.7,
-          "sos": -1.06,
+          "scored": 115.5,
+          "conceded": 110.9,
+          "sos": -1.15,
           "rank": null,
           "prior_blended": false,
-          "adj_t": 78.0,
-          "ts_pct": null,
-          "opp_ts_pct": null,
-          "orb_rate": null,
-          "tov_rate": null
+          "adj_t": 76.5,
+          "ts_pct": 2.4965,
+          "opp_ts_pct": 0.5458,
+          "orb_rate": 0.3107,
+          "tov_rate": 0.2023
         },
         "sdiH": {
           "avg_sdi": 36.2,
@@ -99101,15 +99245,15 @@
       "home_team_volatility": 14.91,
       "away_team_volatility": 13.85,
       "game_id": 508745,
-      "market_total": 183.5,
-      "edge": 3.4,
+      "market_total": 185.0,
+      "edge": 1.9,
       "side": "OVER",
       "decision": "PASS",
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.92,
-      "odds_under": 1.93,
+      "odds_over": 1.93,
+      "odds_under": 1.92,
       "baseline_total": null,
       "confidence_score_band": "[SOLID]",
       "confidence_score": 66.7,
@@ -99128,14 +99272,14 @@
       "selected_model": "SRS",
       "adv_total": 191.91,
       "srs_total": 186.93,
-      "adv_edge": 8.4,
-      "srs_edge": 3.4,
+      "adv_edge": 6.9,
+      "srs_edge": 1.9,
       "model_agreement": "CONFIRMED_OVER",
       "model_divergence": 4.98,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "elite_pro",
-      "timestamp": "2026-12-15T07:37:53.729216+00:00",
+      "timestamp": "2026-12-15T14:22:30.531285+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -99541,7 +99685,7 @@
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.93,
+      "odds_over": 1.92,
       "odds_under": 1.93,
       "baseline_total": null,
       "confidence_score_band": "[AVOID]",
@@ -99568,7 +99712,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "elite_pro",
-      "timestamp": "2026-12-15T07:37:53.929392+00:00",
+      "timestamp": "2026-12-15T14:22:30.671250+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -99932,8 +100076,8 @@
       "is_drag_down": false,
       "is_clash": false,
       "clash_trigger": "",
-      "is_shootout": false,
-      "shootout_trigger": "",
+      "is_shootout": true,
+      "shootout_trigger": "SHOOTOUT",
       "smart_edge": null,
       "league_segment": "FIBA_CORE",
       "league_segment_label": "FIBA Core (40m)",
@@ -99954,28 +100098,28 @@
       "home_team": "Real Madrid",
       "status": "Not Started",
       "stage": "17",
-      "model_total": 184.24,
-      "xpts_h": 100.5,
-      "xpts_a": 83.8,
+      "model_total": 183.86,
+      "xpts_h": 100.3,
+      "xpts_a": 83.6,
       "probs_1x2": {
         "home": 91.8,
         "away": 8.2
       },
       "predicted_result": "HOME",
-      "home_source": "SRS",
-      "away_source": "SRS",
+      "home_source": "ADVANCED",
+      "away_source": "ADVANCED",
       "home_team_volatility": 21.64,
       "away_team_volatility": 19.11,
       "game_id": 508747,
-      "market_total": 185.0,
-      "edge": -0.8,
-      "side": "UNDER",
+      "market_total": 183.0,
+      "edge": 0.9,
+      "side": "OVER",
       "decision": "PASS",
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.91,
-      "odds_under": 1.94,
+      "odds_over": 1.93,
+      "odds_under": 1.93,
       "baseline_total": null,
       "confidence_score_band": "[AVOID]",
       "confidence_score": 26.7,
@@ -99990,18 +100134,18 @@
       "graded_h": 16,
       "graded_a": 15,
       "mbet_threshold": 6.8,
-      "model_architecture": "[  SRS   ]",
-      "selected_model": "SRS",
+      "model_architecture": "[ADVANCED]",
+      "selected_model": "ADV",
       "adv_total": 183.86,
       "srs_total": 184.24,
-      "adv_edge": -1.1,
-      "srs_edge": -0.8,
-      "model_agreement": "CONFIRMED_UNDER",
+      "adv_edge": 0.9,
+      "srs_edge": 1.2,
+      "model_agreement": "CONFIRMED_OVER",
       "model_divergence": 0.38,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "elite_pro",
-      "timestamp": "2026-12-15T07:37:54.148274+00:00",
+      "timestamp": "2026-12-15T14:22:30.802324+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -100223,32 +100367,32 @@
           "current_season_games": 16,
           "model_games": 16,
           "win_pct": 0.562,
-          "scored": 118.7,
-          "conceded": 112.3,
-          "sos": -0.04,
+          "scored": 120.0,
+          "conceded": 113.1,
+          "sos": 0.08,
           "rank": null,
           "prior_blended": false,
-          "adj_t": 78.0,
-          "ts_pct": null,
-          "opp_ts_pct": null,
-          "orb_rate": null,
-          "tov_rate": null
+          "adj_t": 78.6,
+          "ts_pct": 2.0106,
+          "opp_ts_pct": 0.5232,
+          "orb_rate": 0.3027,
+          "tov_rate": 0.2318
         },
         "statsA": {
           "played": 15,
           "current_season_games": 15,
           "model_games": 15,
           "win_pct": 0.267,
-          "scored": 109.6,
-          "conceded": 120.3,
-          "sos": -1.63,
+          "scored": 112.3,
+          "conceded": 122.8,
+          "sos": -1.9,
           "rank": null,
           "prior_blended": false,
-          "adj_t": 78.0,
-          "ts_pct": null,
-          "opp_ts_pct": null,
-          "orb_rate": null,
-          "tov_rate": null
+          "adj_t": 74.4,
+          "ts_pct": 4.3823,
+          "opp_ts_pct": 0.6103,
+          "orb_rate": 0.2919,
+          "tov_rate": 0.3258
         },
         "sdiH": {
           "avg_sdi": 36.6,
@@ -100367,7 +100511,21 @@
       "clash_trigger": "",
       "is_shootout": false,
       "shootout_trigger": "",
-      "smart_edge": null,
+      "smart_edge": {
+        "signal": "UNDER",
+        "tier": "ELITE",
+        "recommendation": "BET FULL-TIME UNDER",
+        "win_rate": "76% WR",
+        "tag": "📉 Smart Under",
+        "trigger": "DUAL_CONSENSUS_UNDER",
+        "trigger_label": "Dual Model Consensus (CONFIRMED_UNDER)",
+        "segment": "FIBA_CORE",
+        "segment_label": "FIBA Core (40m)",
+        "buffer_tier": "[NEUTRAL]",
+        "confidence_band": "[MODERATE]",
+        "model_agreement": "CONFIRMED_UNDER",
+        "model_divergence": 4.82
+      },
       "league_segment": "FIBA_CORE",
       "league_segment_label": "FIBA Core (40m)",
       "league_tier": "TIER_B",
@@ -100400,16 +100558,16 @@
       "home_team_volatility": 16.08,
       "away_team_volatility": 16.66,
       "game_id": 522394,
-      "market_total": null,
-      "edge": null,
-      "side": null,
-      "decision": "MODEL ONLY",
-      "confidence": "-",
-      "odds_source": "CALIBRATED_BASELINE",
-      "bookmaker": null,
-      "odds_over": null,
-      "odds_under": null,
-      "baseline_total": 164.8,
+      "market_total": 166.5,
+      "edge": -2.2,
+      "side": "UNDER",
+      "decision": "PASS",
+      "confidence": "MBET FILTER",
+      "odds_source": "Pinnacle",
+      "bookmaker": "Pinnacle",
+      "odds_over": 1.89,
+      "odds_under": 1.93,
+      "baseline_total": null,
       "confidence_score_band": "[MODERATE]",
       "confidence_score": 57.3,
       "floor_status": "MARGINAL",
@@ -100427,14 +100585,14 @@
       "selected_model": "ADV",
       "adv_total": 164.34,
       "srs_total": 159.52,
-      "adv_edge": null,
-      "srs_edge": null,
-      "model_agreement": "SINGLE_MODEL",
+      "adv_edge": -2.2,
+      "srs_edge": -7.0,
+      "model_agreement": "CONFIRMED_UNDER",
       "model_divergence": 4.82,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:55.168507+00:00",
+      "timestamp": "2026-12-15T14:22:31.576516+00:00",
       "match_center": {
         "h2h": [
           {
@@ -100822,7 +100980,21 @@
       "clash_trigger": "",
       "is_shootout": false,
       "shootout_trigger": "",
-      "smart_edge": null,
+      "smart_edge": {
+        "signal": "UNDER",
+        "tier": "ELITE",
+        "recommendation": "BET FULL-TIME UNDER",
+        "win_rate": "76% WR",
+        "tag": "📉 Smart Under",
+        "trigger": "DUAL_CONSENSUS_UNDER",
+        "trigger_label": "Dual Model Consensus (CONFIRMED_UNDER)",
+        "segment": "FIBA_CORE",
+        "segment_label": "FIBA Core (40m)",
+        "buffer_tier": "[AVOID]",
+        "confidence_band": "[SOLID]",
+        "model_agreement": "CONFIRMED_UNDER",
+        "model_divergence": 3.25
+      },
       "league_segment": "FIBA_CORE",
       "league_segment_label": "FIBA Core (40m)",
       "league_tier": "TIER_B",
@@ -100842,29 +101014,29 @@
       "home_team": "Denizli Basket",
       "status": "Not Started",
       "stage": "9",
-      "model_total": 161.38,
-      "xpts_h": 85.6,
-      "xpts_a": 75.8,
+      "model_total": 164.63,
+      "xpts_h": 87.1,
+      "xpts_a": 77.5,
       "probs_1x2": {
-        "home": 79.2,
-        "away": 20.8
+        "home": 78.8,
+        "away": 21.2
       },
       "predicted_result": "HOME",
-      "home_source": "ADVANCED",
-      "away_source": "ADVANCED",
+      "home_source": "SRS",
+      "away_source": "SRS",
       "home_team_volatility": 15.09,
       "away_team_volatility": 10.78,
       "game_id": 522395,
-      "market_total": null,
-      "edge": null,
-      "side": null,
-      "decision": "MODEL ONLY",
-      "confidence": "-",
-      "odds_source": "CALIBRATED_BASELINE",
-      "bookmaker": null,
-      "odds_over": null,
-      "odds_under": null,
-      "baseline_total": 164.8,
+      "market_total": 169.5,
+      "edge": -4.9,
+      "side": "UNDER",
+      "decision": "PASS",
+      "confidence": "MBET FILTER",
+      "odds_source": "Pinnacle",
+      "bookmaker": "Pinnacle",
+      "odds_over": 1.88,
+      "odds_under": 1.93,
+      "baseline_total": null,
       "confidence_score_band": "[SOLID]",
       "confidence_score": 64.0,
       "floor_status": "WEAK",
@@ -100878,18 +101050,18 @@
       "graded_h": 6,
       "graded_a": 5,
       "mbet_threshold": 6.4,
-      "model_architecture": "[ADVANCED]",
-      "selected_model": "ADV",
+      "model_architecture": "[  SRS   ]",
+      "selected_model": "SRS",
       "adv_total": 161.38,
       "srs_total": 164.63,
-      "adv_edge": null,
-      "srs_edge": null,
-      "model_agreement": "SINGLE_MODEL",
+      "adv_edge": -8.1,
+      "srs_edge": -4.9,
+      "model_agreement": "CONFIRMED_UNDER",
       "model_divergence": 3.25,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:55.356033+00:00",
+      "timestamp": "2026-12-15T14:22:31.707399+00:00",
       "match_center": {
         "h2h": [
           {
@@ -101133,32 +101305,32 @@
           "current_season_games": 8,
           "model_games": 8,
           "win_pct": 0.5,
-          "scored": 103.6,
-          "conceded": 96.1,
-          "sos": 6.46,
+          "scored": 102.7,
+          "conceded": 98.9,
+          "sos": 0.65,
           "rank": null,
           "prior_blended": false,
-          "adj_t": 78.4,
-          "ts_pct": 0.5531,
-          "opp_ts_pct": 0.507,
-          "orb_rate": 0.3048,
-          "tov_rate": 0.263
+          "adj_t": 78.0,
+          "ts_pct": null,
+          "opp_ts_pct": null,
+          "orb_rate": null,
+          "tov_rate": null
         },
         "statsA": {
           "played": 5,
           "current_season_games": 5,
           "model_games": 5,
           "win_pct": 0.2,
-          "scored": 108.0,
-          "conceded": 108.5,
-          "sos": 7.24,
+          "scored": 110.2,
+          "conceded": 113.8,
+          "sos": 1.26,
           "rank": null,
           "prior_blended": false,
-          "adj_t": 78.8,
-          "ts_pct": 0.5607,
-          "opp_ts_pct": 0.5754,
-          "orb_rate": 0.3065,
-          "tov_rate": 0.1731
+          "adj_t": 78.0,
+          "ts_pct": null,
+          "opp_ts_pct": null,
+          "orb_rate": null,
+          "tov_rate": null
         },
         "sdiH": {
           "avg_sdi": 47.5,
@@ -101289,7 +101461,7 @@
         "segment_label": "FIBA Core (40m)",
         "buffer_tier": "[STRONG BUFFER]",
         "confidence_band": "[LOW]",
-        "model_agreement": "SINGLE_MODEL",
+        "model_agreement": "CONFIRMED_OVER",
         "model_divergence": 9.85
       },
       "league_segment": "FIBA_CORE",
@@ -101324,16 +101496,16 @@
       "home_team_volatility": 30.43,
       "away_team_volatility": 18.29,
       "game_id": 523198,
-      "market_total": null,
-      "edge": null,
-      "side": null,
-      "decision": "MODEL ONLY",
-      "confidence": "-",
-      "odds_source": "CALIBRATED_BASELINE",
-      "bookmaker": null,
-      "odds_over": null,
-      "odds_under": null,
-      "baseline_total": 164.8,
+      "market_total": 174.5,
+      "edge": 1.6,
+      "side": "OVER",
+      "decision": "PASS",
+      "confidence": "MBET FILTER",
+      "odds_source": "Pinnacle",
+      "bookmaker": "Pinnacle",
+      "odds_over": 1.91,
+      "odds_under": 1.91,
+      "baseline_total": null,
       "confidence_score_band": "[LOW]",
       "confidence_score": 30.7,
       "floor_status": "OK",
@@ -101351,14 +101523,14 @@
       "selected_model": "ADV",
       "adv_total": 176.05,
       "srs_total": 185.9,
-      "adv_edge": null,
-      "srs_edge": null,
-      "model_agreement": "SINGLE_MODEL",
+      "adv_edge": 1.6,
+      "srs_edge": 11.4,
+      "model_agreement": "CONFIRMED_OVER",
       "model_divergence": 9.85,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:55.544377+00:00",
+      "timestamp": "2026-12-15T14:22:31.842952+00:00",
       "match_center": {
         "h2h": [
           {
@@ -101746,7 +101918,21 @@
       "clash_trigger": "",
       "is_shootout": false,
       "shootout_trigger": "",
-      "smart_edge": null,
+      "smart_edge": {
+        "signal": "UNDER",
+        "tier": "ULTRA",
+        "recommendation": "BET FULL-TIME UNDER",
+        "win_rate": "87.5% WR",
+        "tag": "📉 Smart Under",
+        "trigger": "DISCORDANT_SRS_UNDER",
+        "trigger_label": "Discordant SRS Dominance (ADV Over / SRS Under)",
+        "segment": "FIBA_CORE",
+        "segment_label": "FIBA Core (40m)",
+        "buffer_tier": "[NEUTRAL]",
+        "confidence_band": "[SOLID]",
+        "model_agreement": "DISCORDANT",
+        "model_divergence": 2.19
+      },
       "league_segment": "FIBA_CORE",
       "league_segment_label": "FIBA Core (40m)",
       "league_tier": "TIER_B",
@@ -101766,31 +101952,31 @@
       "home_team": "Levice",
       "status": "Not Started",
       "stage": "9",
-      "model_total": 168.66,
-      "xpts_h": 86.2,
-      "xpts_a": 82.4,
+      "model_total": 166.47,
+      "xpts_h": 85.8,
+      "xpts_a": 80.6,
       "probs_1x2": {
-        "home": 62.4,
-        "away": 37.6
+        "home": 66.8,
+        "away": 33.2
       },
       "predicted_result": "HOME",
-      "home_source": "ADVANCED",
-      "away_source": "ADVANCED",
+      "home_source": "SRS",
+      "away_source": "SRS",
       "home_team_volatility": 16.08,
       "away_team_volatility": 12.23,
       "game_id": 524779,
-      "market_total": null,
-      "edge": null,
-      "side": null,
-      "decision": "MODEL ONLY",
-      "confidence": "-",
-      "odds_source": "CALIBRATED_BASELINE",
-      "bookmaker": null,
-      "odds_over": null,
-      "odds_under": null,
-      "baseline_total": 164.8,
-      "confidence_score_band": "[MODERATE]",
-      "confidence_score": 57.3,
+      "market_total": 167.5,
+      "edge": -1.0,
+      "side": "UNDER",
+      "decision": "PASS",
+      "confidence": "MBET FILTER",
+      "odds_source": "Pinnacle",
+      "bookmaker": "Pinnacle",
+      "odds_over": 1.92,
+      "odds_under": 1.9,
+      "baseline_total": null,
+      "confidence_score_band": "[SOLID]",
+      "confidence_score": 61.3,
       "floor_status": "MARGINAL",
       "buffer_score": 16,
       "buffer_tier": "[NEUTRAL]",
@@ -101802,18 +101988,18 @@
       "graded_h": 7,
       "graded_a": 10,
       "mbet_threshold": 6.4,
-      "model_architecture": "[ADVANCED]",
-      "selected_model": "ADV",
+      "model_architecture": "[  SRS   ]",
+      "selected_model": "SRS",
       "adv_total": 168.66,
       "srs_total": 166.47,
-      "adv_edge": null,
-      "srs_edge": null,
-      "model_agreement": "SINGLE_MODEL",
+      "adv_edge": 1.2,
+      "srs_edge": -1.0,
+      "model_agreement": "DISCORDANT",
       "model_divergence": 2.19,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:55.729739+00:00",
+      "timestamp": "2026-12-15T14:22:31.980602+00:00",
       "match_center": {
         "h2h": [
           {
@@ -102057,32 +102243,32 @@
           "current_season_games": 8,
           "model_games": 8,
           "win_pct": 0.375,
-          "scored": 103.4,
-          "conceded": 103.3,
-          "sos": 3.78,
+          "scored": 102.5,
+          "conceded": 106.2,
+          "sos": 0.75,
           "rank": null,
           "prior_blended": false,
-          "adj_t": 77.9,
-          "ts_pct": 0.5351,
-          "opp_ts_pct": 0.5696,
-          "orb_rate": 0.2958,
-          "tov_rate": 0.2085
+          "adj_t": 78.0,
+          "ts_pct": null,
+          "opp_ts_pct": null,
+          "orb_rate": null,
+          "tov_rate": null
         },
         "statsA": {
           "played": 10,
           "current_season_games": 10,
           "model_games": 10,
           "win_pct": 0.3,
-          "scored": 109.0,
-          "conceded": 108.7,
-          "sos": 3.06,
+          "scored": 107.2,
+          "conceded": 112.7,
+          "sos": -2.78,
           "rank": null,
           "prior_blended": false,
-          "adj_t": 79.0,
-          "ts_pct": 0.5869,
-          "opp_ts_pct": 0.5708,
-          "orb_rate": 0.302,
-          "tov_rate": 0.2171
+          "adj_t": 78.0,
+          "ts_pct": null,
+          "opp_ts_pct": null,
+          "orb_rate": null,
+          "tov_rate": null
         },
         "sdiH": {
           "avg_sdi": 46.5,
@@ -102234,16 +102420,16 @@
       "home_team_volatility": 17.81,
       "away_team_volatility": 16.17,
       "game_id": 512805,
-      "market_total": null,
-      "edge": null,
-      "side": null,
-      "decision": "MODEL ONLY",
-      "confidence": "-",
-      "odds_source": "CALIBRATED_BASELINE",
-      "bookmaker": null,
-      "odds_over": null,
-      "odds_under": null,
-      "baseline_total": 164.8,
+      "market_total": 169.0,
+      "edge": 0.8,
+      "side": "OVER",
+      "decision": "PASS",
+      "confidence": "MBET FILTER",
+      "odds_source": "Pinnacle",
+      "bookmaker": "Pinnacle",
+      "odds_over": 1.89,
+      "odds_under": 1.93,
+      "baseline_total": null,
       "confidence_score_band": "[MODERATE]",
       "confidence_score": 54.7,
       "floor_status": "MARGINAL",
@@ -102261,14 +102447,14 @@
       "selected_model": "ADV",
       "adv_total": 169.78,
       "srs_total": 161.81,
-      "adv_edge": null,
-      "srs_edge": null,
-      "model_agreement": "SINGLE_MODEL",
+      "adv_edge": 0.8,
+      "srs_edge": -7.2,
+      "model_agreement": "DISCORDANT",
       "model_divergence": 7.97,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:55.924518+00:00",
+      "timestamp": "2026-12-15T14:22:32.107834+00:00",
       "match_center": {
         "h2h": [
           {
@@ -102667,8 +102853,8 @@
         "segment": "FIBA_CORE",
         "segment_label": "FIBA Core (40m)",
         "buffer_tier": "[STRONG BUFFER]",
-        "confidence_band": "[AVOID]",
-        "model_agreement": "SINGLE_MODEL",
+        "confidence_band": "[LOW]",
+        "model_agreement": "DISCORDANT",
         "model_divergence": 6.47
       },
       "league_segment": "FIBA_CORE",
@@ -102690,31 +102876,31 @@
       "home_team": "Chalon/Saone",
       "status": "Not Started",
       "stage": "9",
-      "model_total": 165.86,
-      "xpts_h": 89.6,
-      "xpts_a": 76.2,
+      "model_total": 172.33,
+      "xpts_h": 93.8,
+      "xpts_a": 78.6,
       "probs_1x2": {
-        "home": 86.8,
-        "away": 13.2
+        "home": 89.7,
+        "away": 10.3
       },
       "predicted_result": "HOME",
-      "home_source": "ADVANCED",
-      "away_source": "ADVANCED",
+      "home_source": "SRS",
+      "away_source": "SRS",
       "home_team_volatility": 16.93,
       "away_team_volatility": 26.34,
       "game_id": 512807,
-      "market_total": null,
-      "edge": null,
-      "side": null,
-      "decision": "MODEL ONLY",
-      "confidence": "-",
-      "odds_source": "CALIBRATED_BASELINE",
-      "bookmaker": null,
-      "odds_over": null,
-      "odds_under": null,
-      "baseline_total": 164.8,
-      "confidence_score_band": "[AVOID]",
-      "confidence_score": 29.3,
+      "market_total": 171.5,
+      "edge": 0.8,
+      "side": "OVER",
+      "decision": "PASS",
+      "confidence": "MBET FILTER",
+      "odds_source": "Pinnacle",
+      "bookmaker": "Pinnacle",
+      "odds_over": 1.92,
+      "odds_under": 1.89,
+      "baseline_total": null,
+      "confidence_score_band": "[LOW]",
+      "confidence_score": 33.3,
       "floor_status": "OK",
       "buffer_score": 33,
       "buffer_tier": "[STRONG BUFFER]",
@@ -102726,18 +102912,18 @@
       "graded_h": 7,
       "graded_a": 8,
       "mbet_threshold": 6.4,
-      "model_architecture": "[ADVANCED]",
-      "selected_model": "ADV",
+      "model_architecture": "[  SRS   ]",
+      "selected_model": "SRS",
       "adv_total": 165.86,
       "srs_total": 172.33,
-      "adv_edge": null,
-      "srs_edge": null,
-      "model_agreement": "SINGLE_MODEL",
+      "adv_edge": -5.6,
+      "srs_edge": 0.8,
+      "model_agreement": "DISCORDANT",
       "model_divergence": 6.47,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:56.152757+00:00",
+      "timestamp": "2026-12-15T14:22:32.240639+00:00",
       "match_center": {
         "h2h": [
           {
@@ -102981,32 +103167,32 @@
           "current_season_games": 8,
           "model_games": 8,
           "win_pct": 0.625,
-          "scored": 104.2,
-          "conceded": 95.9,
-          "sos": -0.48,
+          "scored": 109.6,
+          "conceded": 99.6,
+          "sos": -0.44,
           "rank": null,
           "prior_blended": false,
-          "adj_t": 81.3,
-          "ts_pct": 0.6715,
-          "opp_ts_pct": 0.5472,
-          "orb_rate": 0.2988,
-          "tov_rate": 0.23
+          "adj_t": 78.0,
+          "ts_pct": null,
+          "opp_ts_pct": null,
+          "orb_rate": null,
+          "tov_rate": null
         },
         "statsA": {
           "played": 8,
           "current_season_games": 8,
           "model_games": 8,
           "win_pct": 0.375,
-          "scored": 107.6,
-          "conceded": 111.1,
-          "sos": -1.47,
+          "scored": 111.6,
+          "conceded": 116.2,
+          "sos": -1.53,
           "rank": null,
           "prior_blended": false,
-          "adj_t": 79.1,
-          "ts_pct": 0.5819,
-          "opp_ts_pct": 0.6218,
-          "orb_rate": 0.3021,
-          "tov_rate": 0.2172
+          "adj_t": 78.0,
+          "ts_pct": null,
+          "opp_ts_pct": null,
+          "orb_rate": null,
+          "tov_rate": null
         },
         "sdiH": {
           "avg_sdi": 37.1,
@@ -103125,7 +103311,21 @@
       "clash_trigger": "",
       "is_shootout": false,
       "shootout_trigger": "",
-      "smart_edge": null,
+      "smart_edge": {
+        "signal": "UNDER",
+        "tier": "ULTRA",
+        "recommendation": "BET FULL-TIME UNDER",
+        "win_rate": "87.5% WR",
+        "tag": "📉 Smart Under",
+        "trigger": "DISCORDANT_SRS_UNDER",
+        "trigger_label": "Discordant SRS Dominance (ADV Over / SRS Under)",
+        "segment": "FIBA_CORE",
+        "segment_label": "FIBA Core (40m)",
+        "buffer_tier": "[NEUTRAL]",
+        "confidence_band": "[SOLID]",
+        "model_agreement": "DISCORDANT",
+        "model_divergence": 4.08
+      },
       "league_segment": "FIBA_CORE",
       "league_segment_label": "FIBA Core (40m)",
       "league_tier": "TIER_B",
@@ -103145,31 +103345,31 @@
       "home_team": "Oostende",
       "status": "Not Started",
       "stage": "9",
-      "model_total": 166.01,
-      "xpts_h": 84.9,
-      "xpts_a": 81.1,
+      "model_total": 161.93,
+      "xpts_h": 81.7,
+      "xpts_a": 80.2,
       "probs_1x2": {
-        "home": 62.2,
-        "away": 37.8
+        "home": 54.9,
+        "away": 45.1
       },
       "predicted_result": "HOME",
-      "home_source": "ADVANCED",
-      "away_source": "ADVANCED",
+      "home_source": "SRS",
+      "away_source": "SRS",
       "home_team_volatility": 11.03,
       "away_team_volatility": 15.38,
       "game_id": 512806,
-      "market_total": null,
-      "edge": null,
-      "side": null,
-      "decision": "MODEL ONLY",
-      "confidence": "-",
-      "odds_source": "CALIBRATED_BASELINE",
-      "bookmaker": null,
-      "odds_over": null,
-      "odds_under": null,
-      "baseline_total": 164.8,
+      "market_total": 162.0,
+      "edge": -0.1,
+      "side": "UNDER",
+      "decision": "PASS",
+      "confidence": "MBET FILTER",
+      "odds_source": "Pinnacle",
+      "bookmaker": "Pinnacle",
+      "odds_over": 1.91,
+      "odds_under": 1.91,
+      "baseline_total": null,
       "confidence_score_band": "[SOLID]",
-      "confidence_score": 66.7,
+      "confidence_score": 62.7,
       "floor_status": "MARGINAL",
       "buffer_score": 16,
       "buffer_tier": "[NEUTRAL]",
@@ -103181,18 +103381,18 @@
       "graded_h": 7,
       "graded_a": 7,
       "mbet_threshold": 6.4,
-      "model_architecture": "[ADVANCED]",
-      "selected_model": "ADV",
+      "model_architecture": "[  SRS   ]",
+      "selected_model": "SRS",
       "adv_total": 166.01,
       "srs_total": 161.93,
-      "adv_edge": null,
-      "srs_edge": null,
-      "model_agreement": "SINGLE_MODEL",
+      "adv_edge": 4.0,
+      "srs_edge": -0.1,
+      "model_agreement": "DISCORDANT",
       "model_divergence": 4.08,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:56.332750+00:00",
+      "timestamp": "2026-12-15T14:22:32.378370+00:00",
       "match_center": {
         "h2h": [
           {
@@ -103436,32 +103636,32 @@
           "current_season_games": 8,
           "model_games": 8,
           "win_pct": 0.75,
-          "scored": 109.7,
-          "conceded": 104.0,
-          "sos": 3.39,
+          "scored": 104.3,
+          "conceded": 101.9,
+          "sos": -0.18,
           "rank": null,
           "prior_blended": false,
-          "adj_t": 74.2,
-          "ts_pct": 0.557,
-          "opp_ts_pct": 0.5566,
-          "orb_rate": 0.2968,
-          "tov_rate": 0.1719
+          "adj_t": 78.0,
+          "ts_pct": null,
+          "opp_ts_pct": null,
+          "orb_rate": null,
+          "tov_rate": null
         },
         "statsA": {
           "played": 8,
           "current_season_games": 8,
           "model_games": 8,
           "win_pct": 0.75,
-          "scored": 110.9,
-          "conceded": 105.1,
-          "sos": 3.74,
+          "scored": 108.8,
+          "conceded": 103.4,
+          "sos": 0.5,
           "rank": null,
           "prior_blended": false,
-          "adj_t": 76.0,
-          "ts_pct": 0.6067,
-          "opp_ts_pct": 0.5347,
-          "orb_rate": 0.2945,
-          "tov_rate": 0.1827
+          "adj_t": 78.0,
+          "ts_pct": null,
+          "opp_ts_pct": null,
+          "orb_rate": null,
+          "tov_rate": null
         },
         "sdiH": {
           "avg_sdi": 41.3,
@@ -106789,7 +106989,7 @@
       "time": "11:30",
       "away_team": "Karaganda",
       "home_team": "ChelSU Kostanay",
-      "status": "Not Started",
+      "status": "FT",
       "stage": "",
       "model_total": 153.45,
       "xpts_h": 71.0,
@@ -107156,7 +107356,43 @@
             "blk": 0.0
           }
         }
-      }
+      },
+      "actual_home_score": 75,
+      "actual_away_score": 71,
+      "actual_result": "HOME",
+      "halftime_home_score": 35,
+      "halftime_away_score": 48,
+      "halftime_total": 83,
+      "halftime_pct_of_model": 54.1,
+      "period_scores": {
+        "format": "quarters",
+        "periods": [
+          {
+            "label": "Q1",
+            "home": 17,
+            "away": 15
+          },
+          {
+            "label": "Q2",
+            "home": 18,
+            "away": 33
+          },
+          {
+            "label": "Q3",
+            "home": 23,
+            "away": 14
+          },
+          {
+            "label": "Q4",
+            "home": 17,
+            "away": 9
+          }
+        ]
+      },
+      "total_delta": 7.45,
+      "signed_delta": -7.45,
+      "total_rpe": 5.1,
+      "accuracy_tier": "EXCELLENT"
     },
     {
       "is_mismatch": false,
@@ -107191,7 +107427,7 @@
       "time": "14:00",
       "away_team": "Arlans",
       "home_team": "Tulpar",
-      "status": "Not Started",
+      "status": "FT",
       "stage": "",
       "model_total": 166.09,
       "xpts_h": 86.1,
@@ -107581,7 +107817,43 @@
             "blk": 0.0
           }
         }
-      }
+      },
+      "actual_home_score": 87,
+      "actual_away_score": 80,
+      "actual_result": "HOME",
+      "halftime_home_score": 49,
+      "halftime_away_score": 31,
+      "halftime_total": 80,
+      "halftime_pct_of_model": 48.2,
+      "period_scores": {
+        "format": "quarters",
+        "periods": [
+          {
+            "label": "Q1",
+            "home": 29,
+            "away": 17
+          },
+          {
+            "label": "Q2",
+            "home": 20,
+            "away": 14
+          },
+          {
+            "label": "Q3",
+            "home": 25,
+            "away": 25
+          },
+          {
+            "label": "Q4",
+            "home": 13,
+            "away": 24
+          }
+        ]
+      },
+      "total_delta": 0.91,
+      "signed_delta": 0.91,
+      "total_rpe": 0.54,
+      "accuracy_tier": "BULLSEYE"
     },
     {
       "is_mismatch": false,
@@ -107652,8 +107924,8 @@
       "confidence": "HIGH",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.85,
-      "odds_under": 1.81,
+      "odds_over": 1.89,
+      "odds_under": 1.85,
       "baseline_total": null,
       "confidence_score_band": "[AVOID]",
       "confidence_score": 13.3,
@@ -107679,7 +107951,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:00.285582+00:00",
+      "timestamp": "2026-12-15T14:22:34.163020+00:00",
       "match_center": {
         "h2h": [
           {
@@ -108085,7 +108357,7 @@
       "time": "10:00",
       "away_team": "Suwon KT",
       "home_team": "Seoul Knights",
-      "status": "Not Started",
+      "status": "FT",
       "stage": "",
       "model_total": 165.67,
       "xpts_h": 84.2,
@@ -108526,7 +108798,43 @@
             "blk": 2.5
           }
         }
-      }
+      },
+      "actual_home_score": 75,
+      "actual_away_score": 92,
+      "actual_result": "AWAY",
+      "halftime_home_score": 41,
+      "halftime_away_score": 50,
+      "halftime_total": 91,
+      "halftime_pct_of_model": 54.9,
+      "period_scores": {
+        "format": "quarters",
+        "periods": [
+          {
+            "label": "Q1",
+            "home": 26,
+            "away": 22
+          },
+          {
+            "label": "Q2",
+            "home": 15,
+            "away": 28
+          },
+          {
+            "label": "Q3",
+            "home": 13,
+            "away": 23
+          },
+          {
+            "label": "Q4",
+            "home": 21,
+            "away": 19
+          }
+        ]
+      },
+      "total_delta": 1.33,
+      "signed_delta": 1.33,
+      "total_rpe": 0.8,
+      "accuracy_tier": "BULLSEYE"
     },
     {
       "is_mismatch": false,
@@ -108576,15 +108884,15 @@
       "home_team_volatility": 6.34,
       "away_team_volatility": 8.18,
       "game_id": 515186,
-      "market_total": 167.5,
-      "edge": 3.3,
+      "market_total": 169.0,
+      "edge": 1.8,
       "side": "OVER",
       "decision": "PASS",
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.84,
-      "odds_under": 1.83,
+      "odds_over": 1.88,
+      "odds_under": 1.86,
       "baseline_total": null,
       "confidence_score_band": "[HIGH]",
       "confidence_score": 85.3,
@@ -108604,13 +108912,13 @@
       "adv_total": null,
       "srs_total": 170.78,
       "adv_edge": null,
-      "srs_edge": 3.3,
+      "srs_edge": 1.8,
       "model_agreement": "SINGLE_MODEL",
       "model_divergence": null,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:01.495328+00:00",
+      "timestamp": "2026-12-15T14:22:34.547120+00:00",
       "match_center": {
         "h2h": [
           {
@@ -109010,15 +109318,15 @@
       "home_team_volatility": 20.26,
       "away_team_volatility": 19.32,
       "game_id": 511853,
-      "market_total": 168.5,
-      "edge": 0.8,
+      "market_total": 168.0,
+      "edge": 1.2,
       "side": "OVER",
       "decision": "PASS",
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.9,
-      "odds_under": 1.92,
+      "odds_over": 1.89,
+      "odds_under": 1.93,
       "baseline_total": null,
       "confidence_score_band": "[LOW]",
       "confidence_score": 36.0,
@@ -109037,14 +109345,14 @@
       "selected_model": "SRS",
       "adv_total": 174.8,
       "srs_total": 169.25,
-      "adv_edge": 6.3,
-      "srs_edge": 0.8,
+      "adv_edge": 6.8,
+      "srs_edge": 1.2,
       "model_agreement": "CONFIRMED_OVER",
       "model_divergence": 5.55,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:02.310286+00:00",
+      "timestamp": "2026-12-15T14:22:35.260740+00:00",
       "match_center": {
         "h2h": [
           {
@@ -109499,7 +109807,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:02.905926+00:00",
+      "timestamp": "2026-12-15T14:22:35.738962+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -109932,7 +110240,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:03.766993+00:00",
+      "timestamp": "2026-12-15T14:22:36.252503+00:00",
       "match_center": {
         "h2h": [
           {
@@ -110401,7 +110709,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:04.407410+00:00",
+      "timestamp": "2026-12-15T14:22:36.650322+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -110807,7 +111115,7 @@
       "confidence": "HIGH",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.81,
+      "odds_over": 1.88,
       "odds_under": 1.85,
       "baseline_total": null,
       "confidence_score_band": "[AVOID]",
@@ -110834,7 +111142,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:05.776553+00:00",
+      "timestamp": "2026-12-15T14:22:37.538678+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -111141,8 +111449,8 @@
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.82,
-      "odds_under": 1.85,
+      "odds_over": 1.85,
+      "odds_under": 1.88,
       "baseline_total": null,
       "confidence_score_band": "[LOW]",
       "confidence_score": 44.0,
@@ -111168,7 +111476,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:06.104390+00:00",
+      "timestamp": "2026-12-15T14:22:37.673550+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -111530,15 +111838,15 @@
       "home_team_volatility": 14.09,
       "away_team_volatility": 15.35,
       "game_id": 522469,
-      "market_total": 176.0,
-      "edge": 8.9,
+      "market_total": 178.0,
+      "edge": 6.9,
       "side": "OVER",
-      "decision": "PLAY OVER",
-      "confidence": "HIGH",
+      "decision": "PASS",
+      "confidence": "SOLID",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.84,
-      "odds_under": 1.83,
+      "odds_over": 1.88,
+      "odds_under": 1.85,
       "baseline_total": null,
       "confidence_score_band": "[MODERATE]",
       "confidence_score": 49.3,
@@ -111558,13 +111866,13 @@
       "adv_total": null,
       "srs_total": 184.87,
       "adv_edge": null,
-      "srs_edge": 8.9,
+      "srs_edge": 6.9,
       "model_agreement": "SINGLE_MODEL",
       "model_divergence": null,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:06.291959+00:00",
+      "timestamp": "2026-12-15T14:22:37.794205+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -111864,15 +112172,15 @@
       "home_team_volatility": 14.35,
       "away_team_volatility": 16.2,
       "game_id": 522470,
-      "market_total": 163.0,
-      "edge": -7.4,
+      "market_total": 165.0,
+      "edge": -9.4,
       "side": "UNDER",
-      "decision": "PASS",
-      "confidence": "SOLID",
+      "decision": "PLAY UNDER",
+      "confidence": "HIGH",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.83,
-      "odds_under": 1.84,
+      "odds_over": 1.86,
+      "odds_under": 1.88,
       "baseline_total": null,
       "confidence_score_band": "[MODERATE]",
       "confidence_score": 50.7,
@@ -111892,13 +112200,13 @@
       "adv_total": null,
       "srs_total": 155.57,
       "adv_edge": null,
-      "srs_edge": -7.4,
+      "srs_edge": -9.4,
       "model_agreement": "SINGLE_MODEL",
       "model_divergence": null,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:06.481909+00:00",
+      "timestamp": "2026-12-15T14:22:37.919741+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -112198,15 +112506,15 @@
       "home_team_volatility": 26.21,
       "away_team_volatility": 10.02,
       "game_id": 522471,
-      "market_total": 174.5,
-      "edge": 7.0,
+      "market_total": 176.5,
+      "edge": 5.0,
       "side": "OVER",
       "decision": "PASS",
-      "confidence": "SOLID",
+      "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.83,
-      "odds_under": 1.84,
+      "odds_over": 1.85,
+      "odds_under": 1.88,
       "baseline_total": null,
       "confidence_score_band": "[LOW]",
       "confidence_score": 37.3,
@@ -112226,13 +112534,13 @@
       "adv_total": null,
       "srs_total": 181.54,
       "adv_edge": null,
-      "srs_edge": 7.0,
+      "srs_edge": 5.0,
       "model_agreement": "SINGLE_MODEL",
       "model_divergence": null,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:06.668926+00:00",
+      "timestamp": "2026-12-15T14:22:38.050118+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -112563,14 +112871,14 @@
       "home_team_volatility": 21.08,
       "away_team_volatility": 21.0,
       "game_id": 522468,
-      "market_total": 163.0,
-      "edge": 5.8,
+      "market_total": 166.5,
+      "edge": 2.3,
       "side": "OVER",
       "decision": "PASS",
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.81,
+      "odds_over": 1.88,
       "odds_under": 1.86,
       "baseline_total": null,
       "confidence_score_band": "[LOW]",
@@ -112591,13 +112899,13 @@
       "adv_total": null,
       "srs_total": 168.84,
       "adv_edge": null,
-      "srs_edge": 5.8,
+      "srs_edge": 2.3,
       "model_agreement": "SINGLE_MODEL",
       "model_divergence": null,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:06.854404+00:00",
+      "timestamp": "2026-12-15T14:22:38.169817+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -112897,15 +113205,15 @@
       "home_team_volatility": 8.87,
       "away_team_volatility": 6.13,
       "game_id": 522472,
-      "market_total": 166.5,
-      "edge": -3.2,
+      "market_total": 167.0,
+      "edge": -3.7,
       "side": "UNDER",
       "decision": "PASS",
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
       "odds_over": 1.85,
-      "odds_under": 1.81,
+      "odds_under": 1.88,
       "baseline_total": null,
       "confidence_score_band": "[SOLID]",
       "confidence_score": 72.0,
@@ -112925,13 +113233,13 @@
       "adv_total": null,
       "srs_total": 163.26,
       "adv_edge": null,
-      "srs_edge": -3.2,
+      "srs_edge": -3.7,
       "model_agreement": "SINGLE_MODEL",
       "model_divergence": null,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:07.078804+00:00",
+      "timestamp": "2026-12-15T14:22:38.292119+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -113269,8 +113577,8 @@
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.83,
-      "odds_under": 1.84,
+      "odds_over": 1.86,
+      "odds_under": 1.88,
       "baseline_total": null,
       "confidence_score_band": "[MODERATE]",
       "confidence_score": 53.3,
@@ -113296,7 +113604,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:07.890286+00:00",
+      "timestamp": "2026-12-15T14:22:38.822934+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -114194,7 +114502,7 @@
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
       "odds_over": 1.85,
-      "odds_under": 1.89,
+      "odds_under": 1.88,
       "baseline_total": null,
       "confidence_score_band": "[SOLID]",
       "confidence_score": 64.0,
@@ -114220,7 +114528,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:08.498038+00:00",
+      "timestamp": "2026-12-15T14:22:39.215680+00:00",
       "match_center": {
         "h2h": [
           {
@@ -114675,7 +114983,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:09.135669+00:00",
+      "timestamp": "2026-12-15T14:22:39.598454+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -121338,7 +121646,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "elite_pro",
-      "timestamp": "2026-12-15T07:38:10.305513+00:00",
+      "timestamp": "2026-12-15T14:22:40.718605+00:00",
       "match_center": {
         "h2h": [
           {
@@ -121719,8 +122027,8 @@
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.89,
-      "odds_under": 1.84,
+      "odds_over": 1.88,
+      "odds_under": 1.85,
       "baseline_total": null,
       "confidence_score_band": "[LOW]",
       "confidence_score": 44.0,
@@ -121746,7 +122054,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:10.899160+00:00",
+      "timestamp": "2026-12-15T14:22:41.150974+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -122179,7 +122487,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:11.107610+00:00",
+      "timestamp": "2026-12-15T14:22:41.288057+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -122563,7 +122871,7 @@
       "time": "08:00",
       "away_team": "Sydney W",
       "home_team": "Canberra Capitals W",
-      "status": "Not Started",
+      "status": "FT",
       "stage": "9",
       "model_total": 163.85,
       "xpts_h": 74.9,
@@ -122983,7 +123291,43 @@
             "blk": 5.6
           }
         }
-      }
+      },
+      "actual_home_score": 73,
+      "actual_away_score": 96,
+      "actual_result": "AWAY",
+      "halftime_home_score": 47,
+      "halftime_away_score": 46,
+      "halftime_total": 93,
+      "halftime_pct_of_model": 56.8,
+      "period_scores": {
+        "format": "quarters",
+        "periods": [
+          {
+            "label": "Q1",
+            "home": 24,
+            "away": 24
+          },
+          {
+            "label": "Q2",
+            "home": 23,
+            "away": 22
+          },
+          {
+            "label": "Q3",
+            "home": 13,
+            "away": 24
+          },
+          {
+            "label": "Q4",
+            "home": 13,
+            "away": 26
+          }
+        ]
+      },
+      "total_delta": 5.15,
+      "signed_delta": 5.15,
+      "total_rpe": 3.05,
+      "accuracy_tier": "EXCELLENT"
     },
     {
       "is_mismatch": false,
@@ -123047,15 +123391,15 @@
       "home_team_volatility": 17.43,
       "away_team_volatility": 14.65,
       "game_id": 523920,
-      "market_total": 179.0,
-      "edge": -4.1,
+      "market_total": 176.5,
+      "edge": -1.6,
       "side": "UNDER",
       "decision": "PASS",
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.83,
-      "odds_under": 1.84,
+      "odds_over": 1.86,
+      "odds_under": 1.88,
       "baseline_total": null,
       "confidence_score_band": "[MODERATE]",
       "confidence_score": 46.7,
@@ -123074,14 +123418,14 @@
       "selected_model": "ADV",
       "adv_total": 174.87,
       "srs_total": 172.48,
-      "adv_edge": -4.1,
-      "srs_edge": -6.5,
+      "adv_edge": -1.6,
+      "srs_edge": -4.0,
       "model_agreement": "CONFIRMED_UNDER",
       "model_divergence": 2.39,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:12.347752+00:00",
+      "timestamp": "2026-12-15T14:22:41.692686+00:00",
       "match_center": {
         "h2h": [
           {
@@ -123487,7 +123831,7 @@
       "time": "14:00",
       "away_team": "Astana W",
       "home_team": "Okzhetpes W",
-      "status": "Not Started",
+      "status": "FT",
       "stage": "",
       "model_total": 130.97,
       "xpts_h": 67.6,
@@ -123786,7 +124130,43 @@
           "tov_rate": null
         },
         "season_boxscore": null
-      }
+      },
+      "actual_home_score": 77,
+      "actual_away_score": 57,
+      "actual_result": "HOME",
+      "halftime_home_score": 41,
+      "halftime_away_score": 28,
+      "halftime_total": 69,
+      "halftime_pct_of_model": 52.7,
+      "period_scores": {
+        "format": "quarters",
+        "periods": [
+          {
+            "label": "Q1",
+            "home": 25,
+            "away": 17
+          },
+          {
+            "label": "Q2",
+            "home": 16,
+            "away": 11
+          },
+          {
+            "label": "Q3",
+            "home": 15,
+            "away": 22
+          },
+          {
+            "label": "Q4",
+            "home": 21,
+            "away": 7
+          }
+        ]
+      },
+      "total_delta": 3.03,
+      "signed_delta": 3.03,
+      "total_rpe": 2.26,
+      "accuracy_tier": "BULLSEYE"
     },
     {
       "is_mismatch": false,
@@ -123821,7 +124201,7 @@
       "time": "11:30",
       "away_team": "Dynamo Moscow W",
       "home_team": "Enisey Krasnoyarsk W",
-      "status": "Not Started",
+      "status": "FT",
       "stage": "",
       "model_total": 140.67,
       "xpts_h": 70.5,
@@ -124142,7 +124522,43 @@
           "tov_rate": null
         },
         "season_boxscore": null
-      }
+      },
+      "actual_home_score": 68,
+      "actual_away_score": 88,
+      "actual_result": "AWAY",
+      "halftime_home_score": 37,
+      "halftime_away_score": 43,
+      "halftime_total": 80,
+      "halftime_pct_of_model": 56.9,
+      "period_scores": {
+        "format": "quarters",
+        "periods": [
+          {
+            "label": "Q1",
+            "home": 14,
+            "away": 17
+          },
+          {
+            "label": "Q2",
+            "home": 23,
+            "away": 26
+          },
+          {
+            "label": "Q3",
+            "home": 12,
+            "away": 25
+          },
+          {
+            "label": "Q4",
+            "home": 19,
+            "away": 20
+          }
+        ]
+      },
+      "total_delta": 15.33,
+      "signed_delta": 15.33,
+      "total_rpe": 9.83,
+      "accuracy_tier": "MISS"
     },
     {
       "is_mismatch": false,
@@ -124177,7 +124593,7 @@
       "time": "12:00",
       "away_team": "UMMC Ekaterinburg W",
       "home_team": "Novosibirsk W",
-      "status": "Not Started",
+      "status": "FT",
       "stage": "",
       "model_total": 145.23,
       "xpts_h": 55.2,
@@ -124498,7 +124914,43 @@
           "tov_rate": null
         },
         "season_boxscore": null
-      }
+      },
+      "actual_home_score": 50,
+      "actual_away_score": 112,
+      "actual_result": "AWAY",
+      "halftime_home_score": 32,
+      "halftime_away_score": 65,
+      "halftime_total": 97,
+      "halftime_pct_of_model": 66.8,
+      "period_scores": {
+        "format": "quarters",
+        "periods": [
+          {
+            "label": "Q1",
+            "home": 19,
+            "away": 33
+          },
+          {
+            "label": "Q2",
+            "home": 13,
+            "away": 32
+          },
+          {
+            "label": "Q3",
+            "home": 11,
+            "away": 24
+          },
+          {
+            "label": "Q4",
+            "home": 7,
+            "away": 23
+          }
+        ]
+      },
+      "total_delta": 16.77,
+      "signed_delta": 16.77,
+      "total_rpe": 10.35,
+      "accuracy_tier": "MISS"
     },
     {
       "is_mismatch": false,
@@ -124533,7 +124985,7 @@
       "time": "13:00",
       "away_team": "Nadezhda W",
       "home_team": "Neftyanik Omsk W",
-      "status": "Not Started",
+      "status": "FT",
       "stage": "",
       "model_total": 135.31,
       "xpts_h": 68.6,
@@ -124854,7 +125306,43 @@
           "tov_rate": null
         },
         "season_boxscore": null
-      }
+      },
+      "actual_home_score": 60,
+      "actual_away_score": 77,
+      "actual_result": "AWAY",
+      "halftime_home_score": 28,
+      "halftime_away_score": 44,
+      "halftime_total": 72,
+      "halftime_pct_of_model": 53.2,
+      "period_scores": {
+        "format": "quarters",
+        "periods": [
+          {
+            "label": "Q1",
+            "home": 8,
+            "away": 23
+          },
+          {
+            "label": "Q2",
+            "home": 20,
+            "away": 21
+          },
+          {
+            "label": "Q3",
+            "home": 14,
+            "away": 16
+          },
+          {
+            "label": "Q4",
+            "home": 18,
+            "away": 17
+          }
+        ]
+      },
+      "total_delta": 1.69,
+      "signed_delta": 1.69,
+      "total_rpe": 1.23,
+      "accuracy_tier": "BULLSEYE"
     },
     {
       "is_mismatch": false,
@@ -124891,12 +125379,12 @@
       "home_team": "Samara W",
       "status": "Not Started",
       "stage": "",
-      "model_total": 140.57,
-      "xpts_h": 60.9,
-      "xpts_a": 79.7,
+      "model_total": 140.58,
+      "xpts_h": 60.7,
+      "xpts_a": 79.9,
       "probs_1x2": {
-        "home": 5.8,
-        "away": 94.2
+        "home": 5.5,
+        "away": 94.5
       },
       "predicted_result": "AWAY",
       "home_source": "SRS",
@@ -124904,16 +125392,16 @@
       "home_team_volatility": 16.86,
       "away_team_volatility": 12.17,
       "game_id": 519363,
-      "market_total": null,
-      "edge": null,
-      "side": null,
-      "decision": "MODEL ONLY",
-      "confidence": "-",
-      "odds_source": "CALIBRATED_BASELINE",
-      "bookmaker": null,
-      "odds_over": null,
-      "odds_under": null,
-      "baseline_total": 142.3,
+      "market_total": 142.5,
+      "edge": -1.9,
+      "side": "UNDER",
+      "decision": "PASS",
+      "confidence": "MBET FILTER",
+      "odds_source": "1xBet",
+      "bookmaker": "1xBet",
+      "odds_over": 1.82,
+      "odds_under": 1.82,
+      "baseline_total": null,
       "confidence_score_band": "[MODERATE]",
       "confidence_score": 50.7,
       "floor_status": "WEAK",
@@ -124930,15 +125418,15 @@
       "model_architecture": "[  SRS   ]",
       "selected_model": "SRS",
       "adv_total": null,
-      "srs_total": 140.57,
+      "srs_total": 140.58,
       "adv_edge": null,
-      "srs_edge": null,
+      "srs_edge": -1.9,
       "model_agreement": "SINGLE_MODEL",
       "model_divergence": null,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:14.045472+00:00",
+      "timestamp": "2026-12-15T14:22:42.080874+00:00",
       "match_center": {
         "h2h": [
           {
@@ -125247,12 +125735,12 @@
       "home_team": "Spartak Moscow W",
       "status": "Not Started",
       "stage": "",
-      "model_total": 144.08,
-      "xpts_h": 71.5,
-      "xpts_a": 72.6,
+      "model_total": 144.09,
+      "xpts_h": 71.4,
+      "xpts_a": 72.7,
       "probs_1x2": {
-        "home": 46.5,
-        "away": 53.5
+        "home": 45.5,
+        "away": 54.5
       },
       "predicted_result": "AWAY",
       "home_source": "SRS",
@@ -125260,16 +125748,16 @@
       "home_team_volatility": 14.35,
       "away_team_volatility": 16.42,
       "game_id": 519364,
-      "market_total": null,
-      "edge": null,
-      "side": null,
-      "decision": "MODEL ONLY",
-      "confidence": "-",
-      "odds_source": "CALIBRATED_BASELINE",
-      "bookmaker": null,
-      "odds_over": null,
-      "odds_under": null,
-      "baseline_total": 142.3,
+      "market_total": 143.5,
+      "edge": 0.6,
+      "side": "OVER",
+      "decision": "PASS",
+      "confidence": "MBET FILTER",
+      "odds_source": "1xBet",
+      "bookmaker": "1xBet",
+      "odds_over": 1.82,
+      "odds_under": 1.82,
+      "baseline_total": null,
       "confidence_score_band": "[MODERATE]",
       "confidence_score": 53.3,
       "floor_status": "MARGINAL",
@@ -125286,15 +125774,15 @@
       "model_architecture": "[  SRS   ]",
       "selected_model": "SRS",
       "adv_total": null,
-      "srs_total": 144.08,
+      "srs_total": 144.09,
       "adv_edge": null,
-      "srs_edge": null,
+      "srs_edge": 0.6,
       "model_agreement": "SINGLE_MODEL",
       "model_divergence": null,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:14.234287+00:00",
+      "timestamp": "2026-12-15T14:22:42.200460+00:00",
       "match_center": {
         "h2h": [
           {
@@ -125603,12 +126091,12 @@
       "home_team": "Ivanovo W",
       "status": "Not Started",
       "stage": "",
-      "model_total": 147.58,
-      "xpts_h": 74.0,
-      "xpts_a": 73.6,
+      "model_total": 147.59,
+      "xpts_h": 73.8,
+      "xpts_a": 73.8,
       "probs_1x2": {
-        "home": 51.1,
-        "away": 48.9
+        "home": 50.1,
+        "away": 49.9
       },
       "predicted_result": "HOME",
       "home_source": "SRS",
@@ -125616,16 +126104,16 @@
       "home_team_volatility": 16.63,
       "away_team_volatility": 11.19,
       "game_id": 519360,
-      "market_total": null,
-      "edge": null,
-      "side": null,
-      "decision": "MODEL ONLY",
-      "confidence": "-",
-      "odds_source": "CALIBRATED_BASELINE",
-      "bookmaker": null,
-      "odds_over": null,
-      "odds_under": null,
-      "baseline_total": 142.3,
+      "market_total": 144.5,
+      "edge": 3.1,
+      "side": "OVER",
+      "decision": "PASS",
+      "confidence": "MBET FILTER",
+      "odds_source": "1xBet",
+      "bookmaker": "1xBet",
+      "odds_over": 1.82,
+      "odds_under": 1.82,
+      "baseline_total": null,
       "confidence_score_band": "[SOLID]",
       "confidence_score": 73.3,
       "floor_status": "MARGINAL",
@@ -125642,15 +126130,15 @@
       "model_architecture": "[  SRS   ]",
       "selected_model": "SRS",
       "adv_total": null,
-      "srs_total": 147.58,
+      "srs_total": 147.59,
       "adv_edge": null,
-      "srs_edge": null,
+      "srs_edge": 3.1,
       "model_agreement": "SINGLE_MODEL",
       "model_divergence": null,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:14.417293+00:00",
+      "timestamp": "2026-12-15T14:22:42.321838+00:00",
       "match_center": {
         "h2h": [
           {
@@ -125972,15 +126460,15 @@
       "home_team_volatility": 22.13,
       "away_team_volatility": 16.59,
       "game_id": 501708,
-      "market_total": 159.5,
-      "edge": 10.4,
+      "market_total": 161.5,
+      "edge": 8.4,
       "side": "OVER",
       "decision": "PLAY OVER",
       "confidence": "HIGH",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.85,
-      "odds_under": 1.82,
+      "odds_over": 1.84,
+      "odds_under": 1.83,
       "baseline_total": null,
       "confidence_score_band": "[AVOID]",
       "confidence_score": 16.0,
@@ -125999,14 +126487,14 @@
       "selected_model": "SRS",
       "adv_total": 170.5,
       "srs_total": 169.95,
-      "adv_edge": 11.0,
-      "srs_edge": 10.4,
+      "adv_edge": 9.0,
+      "srs_edge": 8.4,
       "model_agreement": "CONFIRMED_OVER",
       "model_divergence": 0.55,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:15.179014+00:00",
+      "timestamp": "2026-12-15T14:22:42.714042+00:00",
       "match_center": {
         "h2h": [
           {
@@ -126430,8 +126918,8 @@
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.84,
-      "odds_under": 1.83,
+      "odds_over": 1.81,
+      "odds_under": 1.86,
       "baseline_total": null,
       "confidence_score_band": "[SOLID]",
       "confidence_score": 60.0,
@@ -126457,7 +126945,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:15.373648+00:00",
+      "timestamp": "2026-12-15T14:22:42.837610+00:00",
       "match_center": {
         "h2h": [
           {
@@ -126870,8 +127358,8 @@
       "home_team_volatility": 8.76,
       "away_team_volatility": 19.07,
       "game_id": 523171,
-      "market_total": 166.5,
-      "edge": -6.1,
+      "market_total": 165.5,
+      "edge": -5.1,
       "side": "UNDER",
       "decision": "PASS",
       "confidence": "MBET FILTER",
@@ -126897,14 +127385,14 @@
       "selected_model": "SRS",
       "adv_total": 159.29,
       "srs_total": 160.36,
-      "adv_edge": -7.2,
-      "srs_edge": -6.1,
+      "adv_edge": -6.2,
+      "srs_edge": -5.1,
       "model_agreement": "CONFIRMED_UNDER",
       "model_divergence": 1.07,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:15.551676+00:00",
+      "timestamp": "2026-12-15T14:22:42.954095+00:00",
       "match_center": {
         "h2h": [
           {
@@ -127317,15 +127805,15 @@
       "home_team_volatility": 11.65,
       "away_team_volatility": 12.39,
       "game_id": 506470,
-      "market_total": 170.5,
-      "edge": 4.2,
+      "market_total": 171.0,
+      "edge": 3.7,
       "side": "OVER",
       "decision": "PASS",
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.9,
-      "odds_under": 1.92,
+      "odds_over": 1.91,
+      "odds_under": 1.91,
       "baseline_total": null,
       "confidence_score_band": "[HIGH]",
       "confidence_score": 76.0,
@@ -127344,14 +127832,14 @@
       "selected_model": "SRS",
       "adv_total": 174.68,
       "srs_total": 174.65,
-      "adv_edge": 4.2,
-      "srs_edge": 4.2,
+      "adv_edge": 3.7,
+      "srs_edge": 3.7,
       "model_agreement": "CONFIRMED_OVER",
       "model_divergence": 0.03,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:16.377330+00:00",
+      "timestamp": "2026-12-15T14:22:43.489871+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -128217,7 +128705,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:17.958645+00:00",
+      "timestamp": "2026-12-15T14:22:44.001944+00:00",
       "match_center": {
         "h2h": [
           {
@@ -128672,7 +129160,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:18.779439+00:00",
+      "timestamp": "2026-12-15T14:22:45.293889+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -129105,7 +129593,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:19.564073+00:00",
+      "timestamp": "2026-12-15T14:22:45.788741+00:00",
       "match_center": {
         "h2h": [
           {
@@ -129449,7 +129937,7 @@
       "time": "11:30",
       "away_team": "Beijing W",
       "home_team": "Fujian W",
-      "status": "Not Started",
+      "status": "FT",
       "stage": "5",
       "model_total": 153.24,
       "xpts_h": 58.5,
@@ -129706,7 +130194,43 @@
           "tov_rate": null
         },
         "season_boxscore": null
-      }
+      },
+      "actual_home_score": 58,
+      "actual_away_score": 108,
+      "actual_result": "AWAY",
+      "halftime_home_score": 33,
+      "halftime_away_score": 55,
+      "halftime_total": 88,
+      "halftime_pct_of_model": 57.4,
+      "period_scores": {
+        "format": "quarters",
+        "periods": [
+          {
+            "label": "Q1",
+            "home": 24,
+            "away": 30
+          },
+          {
+            "label": "Q2",
+            "home": 9,
+            "away": 25
+          },
+          {
+            "label": "Q3",
+            "home": 17,
+            "away": 23
+          },
+          {
+            "label": "Q4",
+            "home": 8,
+            "away": 30
+          }
+        ]
+      },
+      "total_delta": 12.76,
+      "signed_delta": 12.76,
+      "total_rpe": 7.69,
+      "accuracy_tier": "SOLID"
     },
     {
       "is_mismatch": false,
@@ -129741,7 +130265,7 @@
       "time": "11:30",
       "away_team": "Shanghai W",
       "home_team": "Hefei W",
-      "status": "Not Started",
+      "status": "FT",
       "stage": "12",
       "model_total": 156.81,
       "xpts_h": 83.8,
@@ -130062,7 +130586,43 @@
           "tov_rate": null
         },
         "season_boxscore": null
-      }
+      },
+      "actual_home_score": 93,
+      "actual_away_score": 72,
+      "actual_result": "HOME",
+      "halftime_home_score": 59,
+      "halftime_away_score": 34,
+      "halftime_total": 93,
+      "halftime_pct_of_model": 59.3,
+      "period_scores": {
+        "format": "quarters",
+        "periods": [
+          {
+            "label": "Q1",
+            "home": 29,
+            "away": 15
+          },
+          {
+            "label": "Q2",
+            "home": 30,
+            "away": 19
+          },
+          {
+            "label": "Q3",
+            "home": 22,
+            "away": 17
+          },
+          {
+            "label": "Q4",
+            "home": 12,
+            "away": 21
+          }
+        ]
+      },
+      "total_delta": 8.19,
+      "signed_delta": 8.19,
+      "total_rpe": 4.96,
+      "accuracy_tier": "EXCELLENT"
     },
     {
       "is_mismatch": false,
@@ -130097,7 +130657,7 @@
       "time": "11:30",
       "away_team": "Zhejiang Golden Bulls W",
       "home_team": "Shaanxi Tianze W",
-      "status": "Not Started",
+      "status": "FT",
       "stage": "5",
       "model_total": 163.39,
       "xpts_h": 86.2,
@@ -130270,7 +130830,43 @@
           "tov_rate": null
         },
         "season_boxscore": null
-      }
+      },
+      "actual_home_score": 74,
+      "actual_away_score": 67,
+      "actual_result": "HOME",
+      "halftime_home_score": 36,
+      "halftime_away_score": 35,
+      "halftime_total": 71,
+      "halftime_pct_of_model": 43.5,
+      "period_scores": {
+        "format": "quarters",
+        "periods": [
+          {
+            "label": "Q1",
+            "home": 21,
+            "away": 17
+          },
+          {
+            "label": "Q2",
+            "home": 15,
+            "away": 18
+          },
+          {
+            "label": "Q3",
+            "home": 24,
+            "away": 14
+          },
+          {
+            "label": "Q4",
+            "home": 14,
+            "away": 18
+          }
+        ]
+      },
+      "total_delta": 22.39,
+      "signed_delta": -22.39,
+      "total_rpe": 15.88,
+      "accuracy_tier": "BUST"
     },
     {
       "is_mismatch": false,
@@ -130305,7 +130901,7 @@
       "time": "11:30",
       "away_team": "Shandong W",
       "home_team": "Shanxi Xing Rui W",
-      "status": "Not Started",
+      "status": "FT",
       "stage": "12",
       "model_total": 172.94,
       "xpts_h": 88.5,
@@ -130626,7 +131222,43 @@
           "tov_rate": null
         },
         "season_boxscore": null
-      }
+      },
+      "actual_home_score": 83,
+      "actual_away_score": 66,
+      "actual_result": "HOME",
+      "halftime_home_score": 39,
+      "halftime_away_score": 40,
+      "halftime_total": 79,
+      "halftime_pct_of_model": 45.7,
+      "period_scores": {
+        "format": "quarters",
+        "periods": [
+          {
+            "label": "Q1",
+            "home": 15,
+            "away": 25
+          },
+          {
+            "label": "Q2",
+            "home": 24,
+            "away": 15
+          },
+          {
+            "label": "Q3",
+            "home": 26,
+            "away": 14
+          },
+          {
+            "label": "Q4",
+            "home": 18,
+            "away": 12
+          }
+        ]
+      },
+      "total_delta": 23.94,
+      "signed_delta": -23.94,
+      "total_rpe": 16.07,
+      "accuracy_tier": "BUST"
     },
     {
       "is_mismatch": false,
@@ -135516,8 +136148,8 @@
       "home_team_volatility": 8.69,
       "away_team_volatility": 15.34,
       "game_id": "ncaa_d1_6651302",
-      "market_total": 167.5,
-      "edge": -5.5,
+      "market_total": 168.5,
+      "edge": -6.5,
       "side": "UNDER",
       "decision": "PASS",
       "confidence": "MBET FILTER",
@@ -135543,14 +136175,14 @@
       "selected_model": "ADV",
       "adv_total": 162.01,
       "srs_total": 161.5,
-      "adv_edge": -5.5,
-      "srs_edge": -6.0,
+      "adv_edge": -6.5,
+      "srs_edge": -7.0,
       "model_agreement": "CONFIRMED_UNDER",
       "model_divergence": 0.51,
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:28.337729+00:00",
+      "timestamp": "2026-12-15T14:22:55.786243+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -135967,7 +136599,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:28.887075+00:00",
+      "timestamp": "2026-12-15T14:22:56.321028+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -136384,7 +137016,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:29.121550+00:00",
+      "timestamp": "2026-12-15T14:22:56.489505+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -136781,15 +137413,15 @@
       "home_team_volatility": 13.97,
       "away_team_volatility": 13.53,
       "game_id": "ncaa_d1_6652022",
-      "market_total": 144.0,
-      "edge": -1.4,
+      "market_total": 143.5,
+      "edge": -0.9,
       "side": "UNDER",
       "decision": "PASS",
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.93,
-      "odds_under": 1.88,
+      "odds_over": 1.9,
+      "odds_under": 1.9,
       "baseline_total": null,
       "confidence_score_band": "[SOLID]",
       "confidence_score": 70.7,
@@ -136808,14 +137440,14 @@
       "selected_model": "ADV",
       "adv_total": 142.62,
       "srs_total": 133.67,
-      "adv_edge": -1.4,
-      "srs_edge": -10.3,
+      "adv_edge": -0.9,
+      "srs_edge": -9.8,
       "model_agreement": "CONFIRMED_UNDER",
       "model_divergence": 8.95,
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:29.413078+00:00",
+      "timestamp": "2026-12-15T14:22:56.641708+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -141672,7 +142304,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:37.035169+00:00",
+      "timestamp": "2026-12-15T14:23:06.928905+00:00",
       "match_center": {
         "h2h": [
           {
@@ -142109,7 +142741,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:37.533521+00:00",
+      "timestamp": "2026-12-15T14:23:07.335837+00:00",
       "match_center": {
         "h2h": [
           {
@@ -142546,7 +143178,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:37.988451+00:00",
+      "timestamp": "2026-12-15T14:23:07.707556+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -142963,7 +143595,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:38.213961+00:00",
+      "timestamp": "2026-12-15T14:23:07.857786+00:00",
       "match_center": {
         "h2h": [
           {
@@ -143403,7 +144035,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:38.428115+00:00",
+      "timestamp": "2026-12-15T14:23:08.016945+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -143820,7 +144452,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:38.625737+00:00",
+      "timestamp": "2026-12-15T14:23:08.171657+00:00",
       "match_center": {
         "h2h": [
           {
@@ -144298,7 +144930,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:38.837265+00:00",
+      "timestamp": "2026-12-15T14:23:08.333072+00:00",
       "match_center": {
         "h2h": [
           {
@@ -144735,7 +145367,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:38.863572+00:00",
+      "timestamp": "2026-12-15T14:23:08.360647+00:00",
       "match_center": {
         "h2h": [
           {
@@ -145172,7 +145804,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:39.142200+00:00",
+      "timestamp": "2026-12-15T14:23:08.515009+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -145589,7 +146221,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:39.168079+00:00",
+      "timestamp": "2026-12-15T14:23:08.542000+00:00",
       "match_center": {
         "h2h": [
           {
@@ -146026,7 +146658,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:39.376505+00:00",
+      "timestamp": "2026-12-15T14:23:08.741943+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -146443,7 +147075,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:39.603912+00:00",
+      "timestamp": "2026-12-15T14:23:08.905493+00:00",
       "match_center": {
         "h2h": [
           {
@@ -148867,7 +149499,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:43.232281+00:00",
+      "timestamp": "2026-12-15T14:23:13.809043+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -149263,7 +149895,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:43.479245+00:00",
+      "timestamp": "2026-12-15T14:23:14.025524+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -149623,15 +150255,15 @@
       "home_team_volatility": 24.65,
       "away_team_volatility": 22.9,
       "game_id": "ncaa_d2_6677760",
-      "market_total": 161.5,
-      "edge": 3.0,
-      "side": "OVER",
-      "decision": "PASS",
-      "confidence": "MBET FILTER",
-      "odds_source": "MANUAL_PASTE",
-      "bookmaker": "MANUAL",
+      "market_total": null,
+      "edge": null,
+      "side": null,
+      "decision": "MODEL ONLY",
+      "confidence": "-",
+      "odds_source": "CALIBRATED_BASELINE",
+      "bookmaker": null,
       "odds_over": null,
-      "odds_under": 1.86,
+      "odds_under": null,
       "baseline_total": 151.7,
       "confidence_score_band": "[MODERATE]",
       "confidence_score": 56.0,
@@ -149650,14 +150282,14 @@
       "selected_model": "ADV",
       "adv_total": 164.47,
       "srs_total": 181.63,
-      "adv_edge": 3.0,
-      "srs_edge": 20.1,
-      "model_agreement": "CONFIRMED_OVER",
+      "adv_edge": null,
+      "srs_edge": null,
+      "model_agreement": "SINGLE_MODEL",
       "model_divergence": 17.16,
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:43.495394+00:00",
+      "timestamp": "2026-12-15T14:23:14.106665+00:00",
       "match_center": {
         "h2h": [
           {
@@ -150094,7 +150726,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:43.564946+00:00",
+      "timestamp": "2026-12-15T14:23:14.198412+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -150511,7 +151143,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:43.582971+00:00",
+      "timestamp": "2026-12-15T14:23:14.239196+00:00",
       "match_center": {
         "h2h": [
           {
@@ -150881,21 +151513,7 @@
       "clash_trigger": "",
       "is_shootout": false,
       "shootout_trigger": "",
-      "smart_edge": {
-        "signal": "UNDER",
-        "tier": "ELITE",
-        "recommendation": "BET FULL-TIME UNDER",
-        "win_rate": "65.7% WR",
-        "tag": "📉 Smart Under",
-        "trigger": "NCAA_COLLEGE_UNDER",
-        "trigger_label": "College High-Line Under Discipline",
-        "segment": "NCAA_MEN",
-        "segment_label": "NCAA Men (College)",
-        "buffer_tier": "[MARGINAL]",
-        "confidence_band": "[HIGH]",
-        "model_agreement": "CONFIRMED_UNDER",
-        "model_divergence": 3.62
-      },
+      "smart_edge": null,
       "league_segment": "NCAA_MEN",
       "league_segment_label": "NCAA Men (College)",
       "league_tier": "TIER_A",
@@ -150928,15 +151546,15 @@
       "home_team_volatility": 15.21,
       "away_team_volatility": 11.99,
       "game_id": "ncaa_d2_6677838",
-      "market_total": 147.5,
-      "edge": -8.2,
-      "side": "UNDER",
-      "decision": "PLAY UNDER",
-      "confidence": "HIGH",
-      "odds_source": "MANUAL_PASTE",
-      "bookmaker": "MANUAL",
+      "market_total": null,
+      "edge": null,
+      "side": null,
+      "decision": "MODEL ONLY",
+      "confidence": "-",
+      "odds_source": "CALIBRATED_BASELINE",
+      "bookmaker": null,
       "odds_over": null,
-      "odds_under": 1.86,
+      "odds_under": null,
       "baseline_total": 151.7,
       "confidence_score_band": "[HIGH]",
       "confidence_score": 77.3,
@@ -150955,14 +151573,14 @@
       "selected_model": "ADV",
       "adv_total": 139.25,
       "srs_total": 142.87,
-      "adv_edge": -8.2,
-      "srs_edge": -4.6,
-      "model_agreement": "CONFIRMED_UNDER",
+      "adv_edge": null,
+      "srs_edge": null,
+      "model_agreement": "SINGLE_MODEL",
       "model_divergence": 3.62,
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:43.598930+00:00",
+      "timestamp": "2026-12-15T14:23:14.260381+00:00",
       "match_center": {
         "h2h": [
           {
@@ -151347,7 +151965,7 @@
       "league": "NCAA Division II",
       "country": "USA",
       "date": "2026-12-15",
-      "time": "21:00",
+      "time": "19:00",
       "away_team": "Chowan",
       "home_team": "King (TN)",
       "status": "Not Started",
@@ -151365,15 +151983,15 @@
       "home_team_volatility": 20.61,
       "away_team_volatility": 19.52,
       "game_id": "ncaa_d2_6676239",
-      "market_total": 165.5,
-      "edge": -0.5,
-      "side": "UNDER",
-      "decision": "PASS",
-      "confidence": "MBET FILTER",
-      "odds_source": "MANUAL_PASTE",
-      "bookmaker": "MANUAL",
+      "market_total": null,
+      "edge": null,
+      "side": null,
+      "decision": "MODEL ONLY",
+      "confidence": "-",
+      "odds_source": "CALIBRATED_BASELINE",
+      "bookmaker": null,
       "odds_over": null,
-      "odds_under": 1.86,
+      "odds_under": null,
       "baseline_total": 151.7,
       "confidence_score_band": "[AVOID]",
       "confidence_score": 6.7,
@@ -151392,14 +152010,14 @@
       "selected_model": "ADV",
       "adv_total": 165.04,
       "srs_total": 170.91,
-      "adv_edge": -0.5,
-      "srs_edge": 5.4,
-      "model_agreement": "DISCORDANT",
+      "adv_edge": null,
+      "srs_edge": null,
+      "model_agreement": "SINGLE_MODEL",
       "model_divergence": 5.87,
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:43.616934+00:00",
+      "timestamp": "2026-12-15T14:23:14.218382+00:00",
       "match_center": {
         "h2h": [
           {
@@ -151821,15 +152439,15 @@
       "home_team_volatility": 10.83,
       "away_team_volatility": 15.46,
       "game_id": "ncaa_d2_6677550",
-      "market_total": 166.5,
-      "edge": -14.1,
-      "side": "UNDER",
-      "decision": "PLAY UNDER",
-      "confidence": "HIGH",
-      "odds_source": "MANUAL_PASTE",
-      "bookmaker": "MANUAL",
+      "market_total": null,
+      "edge": null,
+      "side": null,
+      "decision": "MODEL ONLY",
+      "confidence": "-",
+      "odds_source": "CALIBRATED_BASELINE",
+      "bookmaker": null,
       "odds_over": null,
-      "odds_under": 1.86,
+      "odds_under": null,
       "baseline_total": 151.7,
       "confidence_score_band": "[LOW]",
       "confidence_score": 36.0,
@@ -151848,14 +152466,14 @@
       "selected_model": "ADV",
       "adv_total": 152.44,
       "srs_total": 149.0,
-      "adv_edge": -14.1,
-      "srs_edge": -17.5,
-      "model_agreement": "CONFIRMED_UNDER",
+      "adv_edge": null,
+      "srs_edge": null,
+      "model_agreement": "SINGLE_MODEL",
       "model_divergence": 3.44,
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:43.634461+00:00",
+      "timestamp": "2026-12-15T14:23:14.281023+00:00",
       "match_center": {
         "h2h": [
           {
@@ -152258,15 +152876,15 @@
       "home_team_volatility": 16.55,
       "away_team_volatility": 19.16,
       "game_id": "ncaa_d2_6672849",
-      "market_total": 164.5,
-      "edge": -1.2,
-      "side": "UNDER",
-      "decision": "PASS",
-      "confidence": "MBET FILTER",
-      "odds_source": "MANUAL_PASTE",
-      "bookmaker": "MANUAL",
+      "market_total": null,
+      "edge": null,
+      "side": null,
+      "decision": "MODEL ONLY",
+      "confidence": "-",
+      "odds_source": "CALIBRATED_BASELINE",
+      "bookmaker": null,
       "odds_over": null,
-      "odds_under": 1.86,
+      "odds_under": null,
       "baseline_total": 151.7,
       "confidence_score_band": "[MODERATE]",
       "confidence_score": 48.0,
@@ -152285,14 +152903,14 @@
       "selected_model": "ADV",
       "adv_total": 163.28,
       "srs_total": 171.14,
-      "adv_edge": -1.2,
-      "srs_edge": 6.6,
-      "model_agreement": "DISCORDANT",
+      "adv_edge": null,
+      "srs_edge": null,
+      "model_agreement": "SINGLE_MODEL",
       "model_divergence": 7.86,
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:43.657010+00:00",
+      "timestamp": "2026-12-15T14:23:14.302039+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -152675,15 +153293,15 @@
       "home_team_volatility": 18.35,
       "away_team_volatility": 16.88,
       "game_id": "ncaa_d2_6675756",
-      "market_total": 160.5,
-      "edge": 4.8,
-      "side": "OVER",
-      "decision": "PASS",
-      "confidence": "MBET FILTER",
-      "odds_source": "MANUAL_PASTE",
-      "bookmaker": "MANUAL",
+      "market_total": null,
+      "edge": null,
+      "side": null,
+      "decision": "MODEL ONLY",
+      "confidence": "-",
+      "odds_source": "CALIBRATED_BASELINE",
+      "bookmaker": null,
       "odds_over": null,
-      "odds_under": 1.86,
+      "odds_under": null,
       "baseline_total": 151.7,
       "confidence_score_band": "[SOLID]",
       "confidence_score": 72.0,
@@ -152702,14 +153320,14 @@
       "selected_model": "ADV",
       "adv_total": 165.33,
       "srs_total": 175.47,
-      "adv_edge": 4.8,
-      "srs_edge": 15.0,
-      "model_agreement": "CONFIRMED_OVER",
+      "adv_edge": null,
+      "srs_edge": null,
+      "model_agreement": "SINGLE_MODEL",
       "model_divergence": 10.14,
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:43.673527+00:00",
+      "timestamp": "2026-12-15T14:23:14.322699+00:00",
       "match_center": {
         "h2h": [
           {
@@ -153079,21 +153697,7 @@
       "clash_trigger": "",
       "is_shootout": false,
       "shootout_trigger": "",
-      "smart_edge": {
-        "signal": "UNDER",
-        "tier": "ELITE",
-        "recommendation": "BET FULL-TIME UNDER",
-        "win_rate": "65.7% WR",
-        "tag": "📉 Smart Under",
-        "trigger": "NCAA_COLLEGE_UNDER",
-        "trigger_label": "College High-Line Under Discipline",
-        "segment": "NCAA_MEN",
-        "segment_label": "NCAA Men (College)",
-        "buffer_tier": "[MARGINAL]",
-        "confidence_band": "[AVOID]",
-        "model_agreement": "CONFIRMED_UNDER",
-        "model_divergence": 0.3
-      },
+      "smart_edge": null,
       "league_segment": "NCAA_MEN",
       "league_segment_label": "NCAA Men (College)",
       "league_tier": "TIER_A",
@@ -153126,15 +153730,15 @@
       "home_team_volatility": 21.52,
       "away_team_volatility": 30.38,
       "game_id": "ncaa_d2_6676479",
-      "market_total": 153.5,
-      "edge": -5.1,
-      "side": "UNDER",
-      "decision": "PASS",
-      "confidence": "MBET FILTER",
-      "odds_source": "MANUAL_PASTE",
-      "bookmaker": "MANUAL",
+      "market_total": null,
+      "edge": null,
+      "side": null,
+      "decision": "MODEL ONLY",
+      "confidence": "-",
+      "odds_source": "CALIBRATED_BASELINE",
+      "bookmaker": null,
       "odds_over": null,
-      "odds_under": 1.86,
+      "odds_under": null,
       "baseline_total": 151.7,
       "confidence_score_band": "[AVOID]",
       "confidence_score": 24.0,
@@ -153153,14 +153757,14 @@
       "selected_model": "ADV",
       "adv_total": 148.38,
       "srs_total": 148.68,
-      "adv_edge": -5.1,
-      "srs_edge": -4.8,
-      "model_agreement": "CONFIRMED_UNDER",
+      "adv_edge": null,
+      "srs_edge": null,
+      "model_agreement": "SINGLE_MODEL",
       "model_divergence": 0.3,
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:43.692807+00:00",
+      "timestamp": "2026-12-15T14:23:14.342807+00:00",
       "match_center": {
         "h2h": [
           {
@@ -153530,21 +154134,7 @@
       "clash_trigger": "",
       "is_shootout": false,
       "shootout_trigger": "",
-      "smart_edge": {
-        "signal": "UNDER",
-        "tier": "ELITE",
-        "recommendation": "BET FULL-TIME UNDER",
-        "win_rate": "65.7% WR",
-        "tag": "📉 Smart Under",
-        "trigger": "NCAA_COLLEGE_UNDER",
-        "trigger_label": "College High-Line Under Discipline",
-        "segment": "NCAA_MEN",
-        "segment_label": "NCAA Men (College)",
-        "buffer_tier": "[MARGINAL]",
-        "confidence_band": "[HIGH]",
-        "model_agreement": "CONFIRMED_UNDER",
-        "model_divergence": 1.21
-      },
+      "smart_edge": null,
       "league_segment": "NCAA_MEN",
       "league_segment_label": "NCAA Men (College)",
       "league_tier": "TIER_A",
@@ -153577,15 +154167,15 @@
       "home_team_volatility": 15.13,
       "away_team_volatility": 11.87,
       "game_id": "ncaa_d2_6678606",
-      "market_total": 147.5,
-      "edge": -9.6,
-      "side": "UNDER",
-      "decision": "PLAY UNDER",
-      "confidence": "HIGH",
-      "odds_source": "MANUAL_PASTE",
-      "bookmaker": "MANUAL",
+      "market_total": null,
+      "edge": null,
+      "side": null,
+      "decision": "MODEL ONLY",
+      "confidence": "-",
+      "odds_source": "CALIBRATED_BASELINE",
+      "bookmaker": null,
       "odds_over": null,
-      "odds_under": 1.86,
+      "odds_under": null,
       "baseline_total": 151.7,
       "confidence_score_band": "[HIGH]",
       "confidence_score": 84.0,
@@ -153604,14 +154194,14 @@
       "selected_model": "ADV",
       "adv_total": 137.92,
       "srs_total": 139.13,
-      "adv_edge": -9.6,
-      "srs_edge": -8.4,
-      "model_agreement": "CONFIRMED_UNDER",
+      "adv_edge": null,
+      "srs_edge": null,
+      "model_agreement": "SINGLE_MODEL",
       "model_divergence": 1.21,
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:43.715242+00:00",
+      "timestamp": "2026-12-15T14:23:14.363101+00:00",
       "match_center": {
         "h2h": [
           {
@@ -154014,15 +154604,15 @@
       "home_team_volatility": 19.42,
       "away_team_volatility": 15.76,
       "game_id": "ncaa_d2_6678818",
-      "market_total": 150.5,
-      "edge": 9.9,
-      "side": "OVER",
-      "decision": "PLAY OVER",
-      "confidence": "HIGH",
-      "odds_source": "MANUAL_PASTE",
-      "bookmaker": "MANUAL",
+      "market_total": null,
+      "edge": null,
+      "side": null,
+      "decision": "MODEL ONLY",
+      "confidence": "-",
+      "odds_source": "CALIBRATED_BASELINE",
+      "bookmaker": null,
       "odds_over": null,
-      "odds_under": 1.86,
+      "odds_under": null,
       "baseline_total": 151.7,
       "confidence_score_band": "[SOLID]",
       "confidence_score": 68.0,
@@ -154041,14 +154631,14 @@
       "selected_model": "ADV",
       "adv_total": 160.38,
       "srs_total": 161.83,
-      "adv_edge": 9.9,
-      "srs_edge": 11.3,
-      "model_agreement": "CONFIRMED_OVER",
+      "adv_edge": null,
+      "srs_edge": null,
+      "model_agreement": "SINGLE_MODEL",
       "model_divergence": 1.45,
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:43.807972+00:00",
+      "timestamp": "2026-12-15T14:23:14.384484+00:00",
       "match_center": {
         "h2h": [
           {
@@ -154485,7 +155075,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:43.830036+00:00",
+      "timestamp": "2026-12-15T14:23:14.409101+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -154749,21 +155339,7 @@
       "clash_trigger": "CLASH",
       "is_shootout": false,
       "shootout_trigger": "",
-      "smart_edge": {
-        "signal": "UNDER",
-        "tier": "ELITE",
-        "recommendation": "BET FULL-TIME UNDER",
-        "win_rate": "65.7% WR",
-        "tag": "📉 Smart Under",
-        "trigger": "NCAA_COLLEGE_UNDER",
-        "trigger_label": "College High-Line Under Discipline",
-        "segment": "NCAA_MEN",
-        "segment_label": "NCAA Men (College)",
-        "buffer_tier": "[AVOID]",
-        "confidence_band": "[AVOID]",
-        "model_agreement": "CONFIRMED_UNDER",
-        "model_divergence": 5.82
-      },
+      "smart_edge": null,
       "league_segment": "NCAA_MEN",
       "league_segment_label": "NCAA Men (College)",
       "league_tier": "TIER_A",
@@ -154796,15 +155372,15 @@
       "home_team_volatility": 21.73,
       "away_team_volatility": 18.13,
       "game_id": "ncaa_d2_6677771",
-      "market_total": 150.5,
-      "edge": -5.1,
-      "side": "UNDER",
-      "decision": "PASS",
-      "confidence": "MBET FILTER",
-      "odds_source": "MANUAL_PASTE",
-      "bookmaker": "MANUAL",
+      "market_total": null,
+      "edge": null,
+      "side": null,
+      "decision": "MODEL ONLY",
+      "confidence": "-",
+      "odds_source": "CALIBRATED_BASELINE",
+      "bookmaker": null,
       "odds_over": null,
-      "odds_under": 1.86,
+      "odds_under": null,
       "baseline_total": 151.7,
       "confidence_score_band": "[AVOID]",
       "confidence_score": 24.0,
@@ -154823,14 +155399,14 @@
       "selected_model": "ADV",
       "adv_total": 145.45,
       "srs_total": 139.63,
-      "adv_edge": -5.1,
-      "srs_edge": -10.9,
-      "model_agreement": "CONFIRMED_UNDER",
+      "adv_edge": null,
+      "srs_edge": null,
+      "model_agreement": "SINGLE_MODEL",
       "model_divergence": 5.82,
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:43.847499+00:00",
+      "timestamp": "2026-12-15T14:23:14.488589+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -155180,21 +155756,7 @@
       "clash_trigger": "",
       "is_shootout": true,
       "shootout_trigger": "SHOOTOUT",
-      "smart_edge": {
-        "signal": "UNDER",
-        "tier": "ELITE",
-        "recommendation": "BET FULL-TIME UNDER",
-        "win_rate": "65.7% WR",
-        "tag": "📉 Smart Under",
-        "trigger": "NCAA_COLLEGE_UNDER",
-        "trigger_label": "College High-Line Under Discipline",
-        "segment": "NCAA_MEN",
-        "segment_label": "NCAA Men (College)",
-        "buffer_tier": "[MARGINAL]",
-        "confidence_band": "[HIGH]",
-        "model_agreement": "CONFIRMED_UNDER",
-        "model_divergence": 1.13
-      },
+      "smart_edge": null,
       "league_segment": "NCAA_MEN",
       "league_segment_label": "NCAA Men (College)",
       "league_tier": "TIER_A",
@@ -155227,15 +155789,15 @@
       "home_team_volatility": 8.79,
       "away_team_volatility": 12.5,
       "game_id": "ncaa_d2_6665487",
-      "market_total": 156.5,
-      "edge": -4.7,
-      "side": "UNDER",
-      "decision": "PASS",
-      "confidence": "MBET FILTER",
-      "odds_source": "MANUAL_PASTE",
-      "bookmaker": "MANUAL",
+      "market_total": null,
+      "edge": null,
+      "side": null,
+      "decision": "MODEL ONLY",
+      "confidence": "-",
+      "odds_source": "CALIBRATED_BASELINE",
+      "bookmaker": null,
       "odds_over": null,
-      "odds_under": 1.86,
+      "odds_under": null,
       "baseline_total": 151.7,
       "confidence_score_band": "[HIGH]",
       "confidence_score": 76.0,
@@ -155254,14 +155816,14 @@
       "selected_model": "ADV",
       "adv_total": 151.82,
       "srs_total": 150.69,
-      "adv_edge": -4.7,
-      "srs_edge": -5.8,
-      "model_agreement": "CONFIRMED_UNDER",
+      "adv_edge": null,
+      "srs_edge": null,
+      "model_agreement": "SINGLE_MODEL",
       "model_divergence": 1.13,
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:43.863431+00:00",
+      "timestamp": "2026-12-15T14:23:14.510263+00:00",
       "match_center": {
         "h2h": [
           {
@@ -155698,7 +156260,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:43.883337+00:00",
+      "timestamp": "2026-12-15T14:23:14.533667+00:00",
       "match_center": {
         "h2h": [
           {
@@ -156154,7 +156716,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:43.901867+00:00",
+      "timestamp": "2026-12-15T14:23:14.556378+00:00",
       "match_center": {
         "h2h": [
           {
@@ -156591,7 +157153,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:43.923500+00:00",
+      "timestamp": "2026-12-15T14:23:14.579518+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -156985,7 +157547,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:43.941569+00:00",
+      "timestamp": "2026-12-15T14:23:14.600604+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -157891,7 +158453,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:47.543868+00:00",
+      "timestamp": "2026-12-15T14:23:19.481279+00:00",
       "match_center": {
         "h2h": [
           {
@@ -158114,7 +158676,7 @@
           "win_pct": 0.333,
           "scored": 83.6,
           "conceded": 94.2,
-          "sos": -3.69,
+          "sos": -3.68,
           "rank": null,
           "prior_blended": false,
           "adj_t": 73.9,
@@ -158130,7 +158692,7 @@
           "win_pct": 0.0,
           "scored": 88.2,
           "conceded": 90.5,
-          "sos": 13.2,
+          "sos": 13.19,
           "rank": null,
           "prior_blended": false,
           "adj_t": 74.4,
@@ -158276,15 +158838,15 @@
       "model_architecture": "[ADVANCED]",
       "selected_model": "ADV",
       "adv_total": 121.51,
-      "srs_total": 113.29,
+      "srs_total": 113.25,
       "adv_edge": null,
       "srs_edge": null,
       "model_agreement": "SINGLE_MODEL",
-      "model_divergence": 8.22,
+      "model_divergence": 8.26,
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:47.775287+00:00",
+      "timestamp": "2026-12-15T14:23:19.769859+00:00",
       "match_center": {
         "h2h": [
           {
@@ -158528,7 +159090,7 @@
           "win_pct": 0.444,
           "scored": 83.0,
           "conceded": 91.1,
-          "sos": -6.29,
+          "sos": -6.31,
           "rank": null,
           "prior_blended": false,
           "adj_t": 67.4,
@@ -158544,7 +159106,7 @@
           "win_pct": 0.111,
           "scored": 76.3,
           "conceded": 96.2,
-          "sos": -3.33,
+          "sos": -3.35,
           "rank": null,
           "prior_blended": false,
           "adj_t": 75.6,
@@ -158721,7 +159283,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:47.792969+00:00",
+      "timestamp": "2026-12-15T14:23:19.795535+00:00",
       "match_center": {
         "h2h": [
           {
@@ -158965,7 +159527,7 @@
           "win_pct": 0.0,
           "scored": 66.7,
           "conceded": 110.5,
-          "sos": -9.27,
+          "sos": -9.29,
           "rank": null,
           "prior_blended": false,
           "adj_t": 77.2,
@@ -158981,7 +159543,7 @@
           "win_pct": 0.364,
           "scored": 76.3,
           "conceded": 94.0,
-          "sos": -12.46,
+          "sos": -12.48,
           "rank": null,
           "prior_blended": false,
           "adj_t": 75.2,
@@ -159158,7 +159720,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:47.810455+00:00",
+      "timestamp": "2026-12-15T14:23:19.816199+00:00",
       "match_center": {
         "h2h": [
           {
@@ -159402,7 +159964,7 @@
           "win_pct": 0.375,
           "scored": 87.1,
           "conceded": 93.5,
-          "sos": -2.0,
+          "sos": -2.01,
           "rank": null,
           "prior_blended": false,
           "adj_t": 78.9,
@@ -159418,7 +159980,7 @@
           "win_pct": 0.8,
           "scored": 89.5,
           "conceded": 79.2,
-          "sos": -0.01,
+          "sos": -0.02,
           "rank": null,
           "prior_blended": false,
           "adj_t": 72.2,
@@ -159587,15 +160149,15 @@
       "model_architecture": "[ADVANCED]",
       "selected_model": "ADV",
       "adv_total": 129.58,
-      "srs_total": 131.09,
+      "srs_total": 131.15,
       "adv_edge": null,
       "srs_edge": null,
       "model_agreement": "SINGLE_MODEL",
-      "model_divergence": 1.51,
+      "model_divergence": 1.57,
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:47.828458+00:00",
+      "timestamp": "2026-12-15T14:23:19.837034+00:00",
       "match_center": {
         "h2h": [
           {
@@ -159839,7 +160401,7 @@
           "win_pct": 0.375,
           "scored": 85.6,
           "conceded": 90.9,
-          "sos": -5.96,
+          "sos": -5.97,
           "rank": null,
           "prior_blended": false,
           "adj_t": 73.2,
@@ -159855,7 +160417,7 @@
           "win_pct": 0.5,
           "scored": 91.6,
           "conceded": 88.4,
-          "sos": 5.7,
+          "sos": 5.69,
           "rank": null,
           "prior_blended": true,
           "adj_t": 68.8,
@@ -160024,15 +160586,15 @@
       "model_architecture": "[ADVANCED]",
       "selected_model": "ADV",
       "adv_total": 131.21,
-      "srs_total": 131.47,
+      "srs_total": 131.54,
       "adv_edge": null,
       "srs_edge": null,
       "model_agreement": "SINGLE_MODEL",
-      "model_divergence": 0.26,
+      "model_divergence": 0.33,
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:47.846589+00:00",
+      "timestamp": "2026-12-15T14:23:19.856902+00:00",
       "match_center": {
         "h2h": [
           {
@@ -160276,7 +160838,7 @@
           "win_pct": 0.2,
           "scored": 78.9,
           "conceded": 99.4,
-          "sos": -3.66,
+          "sos": -3.69,
           "rank": null,
           "prior_blended": false,
           "adj_t": 78.1,
@@ -160292,7 +160854,7 @@
           "win_pct": 0.0,
           "scored": 72.4,
           "conceded": 97.4,
-          "sos": -13.46,
+          "sos": -13.48,
           "rank": null,
           "prior_blended": true,
           "adj_t": 76.3,
@@ -160469,7 +161031,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:47.864106+00:00",
+      "timestamp": "2026-12-15T14:23:19.877787+00:00",
       "match_center": {
         "h2h": [
           {
@@ -160713,7 +161275,7 @@
           "win_pct": 0.75,
           "scored": 104.3,
           "conceded": 80.7,
-          "sos": -1.36,
+          "sos": -1.37,
           "rank": null,
           "prior_blended": false,
           "adj_t": 65.5,
@@ -160729,7 +161291,7 @@
           "win_pct": 0.111,
           "scored": 76.5,
           "conceded": 98.0,
-          "sos": 7.89,
+          "sos": 7.88,
           "rank": null,
           "prior_blended": false,
           "adj_t": 67.3,
@@ -160898,15 +161460,15 @@
       "model_architecture": "[ADVANCED]",
       "selected_model": "ADV",
       "adv_total": 123.09,
-      "srs_total": 119.82,
+      "srs_total": 119.88,
       "adv_edge": null,
       "srs_edge": null,
       "model_agreement": "SINGLE_MODEL",
-      "model_divergence": 3.27,
+      "model_divergence": 3.21,
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:47.883064+00:00",
+      "timestamp": "2026-12-15T14:23:19.899006+00:00",
       "match_center": {
         "h2h": [
           {
@@ -161150,7 +161712,7 @@
           "win_pct": 0.8,
           "scored": 101.1,
           "conceded": 79.3,
-          "sos": 9.11,
+          "sos": 9.13,
           "rank": null,
           "prior_blended": false,
           "adj_t": 66.0,
@@ -161166,7 +161728,7 @@
           "win_pct": 0.5,
           "scored": 87.7,
           "conceded": 86.0,
-          "sos": 2.77,
+          "sos": 2.75,
           "rank": null,
           "prior_blended": true,
           "adj_t": 72.9,
@@ -161335,15 +161897,15 @@
       "model_architecture": "[ADVANCED]",
       "selected_model": "ADV",
       "adv_total": 135.61,
-      "srs_total": 137.14,
+      "srs_total": 137.07,
       "adv_edge": null,
       "srs_edge": null,
       "model_agreement": "SINGLE_MODEL",
-      "model_divergence": 1.53,
+      "model_divergence": 1.46,
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:47.902599+00:00",
+      "timestamp": "2026-12-15T14:23:19.919354+00:00",
       "match_center": {
         "h2h": [
           {
@@ -161587,7 +162149,7 @@
           "win_pct": 0.625,
           "scored": 95.3,
           "conceded": 92.2,
-          "sos": 4.36,
+          "sos": 4.35,
           "rank": null,
           "prior_blended": false,
           "adj_t": 74.3,
@@ -161603,7 +162165,7 @@
           "win_pct": 0.125,
           "scored": 72.8,
           "conceded": 104.8,
-          "sos": -4.96,
+          "sos": -4.98,
           "rank": null,
           "prior_blended": false,
           "adj_t": 71.3,
@@ -161780,7 +162342,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:47.919859+00:00",
+      "timestamp": "2026-12-15T14:23:19.939513+00:00",
       "match_center": {
         "h2h": [
           {
@@ -162024,7 +162586,7 @@
           "win_pct": 0.778,
           "scored": 100.3,
           "conceded": 89.1,
-          "sos": -4.71,
+          "sos": -4.72,
           "rank": null,
           "prior_blended": false,
           "adj_t": 79.1,
@@ -162040,7 +162602,7 @@
           "win_pct": 0.375,
           "scored": 93.8,
           "conceded": 102.9,
-          "sos": -4.37,
+          "sos": -4.38,
           "rank": null,
           "prior_blended": false,
           "adj_t": 78.1,
@@ -162217,7 +162779,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:47.939293+00:00",
+      "timestamp": "2026-12-15T14:23:19.960301+00:00",
       "match_center": {
         "h2h": [
           {
@@ -162461,7 +163023,7 @@
           "win_pct": 0.5,
           "scored": 90.8,
           "conceded": 90.5,
-          "sos": -1.66,
+          "sos": -1.67,
           "rank": null,
           "prior_blended": false,
           "adj_t": 69.9,
@@ -162477,7 +163039,7 @@
           "win_pct": 0.375,
           "scored": 78.9,
           "conceded": 102.4,
-          "sos": -2.05,
+          "sos": -2.06,
           "rank": null,
           "prior_blended": false,
           "adj_t": 71.6,
@@ -162654,7 +163216,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:48.041923+00:00",
+      "timestamp": "2026-12-15T14:23:19.980937+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -162878,7 +163440,7 @@
           "win_pct": 0.5,
           "scored": 96.0,
           "conceded": 102.3,
-          "sos": 2.89,
+          "sos": 2.88,
           "rank": null,
           "prior_blended": false,
           "adj_t": 73.7,
@@ -162894,7 +163456,7 @@
           "win_pct": 0.0,
           "scored": 74.9,
           "conceded": 90.3,
-          "sos": -1.55,
+          "sos": -1.57,
           "rank": null,
           "prior_blended": false,
           "adj_t": 76.5,
@@ -163063,15 +163625,15 @@
       "model_architecture": "[ADVANCED]",
       "selected_model": "ADV",
       "adv_total": 128.15,
-      "srs_total": 122.31,
+      "srs_total": 122.25,
       "adv_edge": null,
       "srs_edge": null,
       "model_agreement": "SINGLE_MODEL",
-      "model_divergence": 5.84,
+      "model_divergence": 5.9,
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:48.061341+00:00",
+      "timestamp": "2026-12-15T14:23:20.001483+00:00",
       "match_center": {
         "h2h": [
           {
@@ -163315,7 +163877,7 @@
           "win_pct": 0.2,
           "scored": 77.5,
           "conceded": 91.6,
-          "sos": -1.05,
+          "sos": -1.07,
           "rank": null,
           "prior_blended": false,
           "adj_t": 67.9,
@@ -163331,7 +163893,7 @@
           "win_pct": 0.5,
           "scored": 84.5,
           "conceded": 104.7,
-          "sos": -17.57,
+          "sos": -17.59,
           "rank": null,
           "prior_blended": false,
           "adj_t": 74.0,
@@ -163500,15 +164062,15 @@
       "model_architecture": "[ADVANCED]",
       "selected_model": "ADV",
       "adv_total": 123.73,
-      "srs_total": 117.97,
+      "srs_total": 117.9,
       "adv_edge": null,
       "srs_edge": null,
       "model_agreement": "SINGLE_MODEL",
-      "model_divergence": 5.76,
+      "model_divergence": 5.83,
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:48.079247+00:00",
+      "timestamp": "2026-12-15T14:23:20.090364+00:00",
       "match_center": {
         "h2h": [
           {
@@ -163752,7 +164314,7 @@
           "win_pct": 0.364,
           "scored": 77.0,
           "conceded": 97.4,
-          "sos": -8.37,
+          "sos": -8.39,
           "rank": null,
           "prior_blended": false,
           "adj_t": 73.3,
@@ -163768,7 +164330,7 @@
           "win_pct": 0.909,
           "scored": 102.1,
           "conceded": 79.9,
-          "sos": -10.78,
+          "sos": -10.81,
           "rank": null,
           "prior_blended": false,
           "adj_t": 64.6,
@@ -163945,7 +164507,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:48.102438+00:00",
+      "timestamp": "2026-12-15T14:23:20.114167+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -164185,7 +164747,7 @@
           "win_pct": 0.0,
           "scored": 86.3,
           "conceded": 91.0,
-          "sos": 12.47,
+          "sos": 12.44,
           "rank": null,
           "prior_blended": false,
           "adj_t": 73.4,
@@ -164287,17 +164849,17 @@
       "league": "NCAA Division II Women",
       "country": "USA",
       "date": "2026-12-15",
-      "time": "22:30",
+      "time": "17:00",
       "away_team": "Chowan",
       "home_team": "King (TN)",
       "status": "Not Started",
       "stage": "",
-      "model_total": 128.68,
+      "model_total": 128.62,
       "xpts_h": 66.0,
-      "xpts_a": 62.7,
+      "xpts_a": 62.6,
       "probs_1x2": {
-        "home": 61.0,
-        "away": 39.0
+        "home": 61.2,
+        "away": 38.8
       },
       "predicted_result": "HOME",
       "home_source": "ADVANCED",
@@ -164330,16 +164892,16 @@
       "mbet_threshold": 6.5,
       "model_architecture": "[ADVANCED]",
       "selected_model": "ADV",
-      "adv_total": 128.68,
-      "srs_total": 123.43,
+      "adv_total": 128.62,
+      "srs_total": 123.5,
       "adv_edge": null,
       "srs_edge": null,
       "model_agreement": "SINGLE_MODEL",
-      "model_divergence": 5.25,
+      "model_divergence": 5.12,
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:48.120112+00:00",
+      "timestamp": "2026-12-15T14:23:19.749905+00:00",
       "match_center": {
         "h2h": [
           {
@@ -164583,7 +165145,7 @@
           "win_pct": 0.455,
           "scored": 85.0,
           "conceded": 102.2,
-          "sos": -6.94,
+          "sos": -6.96,
           "rank": null,
           "prior_blended": false,
           "adj_t": 71.4,
@@ -164597,9 +165159,9 @@
           "current_season_games": 9,
           "model_games": 9,
           "win_pct": 0.444,
-          "scored": 75.1,
+          "scored": 75.0,
           "conceded": 90.7,
-          "sos": -11.6,
+          "sos": -11.61,
           "rank": null,
           "prior_blended": false,
           "adj_t": 72.3,
@@ -164776,7 +165338,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:48.139449+00:00",
+      "timestamp": "2026-12-15T14:23:20.135935+00:00",
       "match_center": {
         "h2h": [
           {
@@ -165039,7 +165601,7 @@
           "win_pct": 0.625,
           "scored": 86.2,
           "conceded": 84.2,
-          "sos": -11.3,
+          "sos": -11.31,
           "rank": null,
           "prior_blended": false,
           "adj_t": 70.9,
@@ -165055,7 +165617,7 @@
           "win_pct": 0.625,
           "scored": 95.5,
           "conceded": 84.3,
-          "sos": -1.54,
+          "sos": -1.56,
           "rank": null,
           "prior_blended": false,
           "adj_t": 70.4,
@@ -165232,7 +165794,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:48.158350+00:00",
+      "timestamp": "2026-12-15T14:23:20.156544+00:00",
       "match_center": {
         "h2h": [
           {
@@ -165494,8 +166056,8 @@
           "model_games": 9,
           "win_pct": 0.556,
           "scored": 79.8,
-          "conceded": 79.0,
-          "sos": -2.61,
+          "conceded": 79.1,
+          "sos": -2.63,
           "rank": null,
           "prior_blended": false,
           "adj_t": 76.1,
@@ -165509,9 +166071,9 @@
           "current_season_games": 13,
           "model_games": 13,
           "win_pct": 0.769,
-          "scored": 87.7,
+          "scored": 87.6,
           "conceded": 77.6,
-          "sos": -8.35,
+          "sos": -8.37,
           "rank": null,
           "prior_blended": false,
           "adj_t": 76.1,
@@ -165641,7 +166203,7 @@
       "home_team": "Mo.-St. Louis",
       "status": "Not Started",
       "stage": "",
-      "model_total": 127.64,
+      "model_total": 127.58,
       "xpts_h": 74.5,
       "xpts_a": 53.1,
       "probs_1x2": {
@@ -165679,16 +166241,16 @@
       "mbet_threshold": 6.5,
       "model_architecture": "[ADVANCED]",
       "selected_model": "ADV",
-      "adv_total": 127.64,
+      "adv_total": 127.58,
       "srs_total": 123.24,
       "adv_edge": null,
       "srs_edge": null,
       "model_agreement": "SINGLE_MODEL",
-      "model_divergence": 4.4,
+      "model_divergence": 4.34,
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:48.175692+00:00",
+      "timestamp": "2026-12-15T14:23:20.177394+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -165911,8 +166473,8 @@
           "model_games": 8,
           "win_pct": 0.625,
           "scored": 103.6,
-          "conceded": 82.2,
-          "sos": 9.85,
+          "conceded": 82.1,
+          "sos": 9.86,
           "rank": null,
           "prior_blended": false,
           "adj_t": 68.0,
@@ -165928,7 +166490,7 @@
           "win_pct": 0.222,
           "scored": 88.8,
           "conceded": 92.5,
-          "sos": 10.13,
+          "sos": 10.12,
           "rank": null,
           "prior_blended": false,
           "adj_t": 66.7,
@@ -166097,15 +166659,15 @@
       "model_architecture": "[ADVANCED]",
       "selected_model": "ADV",
       "adv_total": 114.55,
-      "srs_total": 109.05,
+      "srs_total": 109.1,
       "adv_edge": null,
       "srs_edge": null,
       "model_agreement": "SINGLE_MODEL",
-      "model_divergence": 5.5,
+      "model_divergence": 5.45,
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:48.199049+00:00",
+      "timestamp": "2026-12-15T14:23:20.198114+00:00",
       "match_center": {
         "h2h": [
           {
@@ -166349,7 +166911,7 @@
           "win_pct": 0.545,
           "scored": 86.0,
           "conceded": 91.1,
-          "sos": -5.06,
+          "sos": -5.07,
           "rank": null,
           "prior_blended": false,
           "adj_t": 73.1,
@@ -166365,7 +166927,7 @@
           "win_pct": 1.0,
           "scored": 82.1,
           "conceded": 72.7,
-          "sos": -13.78,
+          "sos": -13.8,
           "rank": null,
           "prior_blended": false,
           "adj_t": 73.5,
@@ -166542,7 +167104,7 @@
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:37:48.562061+00:00",
+      "timestamp": "2026-12-15T14:22:27.678333+00:00",
       "match_center": {
         "h2h": [],
         "recentH": [
@@ -166907,7 +167469,7 @@
       "mode": "full",
       "config_source": "auto-calibrated",
       "tier": "ncaa",
-      "timestamp": "2026-12-15T07:38:37.757851+00:00",
+      "timestamp": "2026-12-15T14:23:07.555639+00:00",
       "match_center": {
         "h2h": [
           {
@@ -167310,15 +167872,15 @@
       "home_team_volatility": 16.88,
       "away_team_volatility": 17.32,
       "game_id": 538733,
-      "market_total": 119.5,
-      "edge": -2.7,
+      "market_total": 117.5,
+      "edge": -0.7,
       "side": "UNDER",
       "decision": "PASS",
       "confidence": "MBET FILTER",
       "odds_source": "Pinnacle",
       "bookmaker": "Pinnacle",
-      "odds_over": 1.81,
-      "odds_under": 1.85,
+      "odds_over": 1.83,
+      "odds_under": 1.83,
       "baseline_total": null,
       "confidence_score_band": "[SOLID]",
       "confidence_score": 70.7,
@@ -167338,13 +167900,13 @@
       "adv_total": null,
       "srs_total": 116.84,
       "adv_edge": null,
-      "srs_edge": -2.7,
+      "srs_edge": -0.7,
       "model_agreement": "SINGLE_MODEL",
       "model_divergence": null,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:04.978423+00:00",
+      "timestamp": "2026-12-15T14:22:37.029827+00:00",
       "match_center": {
         "h2h": [
           {
@@ -167674,9 +168236,9 @@
       "home_team": "Obras Sanitarias W",
       "status": "Not Started",
       "stage": "",
-      "model_total": 147.92,
-      "xpts_h": 76.0,
-      "xpts_a": 72.0,
+      "model_total": 150.7,
+      "xpts_h": 77.4,
+      "xpts_a": 73.3,
       "probs_1x2": {
         "home": 63.1,
         "away": 36.9
@@ -167687,16 +168249,16 @@
       "home_team_volatility": 14.23,
       "away_team_volatility": 10.44,
       "game_id": 538734,
-      "market_total": null,
-      "edge": null,
-      "side": null,
-      "decision": "MODEL ONLY",
-      "confidence": "-",
-      "odds_source": "CALIBRATED_BASELINE",
-      "bookmaker": null,
-      "odds_over": null,
-      "odds_under": null,
-      "baseline_total": 129.1,
+      "market_total": 143.5,
+      "edge": 7.2,
+      "side": "OVER",
+      "decision": "PASS",
+      "confidence": "SOLID",
+      "odds_source": "Pinnacle",
+      "bookmaker": "Pinnacle",
+      "odds_over": 1.84,
+      "odds_under": 1.83,
+      "baseline_total": null,
       "confidence_score_band": "[SOLID]",
       "confidence_score": 73.3,
       "floor_status": "MARGINAL",
@@ -167713,15 +168275,15 @@
       "model_architecture": "[  SRS   ]",
       "selected_model": "SRS",
       "adv_total": null,
-      "srs_total": 147.92,
+      "srs_total": 150.7,
       "adv_edge": null,
-      "srs_edge": null,
+      "srs_edge": 7.2,
       "model_agreement": "SINGLE_MODEL",
       "model_divergence": null,
       "mode": "full",
       "config_source": "api-recalibrated",
       "tier": "top_domestic",
-      "timestamp": "2026-12-15T07:38:05.178847+00:00",
+      "timestamp": "2026-12-15T14:22:37.150092+00:00",
       "match_center": {
         "h2h": [
           {
@@ -168015,19 +168577,269 @@
         },
         "season_boxscore": null
       }
+    },
+    {
+      "is_mismatch": false,
+      "mismatch_info": {
+        "is_mismatch": false,
+        "home_conf": null,
+        "away_conf": null,
+        "home_tier": null,
+        "away_tier": null,
+        "tier_gap": 0
+      },
+      "is_drag_down": false,
+      "is_clash": false,
+      "clash_trigger": "",
+      "is_shootout": false,
+      "shootout_trigger": "",
+      "smart_edge": null,
+      "league_segment": "FIBA_CORE",
+      "league_segment_label": "FIBA Core (40m)",
+      "league_tier": "UNPROVEN",
+      "league_edge_score": null,
+      "league_ou_record": null,
+      "league_ou_win_rate": null,
+      "league_mae_edge": null,
+      "early_season_flag": true,
+      "home_season_games": 0,
+      "away_season_games": 0,
+      "league_id": 161,
+      "league": "Slovakia Cup",
+      "country": "Slovakia",
+      "date": "2026-12-15",
+      "time": "17:00",
+      "away_team": "Spisski Rytieri",
+      "home_team": "BC Komarno",
+      "status": "Not Started",
+      "stage": "",
+      "model_total": 163.37,
+      "xpts_h": 80.2,
+      "xpts_a": 83.2,
+      "probs_1x2": {
+        "home": 40.2,
+        "away": 59.8
+      },
+      "predicted_result": "AWAY",
+      "home_source": "SRS",
+      "away_source": "SRS",
+      "home_team_volatility": 15.0,
+      "away_team_volatility": 10.61,
+      "game_id": 538748,
+      "market_total": null,
+      "edge": null,
+      "side": null,
+      "decision": "MODEL ONLY",
+      "confidence": "-",
+      "odds_source": "CALIBRATED_BASELINE",
+      "bookmaker": null,
+      "odds_over": null,
+      "odds_under": null,
+      "baseline_total": null,
+      "confidence_score_band": "[HIGH]",
+      "confidence_score": 80.0,
+      "floor_status": "N/A",
+      "buffer_score": 0,
+      "buffer_tier": "[AVOID]",
+      "weighted_hit_rate": null,
+      "mae_h": 12.0,
+      "mae_a": 12.0,
+      "bias_h": 0.0,
+      "bias_a": 0.0,
+      "graded_h": 0,
+      "graded_a": 0,
+      "mbet_threshold": 6.5,
+      "model_architecture": "[  SRS   ]",
+      "selected_model": "SRS",
+      "adv_total": null,
+      "srs_total": 163.37,
+      "adv_edge": null,
+      "srs_edge": null,
+      "model_agreement": "SINGLE_MODEL",
+      "model_divergence": null,
+      "mode": "full",
+      "config_source": "tier-template",
+      "tier": "top_domestic",
+      "timestamp": "2026-12-15T14:22:44.778347+00:00",
+      "match_center": {
+        "h2h": [
+          {
+            "date": "2026-11-10",
+            "teams": {
+              "home": {
+                "name": "Spisski Rytieri",
+                "winner": null
+              },
+              "away": {
+                "name": "BC Komarno",
+                "winner": null
+              }
+            },
+            "scores": {
+              "home": {
+                "total": 85
+              },
+              "away": {
+                "total": 85
+              }
+            }
+          }
+        ],
+        "recentH": [
+          {
+            "date": "2026-11-10",
+            "teams": {
+              "home": {
+                "name": "Spisski Rytieri",
+                "winner": false
+              },
+              "away": {
+                "name": "BC Komarno",
+                "winner": false
+              }
+            },
+            "scores": {
+              "home": {
+                "total": 85
+              },
+              "away": {
+                "total": 85
+              }
+            }
+          }
+        ],
+        "recentA": [
+          {
+            "date": "2026-11-10",
+            "teams": {
+              "home": {
+                "name": "Spisski Rytieri",
+                "winner": false
+              },
+              "away": {
+                "name": "BC Komarno",
+                "winner": false
+              }
+            },
+            "scores": {
+              "home": {
+                "total": 85
+              },
+              "away": {
+                "total": 85
+              }
+            }
+          }
+        ],
+        "statsH": {
+          "played": 0,
+          "current_season_games": 0,
+          "model_games": 1,
+          "win_pct": 0.0,
+          "scored": 122.3,
+          "conceded": 118.2,
+          "sos": 11.2,
+          "rank": null,
+          "prior_blended": false,
+          "adj_t": 78.0,
+          "ts_pct": null,
+          "opp_ts_pct": null,
+          "orb_rate": null,
+          "tov_rate": null
+        },
+        "statsA": {
+          "played": 0,
+          "current_season_games": 0,
+          "model_games": 2,
+          "win_pct": 0.5,
+          "scored": 104.4,
+          "conceded": 111.2,
+          "sos": -10.82,
+          "rank": null,
+          "prior_blended": false,
+          "adj_t": 78.0,
+          "ts_pct": null,
+          "opp_ts_pct": null,
+          "orb_rate": null,
+          "tov_rate": null
+        },
+        "sdiH": {
+          "avg_sdi": 47.5,
+          "top1_pct": 27.1,
+          "risk": "AMBER",
+          "risk_label": "MODERATE",
+          "top_players": [
+            {
+              "name": "B. Newman",
+              "times_top2": 7
+            },
+            {
+              "name": "A. Keyes",
+              "times_top2": 4
+            },
+            {
+              "name": "A. Collum",
+              "times_top2": 4
+            },
+            {
+              "name": "J. Morris",
+              "times_top2": 3
+            },
+            {
+              "name": "Dubinski Jackson",
+              "times_top2": 3
+            }
+          ],
+          "avg_off_share": 38.0,
+          "playmaker_risk": "MODERATE",
+          "top_creator": "A. Keyes"
+        },
+        "sdiA": {
+          "avg_sdi": 51.8,
+          "top1_pct": 28.6,
+          "risk": "AMBER",
+          "risk_label": "MODERATE",
+          "top_players": [
+            {
+              "name": "C. Kenney",
+              "times_top2": 8
+            },
+            {
+              "name": "J. Richardson",
+              "times_top2": 6
+            },
+            {
+              "name": "E. Cato",
+              "times_top2": 4
+            },
+            {
+              "name": "A. Chatman",
+              "times_top2": 2
+            },
+            {
+              "name": "Bradley Michael",
+              "times_top2": 2
+            }
+          ],
+          "avg_off_share": 36.6,
+          "playmaker_risk": "MODERATE",
+          "top_creator": "Bradley Michael"
+        },
+        "season_boxscore": null
+      }
     }
   ],
-  "graded_at": "2026-12-15T07:30:05.323621",
+  "graded_at": "2026-12-15T16:03:52.071206",
   "grade_summary": {
-    "[  SRS   ]": {
-      "wins": 9,
-      "total": 11,
-      "pct": 81.8
-    },
     "[ADVANCED]": {
-      "wins": 19,
-      "total": 27,
-      "pct": 70.4
+      "wins": 22,
+      "total": 32,
+      "pct": 68.8
+    },
+    "[  SRS   ]": {
+      "wins": 17,
+      "total": 22,
+      "pct": 77.3
     }
   }
 }

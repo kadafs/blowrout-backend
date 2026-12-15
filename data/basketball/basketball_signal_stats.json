@@ -1,8 +1,8 @@
 {
-  "updated_at": "2026-12-14T23:56:32.751474",
+  "updated_at": "2026-12-15T04:06:36.510524",
   "scope": "MULTI_SEGMENT_CALIBRATED",
   "scope_description": "Empirically audited basketball performance benchmarks partitioned by league archetype",
-  "total_graded_games": 15207,
+  "total_graded_games": 15218,
   "baseline": {
     "moneyline_pct": 67.8,
     "under_model_pct": 56.1,
@@ -77,20 +77,20 @@
     "moneyline_pct": 69.2
   },
   "smart_edge": {
-    "sample": 628,
+    "sample": 630,
     "under": {
-      "sample": 291,
-      "mkt_sample": 290,
-      "market_under_pct": 52.8,
+      "sample": 293,
+      "mkt_sample": 292,
+      "market_under_pct": 52.7,
       "avg_market_delta": -0.5,
       "ultra": {
-        "mkt_sample": 93,
-        "under_mkt_pct": 57.0,
-        "avg_market_delta": -0.9
+        "mkt_sample": 94,
+        "under_mkt_pct": 57.4,
+        "avg_market_delta": -1.1
       },
       "elite": {
-        "mkt_sample": 197,
-        "under_mkt_pct": 50.8,
+        "mkt_sample": 198,
+        "under_mkt_pct": 50.5,
         "avg_market_delta": -0.3
       },
       "standard": {
@@ -1133,44 +1133,6 @@
       "league": "NCAA - Horizon League",
       "segment": "NCAA_MEN"
     },
-    "Brazil — NBB": {
-      "status": "WARNING",
-      "threshold_pct": 55.0,
-      "min_sample": 3,
-      "sample": 4,
-      "hits": 2,
-      "win_rate": 50.0,
-      "under_plays": 4,
-      "under_hits": 2,
-      "under_wr": 50.0,
-      "over_plays": 0,
-      "over_hits": 0,
-      "over_wr": null,
-      "net_units": -0.18,
-      "reason": "Below Benchmark: Combined Smart Filter hit rate is 50.0% (2/4 hits) vs. 55.0% threshold.",
-      "country": "Brazil",
-      "league": "NBB",
-      "segment": "FIBA_CORE"
-    },
-    "NBB": {
-      "status": "WARNING",
-      "threshold_pct": 55.0,
-      "min_sample": 3,
-      "sample": 4,
-      "hits": 2,
-      "win_rate": 50.0,
-      "under_plays": 4,
-      "under_hits": 2,
-      "under_wr": 50.0,
-      "over_plays": 0,
-      "over_hits": 0,
-      "over_wr": null,
-      "net_units": -0.18,
-      "reason": "Below Benchmark: Combined Smart Filter hit rate is 50.0% (2/4 hits) vs. 55.0% threshold.",
-      "country": "Brazil",
-      "league": "NBB",
-      "segment": "FIBA_CORE"
-    },
     "Albania — Superliga": {
       "status": "WARNING",
       "threshold_pct": 55.0,
@@ -1327,21 +1289,21 @@
   "segments": {
     "FIBA_CORE": {
       "name": "FIBA Core (40m)",
-      "sample": 7007,
-      "market_sample": 6385,
+      "sample": 7009,
+      "market_sample": 6387,
       "under": {
-        "sample": 291,
-        "mkt_sample": 290,
-        "market_under_pct": 52.8,
+        "sample": 293,
+        "mkt_sample": 292,
+        "market_under_pct": 52.7,
         "avg_market_delta": -0.5,
         "ultra": {
-          "mkt_sample": 93,
-          "under_mkt_pct": 57.0,
-          "avg_market_delta": -0.9
+          "mkt_sample": 94,
+          "under_mkt_pct": 57.4,
+          "avg_market_delta": -1.1
         },
         "elite": {
-          "mkt_sample": 197,
-          "under_mkt_pct": 50.8,
+          "mkt_sample": 198,
+          "under_mkt_pct": 50.5,
           "avg_market_delta": -0.3
         },
         "standard": {
@@ -1391,8 +1353,8 @@
     },
     "NCAA_MEN": {
       "name": "NCAA Men (College)",
-      "sample": 2266,
-      "market_sample": 1349,
+      "sample": 2269,
+      "market_sample": 1350,
       "under": {
         "sample": 212,
         "mkt_sample": 205,

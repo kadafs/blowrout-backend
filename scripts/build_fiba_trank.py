@@ -139,7 +139,7 @@ def _compute_league_box_factors(lid: int) -> dict:
 
             b = acc.setdefault(nk, {
                 "g": 0,
-                "pts": 0.0, "opp_pts": 0.0,
+                "pts": 0.0, "opp_pts": 0.0, "opp_pts_g": 0,
                 "fgm": 0.0, "fga": 0.0, "tpm": 0.0, "tpa": 0.0, "ftm": 0.0, "fta": 0.0,
                 "orb": 0.0, "opp_drb": 0.0, "orb_g": 0,
                 "trb": 0.0, "trb_g": 0, "ast": 0.0, "ast_g": 0,
@@ -154,6 +154,7 @@ def _compute_league_box_factors(lid: int) -> dict:
                 b["pts"] += (2 * (fgm - tpm) + 3 * tpm + ftm)
             if opp_pts is not None:
                 b["opp_pts"] += opp_pts
+                b["opp_pts_g"] += 1
             b["fgm"] += fgm
             b["fga"] += fga
             b["tpm"] += tpm
@@ -247,6 +248,7 @@ def _compute_league_box_factors(lid: int) -> dict:
             "opp_tp_pct": opp_tp_pct,
             "opp_tp_rate": round(b["opp_tpa"] / b["opp_fga"] * 100, 1) if b["opp_fga"] > 0 else None,
             "opp_tov_pct": opp_tov_pct,
+            "opp_pts_pg": round(b["opp_pts"] / b["opp_pts_g"], 1) if b["opp_pts_g"] > 0 else None,
             "_l8_opp_tov_pct": l8_opp_tov_pct if l8_opp_tov_pct is not None else opp_tov_pct,
             "_l8_opp_tp_pct": l8_opp_tp_pct if l8_opp_tp_pct is not None else opp_tp_pct,
             "_l8_pace": l8_pace,
@@ -258,7 +260,7 @@ def _attach_over_under_scores(all_teams: list[dict]):
     """Compute pool-specific empirical Smart Over & Smart Under composite scores (0-100) from walk-forward drivers."""
     metrics_needed = [
         "adj_d", "adj_o", "ts_pct", "adj_t", "tp_pct", "opp_ts_pct", "tov_pct", "tp_rate",
-        "efg_pct", "ftr", "ft_pct", "tpa_pg", "opp_tp_rate", "opp_tov_pct",
+        "efg_pct", "ftr", "ft_pct", "tpa_pg", "opp_tp_rate", "opp_tov_pct", "opp_tp_pct", "opp_pts_pg",
         "_l8_opp_tov_pct", "_l8_opp_tp_pct", "_l8_pace",
     ]
     cohorts = {}
@@ -323,6 +325,21 @@ def _attach_over_under_scores(all_teams: list[dict]):
                 (0.17, _inv(p["opp_tov_pct"])),
                 (0.15, p["opp_tp_rate"]),
                 (0.10, _inv(p["opp_ts_pct"])),
+            ]
+        elif pool == "NBA":
+            # Walk-forward NBA contrarian drivers: market over-prices high DefRtg / OppPts / Opp3P%; under-prices OppTOV% transition
+            opp_pts_p = p["opp_pts_pg"] if p["opp_pts_pg"] is not None else p["adj_d"]
+            over_parts = [
+                (0.35, _inv(p["adj_d"])),
+                (0.25, _inv(opp_pts_p)),
+                (0.25, p["opp_tov_pct"]),
+                (0.15, _inv(p["opp_tp_pct"])),
+            ]
+            under_parts = [
+                (0.35, p["adj_d"]),
+                (0.25, opp_pts_p),
+                (0.25, _inv(p["opp_tov_pct"])),
+                (0.15, p["opp_tp_pct"]),
             ]
         else:
             # FIBA Core empirical drivers
@@ -420,8 +437,9 @@ def main():
     all_teams = []
     fiba_leagues = []
 
-    excluded_ids = {12, 20, 422}
-    ncaa_meta_map = {
+    excluded_ids = {20, 422}
+    special_meta_map = {
+        12: {"league_id": 12, "country": "USA", "league": "NBA", "display_name": "USA — NBA", "pool": "NBA", "gender": "men"},
         116: {"league_id": 116, "country": "USA", "league": "NCAA Division I Men", "display_name": "USA — NCAA D1 MEN", "pool": "NCAA_D1", "gender": "men"},
         423: {"league_id": 423, "country": "USA", "league": "NCAA Division I Women", "display_name": "USA — NCAA D1 WOMEN", "pool": "NCAA_D1", "gender": "women"},
         9116: {"league_id": 9116, "country": "USA", "league": "NCAA Division II Men", "display_name": "USA — NCAA D2 MEN", "pool": "NCAA_D2", "gender": "men"},
@@ -437,8 +455,8 @@ def main():
         if lid in excluded_ids or (11600 <= lid <= 11699) or (42300 <= lid <= 42399):
             continue
 
-        if lid in ncaa_meta_map:
-            meta = dict(ncaa_meta_map[lid])
+        if lid in special_meta_map:
+            meta = dict(special_meta_map[lid])
             lb_m = league_meta.get(lid) or {}
             if lb_m.get("league_tier"):
                 meta["league_tier"] = lb_m["league_tier"]
@@ -487,7 +505,7 @@ def main():
             continue
 
         # Ensure Women's leagues ending in " W" (e.g. "NBL W", "LFB W") or "LEAGUE XX" with " W" teams are tagged women
-        if lid not in ncaa_meta_map:
+        if lid not in special_meta_map:
             lu = (meta.get("league") or "").upper().strip()
             du = (meta.get("display_name") or "").upper().strip()
             w_team_cnt = sum(1 for t in teams if (t.get("team_name") or "").upper().strip().endswith((" W", "(W)")))
@@ -569,6 +587,7 @@ def main():
                 "opp_tp_pct": bf.get("opp_tp_pct") if bf else None,
                 "opp_tp_rate": bf.get("opp_tp_rate") if bf else None,
                 "opp_tov_pct": bf.get("opp_tov_pct") if bf else None,
+                "opp_pts_pg": bf.get("opp_pts_pg") if bf else None,
                 "reb_pg": bf.get("reb_pg") if bf else None,
                 "ast_pg": bf.get("ast_pg") if bf else None,
                 "_l8_opp_tov_pct": bf.get("_l8_opp_tov_pct") if bf else None,

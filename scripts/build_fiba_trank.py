@@ -192,6 +192,9 @@ def _compute_league_box_factors(lid: int) -> dict:
                 if p_est > 30:
                     poss = p_est
             logs.setdefault(nk, []).append({
+                "pts": own_pts if own_pts is not None else (2 * (fgm - tpm) + 3 * tpm + ftm),
+                "tov": tov,
+                "tov_den": (fga + 0.44 * fta + tov) if tov is not None else 0.0,
                 "opp_tov": opp_tov,
                 "opp_tov_den": (opp_fga + 0.44 * opp_fta + opp_tov) if (opp_fga > 0 and opp_tov is not None) else 0.0,
                 "opp_tpm": opp_tpm,
@@ -209,6 +212,8 @@ def _compute_league_box_factors(lid: int) -> dict:
 
         l8_opp_tov_pct = None
         l8_opp_tp_pct = None
+        l8_tov_pct = None
+        l8_pts_pg = None
         l8_pace = None
         gl = logs.get(nk, [])
         if len(gl) >= 5:
@@ -217,14 +222,21 @@ def _compute_league_box_factors(lid: int) -> dict:
             ot_sum = sum(x["opp_tov"] for x in sub if x["opp_tov"] is not None)
             if ot_den > 0:
                 l8_opp_tov_pct = round(ot_sum / ot_den * 100, 1)
+            t_den = sum(x["tov_den"] for x in sub if x["tov"] is not None)
+            t_sum = sum(x["tov"] for x in sub if x["tov"] is not None)
+            if t_den > 0:
+                l8_tov_pct = round(t_sum / t_den * 100, 1)
             otpa_sum = sum(x["opp_tpa"] for x in sub)
             otpm_sum = sum(x["opp_tpm"] for x in sub)
             if otpa_sum > 0:
                 l8_opp_tp_pct = round(otpm_sum / otpa_sum * 100, 1)
+            l8_pts_pg = round(sum(x["pts"] for x in sub) / len(sub), 1)
             poss_vals = [x["poss"] for x in sub if x["poss"] is not None]
             if len(poss_vals) >= 5:
                 l8_pace = round(sum(poss_vals) / len(poss_vals), 1)
 
+        tov_pct = round(b["tov"] / b["tov_poss_denom"] * 100, 1) if b["tov_poss_denom"] > 0 else None
+        pts_pg = round(b["pts"] / g, 1)
         opp_tov_pct = round(b["opp_tov"] / b["opp_tov_poss_denom"] * 100, 1) if b["opp_tov_poss_denom"] > 0 else None
         opp_tp_pct = round(b["opp_tpm"] / b["opp_tpa"] * 100, 1) if b["opp_tpa"] > 0 else None
 
@@ -239,7 +251,7 @@ def _compute_league_box_factors(lid: int) -> dict:
             "ft_pct": round(b["ftm"] / b["fta"] * 100, 1) if b["fta"] > 0 else None,
             "ftr": round(b["fta"] / b["fga"] * 100, 1),
             "orb_pct": round(b["orb"] / (b["orb"] + b["opp_drb"]) * 100, 1) if (b["orb"] + b["opp_drb"]) > 0 else None,
-            "tov_pct": round(b["tov"] / b["tov_poss_denom"] * 100, 1) if b["tov_poss_denom"] > 0 else None,
+            "tov_pct": tov_pct,
             "reb_pg": round(b["trb"] / b["trb_g"], 1) if b["trb_g"] > 0 else None,
             "ast_pg": round(b["ast"] / b["ast_g"], 1) if b["ast_g"] > 0 else None,
             "tov_pg": round(b["tov"] / b["tov_g"], 1) if b["tov_g"] > 0 else None,
@@ -251,6 +263,8 @@ def _compute_league_box_factors(lid: int) -> dict:
             "opp_pts_pg": round(b["opp_pts"] / b["opp_pts_g"], 1) if b["opp_pts_g"] > 0 else None,
             "_l8_opp_tov_pct": l8_opp_tov_pct if l8_opp_tov_pct is not None else opp_tov_pct,
             "_l8_opp_tp_pct": l8_opp_tp_pct if l8_opp_tp_pct is not None else opp_tp_pct,
+            "_l8_tov_pct": l8_tov_pct if l8_tov_pct is not None else tov_pct,
+            "_l8_pts_pg": l8_pts_pg if l8_pts_pg is not None else pts_pg,
             "_l8_pace": l8_pace,
         }
     return out
@@ -261,7 +275,7 @@ def _attach_over_under_scores(all_teams: list[dict]):
     metrics_needed = [
         "adj_d", "adj_o", "ts_pct", "adj_t", "tp_pct", "opp_ts_pct", "tov_pct", "tp_rate",
         "efg_pct", "ftr", "ft_pct", "tpa_pg", "opp_tp_rate", "opp_tov_pct", "opp_tp_pct", "opp_pts_pg",
-        "_l8_opp_tov_pct", "_l8_opp_tp_pct", "_l8_pace",
+        "vol", "_l8_opp_tov_pct", "_l8_opp_tp_pct", "_l8_tov_pct", "_l8_pts_pg", "_l8_pace",
     ]
     cohorts = {}
     for t in all_teams:
@@ -366,7 +380,33 @@ def _attach_over_under_scores(all_teams: list[dict]):
         t["over_score"] = round(sum(w * v for w, v in over_parts if v is not None) / ow_sum * 100.0, 1) if ow_sum > 0 else None
         t["under_score"] = round(sum(w * v for w, v in under_parts if v is not None) / uw_sum * 100.0, 1) if uw_sum > 0 else None
 
-        for transient in ("_l8_opp_tov_pct", "_l8_opp_tp_pct", "_l8_pace"):
+        # Side-by-side A/B walk-forward FIBA scores (L8 Opp3P% + L8 Pace + L8 TOV% + L8 Pts/G + Vol)
+        if pool == "FIBA":
+            wf_pace = p["_l8_pace"] if p["_l8_pace"] is not None else p["adj_t"]
+            wf_tov = p["_l8_tov_pct"] if p["_l8_tov_pct"] is not None else p["tov_pct"]
+            wf_over_parts = [
+                (0.25, _inv(p["_l8_opp_tp_pct"])),
+                (0.25, wf_pace),
+                (0.20, _inv(wf_tov)),
+                (0.15, p["_l8_pts_pg"]),
+                (0.15, p["vol"]),
+            ]
+            wf_under_parts = [
+                (0.30, p["_l8_opp_tp_pct"]),
+                (0.25, _inv(wf_pace)),
+                (0.20, wf_tov),
+                (0.15, _inv(p["_l8_pts_pg"])),
+                (0.10, _inv(p["vol"])),
+            ]
+            wfo_sum = sum(w for w, v in wf_over_parts if v is not None)
+            wfu_sum = sum(w for w, v in wf_under_parts if v is not None)
+            t["wf_over_score"] = round(sum(w * v for w, v in wf_over_parts if v is not None) / wfo_sum * 100.0, 1) if wfo_sum > 0 else None
+            t["wf_under_score"] = round(sum(w * v for w, v in wf_under_parts if v is not None) / wfu_sum * 100.0, 1) if wfu_sum > 0 else None
+        else:
+            t["wf_over_score"] = None
+            t["wf_under_score"] = None
+
+        for transient in ("_l8_opp_tov_pct", "_l8_opp_tp_pct", "_l8_tov_pct", "_l8_pts_pg", "_l8_pace"):
             t.pop(transient, None)
 
 
@@ -592,6 +632,8 @@ def main():
                 "ast_pg": bf.get("ast_pg") if bf else None,
                 "_l8_opp_tov_pct": bf.get("_l8_opp_tov_pct") if bf else None,
                 "_l8_opp_tp_pct": bf.get("_l8_opp_tp_pct") if bf else None,
+                "_l8_tov_pct": bf.get("_l8_tov_pct") if bf else None,
+                "_l8_pts_pg": bf.get("_l8_pts_pg") if bf else None,
                 "_l8_pace": bf.get("_l8_pace") if bf else None,
                 # Betting context
                 "buffer_floor_pct": round(tlb["flat_floor_rate"] * 100, 1) if (tlb and tlb.get("flat_floor_rate") is not None) else None,

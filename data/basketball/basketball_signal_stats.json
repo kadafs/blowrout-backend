@@ -1,8 +1,8 @@
 {
-  "updated_at": "2026-12-23T09:02:24.910126",
+  "updated_at": "2026-12-23T12:55:58.148885",
   "scope": "MULTI_SEGMENT_CALIBRATED",
   "scope_description": "Empirically audited basketball performance benchmarks partitioned by league archetype",
-  "total_graded_games": 17751,
+  "total_graded_games": 17757,
   "baseline": {
     "moneyline_pct": 68.0,
     "under_model_pct": 55.5,
@@ -39,14 +39,14 @@
     }
   },
   "shootout": {
-    "sample": 448,
-    "over_model_pct": 35.5,
-    "under_model_pct": 64.5,
+    "sample": 449,
+    "over_model_pct": 35.4,
+    "under_model_pct": 64.6,
     "avg_score_delta": -5.0,
-    "moneyline_pct": 59.8,
-    "market_sample": 400,
-    "market_over_pct": 53.0,
-    "market_under_pct": 46.5,
+    "moneyline_pct": 59.7,
+    "market_sample": 401,
+    "market_over_pct": 52.9,
+    "market_under_pct": 46.6,
     "avg_market_delta": 1.6,
     "sharp_shootout": {
       "sample": 211,
@@ -57,12 +57,12 @@
       "avg_mkt_delta": 2.1
     },
     "regular": {
-      "sample": 237,
-      "over_model_pct": 47.7,
+      "sample": 238,
+      "over_model_pct": 47.5,
       "avg_score_delta": -0.0,
-      "mkt_sample": 189,
-      "over_mkt_pct": 50.3,
-      "avg_mkt_delta": 1.0
+      "mkt_sample": 190,
+      "over_mkt_pct": 50.0,
+      "avg_mkt_delta": 0.9
     }
   },
   "drag_down": {
@@ -77,7 +77,7 @@
     "moneyline_pct": 69.5
   },
   "smart_edge": {
-    "sample": 855,
+    "sample": 856,
     "under": {
       "sample": 438,
       "mkt_sample": 435,
@@ -100,9 +100,9 @@
       }
     },
     "over": {
-      "sample": 417,
-      "mkt_sample": 365,
-      "market_over_pct": 54.5,
+      "sample": 418,
+      "mkt_sample": 366,
+      "market_over_pct": 54.4,
       "avg_market_delta": 3.1
     }
   },
@@ -263,17 +263,17 @@
       "status": "WARNING",
       "threshold_pct": 55.0,
       "min_sample": 3,
-      "sample": 37,
+      "sample": 38,
       "hits": 20,
-      "win_rate": 54.1,
+      "win_rate": 52.6,
       "under_plays": 7,
       "under_hits": 4,
       "under_wr": 57.1,
-      "over_plays": 30,
+      "over_plays": 31,
       "over_hits": 16,
-      "over_wr": 53.3,
-      "net_units": 1.18,
-      "reason": "Below Benchmark: Combined Smart Filter hit rate is 54.1% (20/37 hits) vs. 55.0% threshold.",
+      "over_wr": 51.6,
+      "net_units": 0.18,
+      "reason": "Below Benchmark: Combined Smart Filter hit rate is 52.6% (20/38 hits) vs. 55.0% threshold.",
       "country": "Australia",
       "league": "NBL",
       "segment": "FIBA_CORE"
@@ -1745,8 +1745,8 @@
   "segments": {
     "FIBA_CORE": {
       "name": "FIBA Core (40m)",
-      "sample": 7786,
-      "market_sample": 7051,
+      "sample": 7788,
+      "market_sample": 7053,
       "under": {
         "sample": 438,
         "mkt_sample": 435,
@@ -1769,9 +1769,9 @@
         }
       },
       "over": {
-        "sample": 417,
-        "mkt_sample": 365,
-        "market_over_pct": 54.5,
+        "sample": 418,
+        "mkt_sample": 366,
+        "market_over_pct": 54.4,
         "avg_market_delta": 3.1
       }
     },

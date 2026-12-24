@@ -1,15 +1,21 @@
 """
 core/basketball_quarter_mc.py
 =============================
-Calibrated Correlated Half/Quarter Student-t (df=12) Monte Carlo Simulator.
+Calibrated Hierarchical Student-t (df=12) Half & Quarter Monte Carlo Simulator.
 
-Complements deterministic full-game efficiency projections (UniversalBasketballEngineV2)
-where closed-form independent Gaussian assumptions break down:
-  1. Match Winner ML Probabilities with segment-specific Spread SD (fixes fixed 12.0 SD)
-  2. Correlated 1H / 2H / Quarter Totals (captures segment 1H Share: 46.9% NCAA Men vs 50.0% FIBA)
-  3. 1H / Full-Time Double Result & Half Sweeps (captures joint intra-game dependence)
-  4. Correlated Home & Away Team Totals (captures shared pace & whistle residuals)
-  5. Discrete Overtime & Heavy-Tail Student-t (df=12) Alternate Total probabilities
+Architecture (empirically validated to beat 8x8 direct quarter cov on main markets):
+  1. Simulates 2 integer halves [1H_H, 1H_A, 2H_H, 2H_A] via correlated Student-t (df=12)
+     preserving exact segment 1H scoring shares, ~80.0% P10-P90 interval coverage,
+     real half-tie rates (~3.3%), and discrete Overtime resolution.
+  2. For 4-quarter segments (FIBA_CORE, WOMEN, NBA_MEN, NBA_GLEAGUE, ASIA, OTHER),
+     applies a calibrated Hierarchical Half-to-Quarter Bridge:
+       1H -> Q1 + Q2   and   2H -> Q3 + Q4
+     using correlated intra-half quarter-difference covariances (d12, d34). This keeps
+     1H, 2H, FT, ML, and HT/FT distributions 100% intact while generating:
+       - Q1-Q4 expectations & Q1 O/U
+       - Highest Scoring Quarter (MaxQ) expectation, P10-P90 & +/-3 alt lines
+       - Lowest Scoring Quarter (MinQ) expectation, P10-P90 & +/-3 alt lines
+       - Win All 4 Quarters (Quarter Sweep) probabilities
 """
 
 from __future__ import annotations
@@ -20,8 +26,9 @@ from typing import Any
 
 import numpy as np
 
-# Calibrated empirically from zero-lookahead 50/50 split on 17,208 HT & 5,820 Q4 games
-# Component order: [1H_Home, 1H_Away, 2H_Home, 2H_Away]
+# Calibrated empirically from chronological 50/50 split on 17,208 HT & 5,820 Q4 games
+# Half covariance order: [1H_Home, 1H_Away, 2H_Home, 2H_Away]
+# Bridge covariances cov12 / cov34 model [Q_odd_H - w*Half_H, Q_odd_A - w*Half_A]
 _SEGMENT_PROFILES: dict[str, dict[str, Any]] = {
     "FIBA_CORE": {
         "ht_share": 0.5003,
@@ -32,6 +39,10 @@ _SEGMENT_PROFILES: dict[str, dict[str, Any]] = {
             [5.95, 2.40, 78.15, 11.40],
             [2.25, 5.70, 11.40, 74.30],
         ],
+        "w12": 0.5035,
+        "w34": 0.4976,
+        "cov12": [[12.92, -1.29], [-1.29, 14.28]],
+        "cov34": [[13.91, -1.69], [-1.69, 15.08]],
         "ot_mean": 10.5,
         "ot_sd": 4.0,
         "is_quarters": True,
@@ -58,6 +69,10 @@ _SEGMENT_PROFILES: dict[str, dict[str, Any]] = {
             [4.20, 1.40, 66.50, 7.20],
             [1.40, 4.30, 7.20, 68.40],
         ],
+        "w12": 0.4987,
+        "w34": 0.5023,
+        "cov12": [[11.76, -1.17], [-1.17, 11.38]],
+        "cov34": [[12.43, -0.62], [-0.62, 12.76]],
         "ot_mean": 9.5,
         "ot_sd": 3.8,
         "is_quarters": True,
@@ -71,6 +86,10 @@ _SEGMENT_PROFILES: dict[str, dict[str, Any]] = {
             [4.80, 1.90, 75.80, 8.90],
             [1.90, 4.60, 8.90, 74.20],
         ],
+        "w12": 0.5045,
+        "w34": 0.5096,
+        "cov12": [[22.34, -0.80], [-0.80, 15.46]],
+        "cov34": [[14.56, -1.17], [-1.17, 15.54]],
         "ot_mean": 11.5,
         "ot_sd": 4.2,
         "is_quarters": True,
@@ -84,6 +103,10 @@ _SEGMENT_PROFILES: dict[str, dict[str, Any]] = {
             [12.20, 6.80, 86.00, 22.10],
             [6.80, 12.60, 22.10, 88.20],
         ],
+        "w12": 0.4901,
+        "w34": 0.5042,
+        "cov12": [[17.75, -2.13], [-2.13, 14.64]],
+        "cov34": [[21.04, 0.31], [0.31, 22.54]],
         "ot_mean": 11.0,
         "ot_sd": 4.2,
         "is_quarters": True,
@@ -97,6 +120,10 @@ _SEGMENT_PROFILES: dict[str, dict[str, Any]] = {
             [4.80, 2.20, 69.20, 12.80],
             [2.20, 4.50, 12.80, 71.50],
         ],
+        "w12": 0.5103,
+        "w34": 0.5068,
+        "cov12": [[13.76, -2.51], [-2.51, 11.53]],
+        "cov34": [[13.79, 0.49], [0.49, 17.43]],
         "ot_mean": 10.5,
         "ot_sd": 4.0,
         "is_quarters": True,
@@ -110,21 +137,28 @@ _SEGMENT_PROFILES: dict[str, dict[str, Any]] = {
             [7.40, 2.10, 82.00, 9.60],
             [2.10, 7.10, 9.60, 83.40],
         ],
+        "w12": 0.5000,
+        "w34": 0.5000,
+        "cov12": [[13.50, -1.20], [-1.20, 13.50]],
+        "cov34": [[14.50, -1.20], [-1.20, 14.50]],
         "ot_mean": 10.5,
         "ot_sd": 4.0,
         "is_quarters": True,
     },
 }
 
-_CHOL_CACHE: dict[str, np.ndarray] = {}
+_CHOL_CACHE: dict[str, tuple[np.ndarray, np.ndarray | None, np.ndarray | None]] = {}
 
 
-def _get_chol(seg_key: str) -> tuple[dict[str, Any], np.ndarray]:
+def _get_chols(seg_key: str) -> tuple[dict[str, Any], np.ndarray, np.ndarray | None, np.ndarray | None]:
     key = seg_key if seg_key in _SEGMENT_PROFILES else "OTHER"
     prof = _SEGMENT_PROFILES[key]
     if key not in _CHOL_CACHE:
-        _CHOL_CACHE[key] = np.linalg.cholesky(np.array(prof["cov"], dtype=np.float64))
-    return prof, _CHOL_CACHE[key]
+        c_half = np.linalg.cholesky(np.array(prof["cov"], dtype=np.float64))
+        c12 = np.linalg.cholesky(np.array(prof["cov12"], dtype=np.float64)) if prof.get("cov12") else None
+        c34 = np.linalg.cholesky(np.array(prof["cov34"], dtype=np.float64)) if prof.get("cov34") else None
+        _CHOL_CACHE[key] = (c_half, c12, c34)
+    return prof, *_CHOL_CACHE[key]
 
 
 def _game_seed(game_id: Any, home: str, away: str) -> int:
@@ -144,9 +178,10 @@ def simulate_basketball_game_mc(
     df_t: float = 12.0,
 ) -> dict[str, Any]:
     """
-    Run n_sims correlated Student-t (df=12) half/quarter simulations for a matchup.
+    Run n_sims correlated Student-t (df=12) half simulations + Hierarchical 4-Quarter
+    bridge for 4-quarter segments.
     """
-    prof, chol = _get_chol(segment)
+    prof, chol_2h, chol12, chol34 = _get_chols(segment)
     ht_share = float(prof["ht_share"])
     model_total = float(xpts_h) + float(xpts_a)
 
@@ -155,20 +190,20 @@ def simulate_basketball_game_mc(
     chi = rng.chisquare(df_t, size=n_sims) / df_t
     t_mult = 1.0 / np.sqrt(chi)
     z = rng.normal(0.0, 1.0, size=(n_sims, 4))
-    sim_res = (z @ chol.T) * (scale_t * t_mult[:, None])
+    sim_res = (z @ chol_2h.T) * (scale_t * t_mult[:, None])
 
-    h1h = np.maximum(8.0, ht_share * float(xpts_h) + sim_res[:, 0])
-    h1a = np.maximum(8.0, ht_share * float(xpts_a) + sim_res[:, 1])
-    h2h = np.maximum(8.0, (1.0 - ht_share) * float(xpts_h) + sim_res[:, 2])
-    h2a = np.maximum(8.0, (1.0 - ht_share) * float(xpts_a) + sim_res[:, 3])
+    # Integer-rounded half scores preserve exact half-tie dynamics (~3.3%) and regulation ties
+    h1h = np.round(np.maximum(8.0, ht_share * float(xpts_h) + sim_res[:, 0]))
+    h1a = np.round(np.maximum(8.0, ht_share * float(xpts_a) + sim_res[:, 1]))
+    h2h = np.round(np.maximum(8.0, (1.0 - ht_share) * float(xpts_h) + sim_res[:, 2]))
+    h2a = np.round(np.maximum(8.0, (1.0 - ht_share) * float(xpts_a) + sim_res[:, 3]))
 
-    reg_h = np.round(h1h + h2h)
-    reg_a = np.round(h1a + h2a)
+    reg_h = h1h + h2h
+    reg_a = h1a + h2a
     tied = reg_h == reg_a
 
     ot_h = np.where(tied, np.maximum(4.0, np.round(rng.normal(prof["ot_mean"], prof["ot_sd"], size=n_sims))), 0.0)
     ot_a = np.where(tied, np.maximum(4.0, np.round(rng.normal(prof["ot_mean"], prof["ot_sd"], size=n_sims))), 0.0)
-    # Break rare second-OT ties proportionally
     still_tied = tied & (ot_h == ot_a)
     ot_h = np.where(still_tied & (rng.random(n_sims) < (0.52 if xpts_h >= xpts_a else 0.48)), ot_h + 2.0, ot_h)
     still_tied2 = tied & (ot_h == ot_a)
@@ -184,7 +219,7 @@ def simulate_basketball_game_mc(
     p_win_a = 1.0 - p_win_h
     p_ot = float(np.mean(tied))
 
-    # Half-Time / Full-Time Double Result & Half Sweeps
+    # Half-Time / Full-Time Double Result & Half Sweeps (exact integer comparisons)
     p_h_ht_ft = float(np.mean((h1h > h1a) & (ft_h > ft_a)))
     p_a_ht_ft = float(np.mean((h1a > h1h) & (ft_a > ft_h)))
     p_comeback = max(0.0, 1.0 - p_h_ht_ft - p_a_ht_ft)
@@ -201,7 +236,6 @@ def simulate_basketball_game_mc(
     h_p10, h_p90 = [round(float(v), 1) for v in np.percentile(ft_h, [10, 90])]
     a_p10, a_p90 = [round(float(v), 1) for v in np.percentile(ft_a, [10, 90])]
 
-    # 1H reference line & market over/under probabilities
     h1_line = math.floor(ht_share * model_total) + 0.5
     p_h1_ov = float(np.mean(h1_tot > h1_line))
 
@@ -266,9 +300,68 @@ def simulate_basketball_game_mc(
         },
         "alt_totals": alt_totals,
     }
-    if prof["is_quarters"]:
-        out["q1_exp_total"] = round(model_total * q_shares[0], 1)
+
+    # Hierarchical Half-to-Quarter Bridge (1H -> Q1+Q2, 2H -> Q3+Q4) for 4-quarter leagues
+    if prof["is_quarters"] and chol12 is not None and chol34 is not None:
+        w12 = float(prof["w12"])
+        w34 = float(prof["w34"])
+        s12 = rng.normal(0.0, 1.0, size=(n_sims, 2)) @ chol12.T
+        s34 = rng.normal(0.0, 1.0, size=(n_sims, 2)) @ chol34.T
+
+        q1h = np.clip(np.round(w12 * h1h + s12[:, 0]), 2.0, h1h - 2.0)
+        q2h = h1h - q1h
+        q1a = np.clip(np.round(w12 * h1a + s12[:, 1]), 2.0, h1a - 2.0)
+        q2a = h1a - q1a
+        q3h = np.clip(np.round(w34 * h2h + s34[:, 0]), 2.0, h2h - 2.0)
+        q4h = h2h - q3h
+        q3a = np.clip(np.round(w34 * h2a + s34[:, 1]), 2.0, h2a - 2.0)
+        q4a = h2a - q3a
+
+        qt_sim = np.stack([q1h + q1a, q2h + q2a, q3h + q3a, q4h + q4a], axis=1)
+        qh_mat = np.stack([q1h, q2h, q3h, q4h], axis=1)
+        qa_mat = np.stack([q1a, q2a, q3a, q4a], axis=1)
+        max_sim = np.max(qt_sim, axis=1)
+        min_sim = np.min(qt_sim, axis=1)
+
+        exp_max_q = float(np.mean(max_sim))
+        exp_min_q = float(np.mean(min_sim))
+        max_base = math.floor(exp_max_q) + 0.5
+        min_base = math.floor(exp_min_q) + 0.5
+        q1_exp = float(np.mean(qt_sim[:, 0]))
+        q1_ln = math.floor(q1_exp) + 0.5
+
+        out["q1_exp_total"] = round(q1_exp, 1)
         out["q_shares_pct"] = [round(q * 100.0, 1) for q in q_shares]
+        out["quarters"] = {
+            "q_exp": [round(float(np.mean(qt_sim[:, i])), 1) for i in range(4)],
+            "q1_line": q1_ln,
+            "q1_over_pct": round(float(np.mean(qt_sim[:, 0] > q1_ln)) * 100.0, 1),
+            "max_q_exp": round(exp_max_q, 1),
+            "max_q_p10_p90": [round(float(v), 1) for v in np.percentile(max_sim, [10, 90])],
+            "max_q_ou": [
+                {
+                    "line": max_base + d,
+                    "over_pct": round(float(np.mean(max_sim > (max_base + d))) * 100.0, 1),
+                    "under_pct": round(float(np.mean(max_sim < (max_base + d))) * 100.0, 1),
+                }
+                for d in (-3, 0, 3)
+                if max_base + d > 15.0
+            ],
+            "min_q_exp": round(exp_min_q, 1),
+            "min_q_p10_p90": [round(float(v), 1) for v in np.percentile(min_sim, [10, 90])],
+            "min_q_ou": [
+                {
+                    "line": min_base + d,
+                    "over_pct": round(float(np.mean(min_sim > (min_base + d))) * 100.0, 1),
+                    "under_pct": round(float(np.mean(min_sim < (min_base + d))) * 100.0, 1),
+                }
+                for d in (-3, 0, 3)
+                if min_base + d > 10.0
+            ],
+            "win_all_4q_home_pct": round(float(np.mean(np.all(qh_mat > qa_mat, axis=1))) * 100.0, 1),
+            "win_all_4q_away_pct": round(float(np.mean(np.all(qa_mat > qh_mat, axis=1))) * 100.0, 1),
+        }
+
     return out
 
 

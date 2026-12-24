@@ -182,7 +182,8 @@ def evaluate_odds_edges(
     if oa:
         edges.append({"market": f"ML {pred['away']}", **calc_ev_and_kelly(c["p_away_win"], oa)})
 
-    # Optional Leg Handicap e.g. home -1.5 / +1.5
+    # Optional Leg/Set Handicap e.g. home -1.5 / +1.5
+    unit_lbl = "Sets" if pred.get("format_type") == "sets" else "Legs"
     hcap_line = odds_cfg.get("hcap_home")
     oh_hcap = parse_odds_to_decimal(odds_cfg.get("odds_hcap_home"))
     oa_hcap = parse_odds_to_decimal(odds_cfg.get("odds_hcap_away"))
@@ -191,11 +192,11 @@ def evaluate_odds_edges(
         if key in c["handicaps"]:
             p_cov = c["handicaps"][key]
             if oh_hcap:
-                edges.append({"market": f"{pred['home']} {float(hcap_line):+.1f} Legs", **calc_ev_and_kelly(p_cov, oh_hcap)})
+                edges.append({"market": f"{pred['home']} {float(hcap_line):+.1f} {unit_lbl}", **calc_ev_and_kelly(p_cov, oh_hcap)})
             if oa_hcap:
-                edges.append({"market": f"{pred['away']} {-float(hcap_line):+.1f} Legs", **calc_ev_and_kelly(1.0 - p_cov, oa_hcap)})
+                edges.append({"market": f"{pred['away']} {-float(hcap_line):+.1f} {unit_lbl}", **calc_ev_and_kelly(1.0 - p_cov, oa_hcap)})
 
-    # Total Legs O/U
+    # Total Legs/Sets O/U
     line_legs = odds_cfg.get("line_legs")
     o_ov = parse_odds_to_decimal(odds_cfg.get("odds_legs_over"))
     o_un = parse_odds_to_decimal(odds_cfg.get("odds_legs_under"))
@@ -203,9 +204,9 @@ def evaluate_odds_edges(
         lk = f"{float(line_legs):.1f}"
         if lk in c["total_legs_ou"]:
             if o_ov:
-                edges.append({"market": f"Total Legs Over {lk}", **calc_ev_and_kelly(c["total_legs_ou"][lk]["over"], o_ov)})
+                edges.append({"market": f"Total {unit_lbl} Over {lk}", **calc_ev_and_kelly(c["total_legs_ou"][lk]["over"], o_ov)})
             if o_un:
-                edges.append({"market": f"Total Legs Under {lk}", **calc_ev_and_kelly(c["total_legs_ou"][lk]["under"], o_un)})
+                edges.append({"market": f"Total {unit_lbl} Under {lk}", **calc_ev_and_kelly(c["total_legs_ou"][lk]["under"], o_un)})
 
     # Total 180s O/U
     line_180 = odds_cfg.get("line_180s")
@@ -230,6 +231,7 @@ def predict_single(
     target_date: str,
     race_to: int = 6,
     round_code: str | None = None,
+    format_type: str = "legs",
     p_home_starts: float = 0.50,
     mc_sims: int = 6000,
     odds_cfg: dict[str, Any] | None = None,
@@ -243,6 +245,7 @@ def predict_single(
         ap,
         round_code=round_code,
         race_to=race_to,
+        format_type=format_type,
         p_home_starts_leg1=p_home_starts,
         tour=tour,
         mc_sims=mc_sims,
@@ -255,11 +258,16 @@ def predict_single(
             "three_da": round(hp.three_da, 2),
             "three_da_recent": round(hp.three_da_recent, 2),
             "fir9": round(hp.fir9, 2),
+            "fir9_recent": round(hp.fir9_recent, 2),
             "fir9_3da_gap": round(hp.fir9_3da_gap, 2),
             "coe_pct": round(hp.coe * 100.0, 1),
+            "coe_recent_pct": round(hp.coe_recent * 100.0, 1),
             "hold_pct": round(hp.hold_pct * 100.0, 1),
+            "hold_recent_pct": round(hp.hold_pct_recent * 100.0, 1),
             "break_pct": round(hp.break_pct * 100.0, 1),
+            "break_recent_pct": round(hp.break_pct_recent * 100.0, 1),
             "r180_per_leg": round(hp.r180_per_leg, 3),
+            "r180_per_visit": round(hp.r180_per_visit, 4),
             "avg_win_darts": round(hp.avg_win_darts, 2),
         },
         "away": {
@@ -268,11 +276,16 @@ def predict_single(
             "three_da": round(ap.three_da, 2),
             "three_da_recent": round(ap.three_da_recent, 2),
             "fir9": round(ap.fir9, 2),
+            "fir9_recent": round(ap.fir9_recent, 2),
             "fir9_3da_gap": round(ap.fir9_3da_gap, 2),
             "coe_pct": round(ap.coe * 100.0, 1),
+            "coe_recent_pct": round(ap.coe_recent * 100.0, 1),
             "hold_pct": round(ap.hold_pct * 100.0, 1),
+            "hold_recent_pct": round(ap.hold_pct_recent * 100.0, 1),
             "break_pct": round(ap.break_pct * 100.0, 1),
+            "break_recent_pct": round(ap.break_pct_recent * 100.0, 1),
             "r180_per_leg": round(ap.r180_per_leg, 3),
+            "r180_per_visit": round(ap.r180_per_visit, 4),
             "avg_win_darts": round(ap.avg_win_darts, 2),
         },
     }
@@ -295,9 +308,13 @@ def format_matchup_report(res: dict[str, Any]) -> str:
     h_mh_str = f"{c['p_home_hold']*100:.1f}%"
     a_mh_str = f"{c['p_away_hold']*100:.1f}%"
 
+    unit_lbl = "SETS" if res.get("format_type") == "sets" else "LEGS"
+    unit_word = "Sets" if res.get("format_type") == "sets" else "Legs"
+    exp_u = c.get("expected_units", c["expected_legs"])
+    sets_note = f" {unit_word} / {c['expected_legs']:.1f} Legs" if res.get("format_type") == "sets" else ""
     lines = [
         "=" * 78,
-        f"DARTS MATCHUP: {res['home']}  vs  {res['away']}   (Best of {2*res['race_to']-1} / First to {res['race_to']})",
+        f"DARTS MATCHUP: {res['home']}  vs  {res['away']}   (Best of {2*res['race_to']-1} {unit_word} / First to {res['race_to']})",
         "=" * 78,
         f"{'Metric':<18} | {res['home']:<25} | {res['away']:<25}",
         "-" * 78,
@@ -317,7 +334,7 @@ def format_matchup_report(res: dict[str, Any]) -> str:
         f"  Top-Down DP : {td['p_home_win']*100:5.2f}% / {td['p_away_win']*100:5.2f}%   |   Monte Carlo 501 ({mc['n_sims']} sims): {mc['p_home_win']*100:5.2f}% / {mc['p_away_win']*100:5.2f}%",
         f"  Top Scores  : {', '.join(f'{k} ({v*100:.1f}%)' for k, v in td['scorelines_top'][:5])}",
         "",
-        f"TOTAL LEGS (Exp = {c['expected_legs']:.2f}):  "
+        f"TOTAL {unit_lbl} (Exp = {exp_u:.2f}{sets_note}):  "
         + " | ".join(f"{k}: O {o*100:.1f}% / U {u*100:.1f}%" for k, o, u in _best_ou_summary(c["total_legs_ou"])[:3]),
         "HANDICAPS:   "
         + " | ".join(f"{res['home']} {k.replace('home_','')} = {v*100:.1f}% ({1/max(v,1e-4):.2f})" for k, v in c["handicaps"].items() if k in ("home_-2.5", "home_-1.5", "home_+1.5", "home_+2.5")),
@@ -342,6 +359,7 @@ def main() -> None:
     parser.add_argument("--best-of", type=int, default=None, help="Match format Best-of-N legs (e.g. 11 -> race to 6)")
     parser.add_argument("--race-to", type=int, default=None, help="First to N legs (overrides --best-of)")
     parser.add_argument("--round", type=str, default=None, help="Round code e.g. T128, T64, T4, T2")
+    parser.add_argument("--format", choices=("legs", "sets"), default="legs", help="Scoring format: legs (default) or sets (World Championship / WGP)")
     parser.add_argument("--as-of", type=str, default=None, help="Cutoff YYYY-MM-DD for zero-lookahead profiling")
     parser.add_argument("--mc-sims", type=int, default=6000)
 
@@ -393,7 +411,7 @@ def main() -> None:
             "odds_180_over": args.odds_180_over,
             "odds_180_under": args.odds_180_under,
         }
-        res = predict_single(profiler, h_name, a_name, target_date, race_to=default_race, round_code=args.round, mc_sims=args.mc_sims, odds_cfg=odds_cfg)
+        res = predict_single(profiler, h_name, a_name, target_date, race_to=default_race, round_code=args.round, format_type=args.format, mc_sims=args.mc_sims, odds_cfg=odds_cfg)
         print(format_matchup_report(res))
         results.append(res)
 
@@ -421,7 +439,7 @@ def main() -> None:
             hn = resolve_player_name(item["home"], known_players)
             an = resolve_player_name(item["away"], known_players)
             r_to = item.get("race_to") or (((item["best_of"] + 1) // 2) if item.get("best_of") else race_to_for_round(item.get("round_code"), fallback=default_race))
-            res = predict_single(profiler, hn, an, target_date, race_to=r_to, round_code=item.get("round_code"), mc_sims=args.mc_sims, odds_cfg=item)
+            res = predict_single(profiler, hn, an, target_date, race_to=r_to, round_code=item.get("round_code"), format_type=item.get("format_type", args.format), mc_sims=args.mc_sims, odds_cfg=item)
             print(format_matchup_report(res))
             results.append(res)
     else:

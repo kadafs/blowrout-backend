@@ -219,6 +219,7 @@ def predict_monte_carlo(
     home: PlayerProfile,
     away: PlayerProfile,
     race_to: int = 6,
+    format_type: str = "legs",
     n_sims: int = 6000,
     p_home_starts_leg1: float = 0.50,
     tour: dict[str, float] | None = None,
@@ -226,7 +227,7 @@ def predict_monte_carlo(
 ) -> dict[str, Any]:
     """
     Simulate n_sims full matches by generating independent 501 visit-by-visit legs
-    (A throwing first & B throwing first) and chaining alternating legs to race_to.
+    (A throwing first & B throwing first) and chaining into either Leg Play or Set Play.
     """
     b = tour or DEFAULT_TOUR_BASELINE
     rng = np.random.default_rng(seed)
@@ -237,9 +238,7 @@ def predict_monte_carlo(
     coe_a = 0.70 * away.coe + 0.30 * away.coe_recent
     tour_coe = b.get("coe", DEFAULT_TOUR_BASELINE["coe"])
 
-    # Simulate pool of legs per starter (roughly n_sims * max_legs / 2 legs; 2*race_to upper bound per match)
-    max_legs_match = 2 * race_to - 1
-    # Generate enough simulated legs with replacement or large pool (12,000 legs/starter handles 10,000 matches fast)
+    max_units = 2 * race_to - 1
     pool_size = max(5000, int(n_sims * 1.5))
     w_hf, d_hf, h180_hf, a180_hf = _simulate_legs_batch(p_vec_h, p_vec_a, coe_h, coe_a, tour_coe, pool_size, 0, rng)
     w_af, d_af, h180_af, a180_af = _simulate_legs_batch(p_vec_h, p_vec_a, coe_h, coe_a, tour_coe, pool_size, 1, rng)
@@ -250,36 +249,71 @@ def predict_monte_carlo(
     avg_win_darts_a = float(d_af[~w_af].mean()) if np.any(~w_af) else 15.7
     sim_180_per_leg = float((h180_hf.sum() + a180_hf.sum() + h180_af.sum() + a180_af.sum()) / (2 * pool_size))
 
-    # Draw n_sims matches x max_legs_match by sampling legs with replacement from simulated pools
-    # Shape: (n_sims, max_legs_match)
-    idx_h = rng.integers(0, pool_size, size=(n_sims, max_legs_match))
-    idx_a = rng.integers(0, pool_size, size=(n_sims, max_legs_match))
-
     first_home = rng.random(n_sims) < p_home_starts_leg1  # (n_sims,)
-    leg_slots = np.arange(max_legs_match)[None, :]
-    slot_home_throws = ((leg_slots % 2) == 0) == first_home[:, None]
-
-    leg_home_win = np.where(slot_home_throws, w_hf[idx_h], w_af[idx_a])
-    leg_180s = np.where(
-        slot_home_throws,
-        h180_hf[idx_h] + a180_hf[idx_h],
-        h180_af[idx_a] + a180_af[idx_a],
-    )
-
-    # Prefix sums of legs won per match until either side reaches race_to
-    cum_h = np.cumsum(leg_home_win, axis=1)
-    cum_a = np.cumsum(~leg_home_win, axis=1)
-    done_mask = (cum_h >= race_to) | (cum_a >= race_to)
-    # Index (0-based) of decisive leg -> legs played = decisive_idx + 1
-    decisive_idx = np.argmax(done_mask, axis=1)
     match_rows = np.arange(n_sims)
-    final_h = cum_h[match_rows, decisive_idx]
-    final_a = cum_a[match_rows, decisive_idx]
-    final_legs = decisive_idx + 1
+    exact_legs_dist: dict[int, float] | None = None
 
-    # Total 180s accumulated up to decisive_idx inclusive
-    cum_180 = np.cumsum(leg_180s, axis=1)
-    final_180s = cum_180[match_rows, decisive_idx]
+    if format_type == "sets":
+        # Simulate Best-of-(2*race_to-1) sets, each set Best-of-5 legs (first to 3 legs)
+        idx_h = rng.integers(0, pool_size, size=(n_sims, max_units, 5))
+        idx_a = rng.integers(0, pool_size, size=(n_sims, max_units, 5))
+
+        set_slots = np.arange(max_units)[None, :]
+        set_home_starts = ((set_slots % 2) == 0) == first_home[:, None]  # (n_sims, max_units)
+        leg_slots = np.arange(5)[None, None, :]
+        leg_home_throws = ((leg_slots % 2) == 0) == set_home_starts[:, :, None]  # (n_sims, max_units, 5)
+
+        leg_hw = np.where(leg_home_throws, w_hf[idx_h], w_af[idx_a])
+        leg_180 = np.where(
+            leg_home_throws,
+            h180_hf[idx_h] + a180_hf[idx_h],
+            h180_af[idx_a] + a180_af[idx_a],
+        )
+
+        cum_lh = np.cumsum(leg_hw, axis=2)
+        cum_la = np.cumsum(~leg_hw, axis=2)
+        set_done = (cum_lh >= 3) | (cum_la >= 3)
+        dec_leg = np.argmax(set_done, axis=2)  # (n_sims, max_units)
+
+        flat_r = np.repeat(match_rows[:, None], max_units, axis=1)
+        flat_s = np.repeat(set_slots, n_sims, axis=0)
+        set_home_win = cum_lh[flat_r, flat_s, dec_leg] > cum_la[flat_r, flat_s, dec_leg]
+        set_legs_count = dec_leg + 1
+        set_180s = np.cumsum(leg_180, axis=2)[flat_r, flat_s, dec_leg]
+
+        cum_sh = np.cumsum(set_home_win, axis=1)
+        cum_sa = np.cumsum(~set_home_win, axis=1)
+        match_done = (cum_sh >= race_to) | (cum_sa >= race_to)
+        dec_set = np.argmax(match_done, axis=1)
+
+        final_h = cum_sh[match_rows, dec_set]
+        final_a = cum_sa[match_rows, dec_set]
+        final_legs = np.cumsum(set_legs_count, axis=1)[match_rows, dec_set]
+        final_180s = np.cumsum(set_180s, axis=1)[match_rows, dec_set]
+
+        u_legs, c_legs = np.unique(final_legs, return_counts=True)
+        exact_legs_dist = {int(ll): float(cnt) / n_sims for ll, cnt in zip(u_legs, c_legs)}
+    else:
+        idx_h = rng.integers(0, pool_size, size=(n_sims, max_units))
+        idx_a = rng.integers(0, pool_size, size=(n_sims, max_units))
+
+        leg_slots = np.arange(max_units)[None, :]
+        slot_home_throws = ((leg_slots % 2) == 0) == first_home[:, None]
+
+        leg_home_win = np.where(slot_home_throws, w_hf[idx_h], w_af[idx_a])
+        leg_180s = np.where(
+            slot_home_throws,
+            h180_hf[idx_h] + a180_hf[idx_h],
+            h180_af[idx_a] + a180_af[idx_a],
+        )
+
+        cum_h = np.cumsum(leg_home_win, axis=1)
+        cum_a = np.cumsum(~leg_home_win, axis=1)
+        done_mask = (cum_h >= race_to) | (cum_a >= race_to)
+        decisive_idx = np.argmax(done_mask, axis=1)
+        final_h = cum_h[match_rows, decisive_idx]
+        final_a = cum_a[match_rows, decisive_idx]
+        final_180s = np.cumsum(leg_180s, axis=1)[match_rows, decisive_idx]
 
     p_home_win = float(np.mean(final_h > final_a))
     p_away_win = 1.0 - p_home_win
@@ -289,17 +323,27 @@ def predict_monte_carlo(
     for (hh, aa), cnt in zip(unique_scores, counts):
         scorelines[(int(hh), int(aa))] = float(cnt) / n_sims
 
-    summary = summarize_scorelines(scorelines, race_to, sim_180_per_leg)
-    # Override exact MC 180s O/U & expectation directly from simulated trajectories (no Poisson needed!)
+    summary = summarize_scorelines(
+        scorelines,
+        race_to,
+        sim_180_per_leg,
+        format_type=format_type,
+        exact_legs_dist=exact_legs_dist,
+    )
+    exp_180_mc = float(np.mean(final_180s))
+    center_180 = max(5, min(31, round(exp_180_mc)))
+    lines_180 = sorted({x + 0.5 for x in range(max(2, center_180 - 3), min(35, center_180 + 4))})
     ou_180_mc: dict[str, dict[str, float]] = {}
-    for half in (2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5):
-        p_ov = float(np.mean(final_180s > half))
-        ou_180_mc[f"{half:.1f}"] = {"over": round(p_ov, 4), "under": round(1.0 - p_ov, 4)}
-    summary["expected_180s"] = round(float(np.mean(final_180s)), 3)
+    for half in lines_180:
+        if 2.5 <= half <= 34.5:
+            p_ov = float(np.mean(final_180s > half))
+            ou_180_mc[f"{half:.1f}"] = {"over": round(p_ov, 4), "under": round(1.0 - p_ov, 4)}
+    summary["expected_180s"] = round(exp_180_mc, 3)
     summary["total_180s_ou"] = ou_180_mc
 
     return {
         "model": "monte_carlo_501",
+        "format_type": format_type,
         "n_sims": n_sims,
         "p_home_hold": round(p_home_hold, 5),
         "p_away_hold": round(p_away_hold, 5),
@@ -321,6 +365,7 @@ def predict_consensus(
     away: PlayerProfile,
     round_code: str | None = None,
     race_to: int | None = None,
+    format_type: str = "legs",
     p_home_starts_leg1: float = 0.50,
     tour: dict[str, float] | None = None,
     td_weight: float = 0.60,
@@ -331,12 +376,13 @@ def predict_consensus(
     Combine Top-Down Analytic DP + Visit-by-Visit 501 Monte Carlo into final Consensus projection.
     """
     r_to = race_to if race_to is not None else race_to_for_round(round_code, fallback=6)
-    td = predict_top_down(home, away, race_to=r_to, p_home_starts_leg1=p_home_starts_leg1, tour=tour)
-    mc = predict_monte_carlo(home, away, race_to=r_to, n_sims=mc_sims, p_home_starts_leg1=p_home_starts_leg1, tour=tour, seed=seed)
+    td = predict_top_down(home, away, race_to=r_to, format_type=format_type, p_home_starts_leg1=p_home_starts_leg1, tour=tour)
+    mc = predict_monte_carlo(home, away, race_to=r_to, format_type=format_type, n_sims=mc_sims, p_home_starts_leg1=p_home_starts_leg1, tour=tour, seed=seed)
 
     mc_weight = 1.0 - td_weight
     p_home = td_weight * td["p_home_win"] + mc_weight * mc["p_home_win"]
     p_away = 1.0 - p_home
+    exp_units = td_weight * td["expected_units"] + mc_weight * mc["expected_units"]
     exp_legs = td_weight * td["expected_legs"] + mc_weight * mc["expected_legs"]
     exp_180s = td_weight * td["expected_180s"] + mc_weight * mc["expected_180s"]
 
@@ -374,6 +420,7 @@ def predict_consensus(
         "home": home.name,
         "away": away.name,
         "round_code": round_code,
+        "format_type": format_type,
         "race_to": r_to,
         "consensus": {
             "p_home_win": round(p_home, 5),
@@ -383,7 +430,9 @@ def predict_consensus(
             "pick": home.name if p_home >= 0.5 else away.name,
             "alignment": alignment,
             "model_gap": round(gap, 4),
+            "expected_units": round(exp_units, 3),
             "expected_legs": round(exp_legs, 3),
+            "total_units_ou": ou_legs,
             "total_legs_ou": ou_legs,
             "handicaps": handicaps,
             "expected_180s": round(exp_180s, 3),

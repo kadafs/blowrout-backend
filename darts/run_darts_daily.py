@@ -32,6 +32,7 @@ from darts.fetch_dartconnect import (
     init_tv_session,
     load_matches_store,
 )
+from darts.fetch_tv_fixtures import fetch_upcoming_tv_fixtures
 from darts.player_profiles import ZeroLookaheadProfiler, extract_appearances, group_by_event_date
 from darts.predict_matchup import build_latest_profiler, predict_single
 from darts.top_down_darts import race_to_for_round
@@ -98,16 +99,20 @@ def _compact_prediction_card(
     event_name: str,
     status: str = "UPCOMING",
     actual: dict[str, Any] | None = None,
+    extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     c = pred["consensus"]
     td = pred["top_down"]
     mc = pred["monte_carlo"]
+    fmt = pred.get("format_type", "legs")
     card: dict[str, Any] = {
         "event_id": event_id,
         "event_name": event_name,
         "match_date": match_date,
         "round_code": pred.get("round_code"),
+        "format_type": fmt,
         "race_to": pred["race_to"],
+        "best_of": 2 * pred["race_to"] - 1,
         "status": status,
         "home": pred["home"],
         "away": pred["away"],
@@ -119,6 +124,7 @@ def _compact_prediction_card(
         "fair_odds_away": c["fair_odds_away"],
         "p_home_td": td["p_home_win"],
         "p_home_mc": mc["p_home_win"],
+        "expected_units": c.get("expected_units", c["expected_legs"]),
         "expected_legs": c["expected_legs"],
         "expected_180s": c["expected_180s"],
         "total_legs_ou": c["total_legs_ou"],
@@ -128,21 +134,70 @@ def _compact_prediction_card(
         },
         "profiles": pred["profiles"],
     }
+    if extra:
+        card.update(extra)
     if actual:
         card["actual"] = actual
     return card
 
 
-def build_daily_predictions(mc_sims: int = 4000, live_event_ids: list[str] | None = None) -> dict[str, Any]:
-    """Generate upcoming live board predictions + strict zero-lookahead latest event recap."""
+def build_daily_predictions(
+    mc_sims: int = 4000,
+    live_event_ids: list[str] | None = None,
+    tv_days_ahead: int = 7,
+) -> dict[str, Any]:
+    """Generate upcoming televised + DartConnect board predictions and latest event recap."""
     matches = load_matches_store()
     ordered = extract_appearances(matches)
     batches = group_by_event_date(ordered)
+    known_players = sorted({m[s]["name"] for m in matches for s in ("home", "away")})
 
-    # 1. Check live/upcoming matches on DartConnect
+    profiler_now, _, target_date_now = build_latest_profiler()
     upcoming_cards: list[dict[str, Any]] = []
+    seen_matchups: set[tuple[str, str, str]] = set()
+
+    # 1a. Public Televised PDC Fixtures (World Championship, Premier League, World Matchplay, etc.)
+    try:
+        tv_fixtures = fetch_upcoming_tv_fixtures(known_players=known_players, days_ahead=tv_days_ahead)
+        for tf in tv_fixtures:
+            m_date = tf["match_date"]
+            # Use post-DB date so full historical archive up to today is always used for future matches
+            prof_cutoff = max(target_date_now, m_date)
+            pred = predict_single(
+                profiler_now,
+                tf["home_name"],
+                tf["away_name"],
+                prof_cutoff,
+                race_to=tf["race_to"],
+                round_code=tf.get("round_code"),
+                format_type=tf.get("format_type", "legs"),
+                mc_sims=mc_sims,
+            )
+            key = (m_date, *sorted((tf["home_name"], tf["away_name"])))
+            seen_matchups.add(key)
+            upcoming_cards.append(
+                _compact_prediction_card(
+                    pred,
+                    match_date=m_date,
+                    event_id=tf["event_id"],
+                    event_name=tf["event_name"],
+                    status=tf["status"],
+                    extra={
+                        "source": tf["source"],
+                        "match_time_utc": tf.get("match_time_utc"),
+                        "venue": tf.get("venue"),
+                        "city": tf.get("city"),
+                        "broadcasters": tf.get("broadcasters"),
+                        "home_seed": tf.get("home_seed"),
+                        "away_seed": tf.get("away_seed"),
+                    },
+                )
+            )
+    except Exception as exc:
+        print(f"[WARN] Televised fixtures fetch failed: {exc}")
+
+    # 1b. Live/Upcoming DartConnect Floor Boards (Players Championship / Qualifiers)
     if live_event_ids:
-        profiler_now, _, target_date_now = build_latest_profiler()
         session = init_tv_session()
         for eid in live_event_ids:
             up_list = fetch_upcoming_matches(session, eid)
@@ -155,8 +210,13 @@ def build_daily_predictions(mc_sims: int = 4000, live_event_ids: list[str] | Non
                     target_date_now,
                     race_to=r_to,
                     round_code=um.get("round_code"),
+                    format_type="legs",
                     mc_sims=mc_sims,
                 )
+                key = (target_date_now, *sorted((um["home_name"], um["away_name"])))
+                if key in seen_matchups:
+                    continue
+                seen_matchups.add(key)
                 upcoming_cards.append(
                     _compact_prediction_card(
                         pred,
@@ -164,6 +224,7 @@ def build_daily_predictions(mc_sims: int = 4000, live_event_ids: list[str] | Non
                         event_id=um["event_id"],
                         event_name=um["event_name"],
                         status="UPCOMING",
+                        extra={"source": "dartconnect"},
                     )
                 )
 
@@ -253,6 +314,7 @@ def main() -> None:
     parser.add_argument("--lookback-days", type=int, default=21, help="Days back to inspect DartConnect pro events")
     parser.add_argument("--workers", type=int, default=12)
     parser.add_argument("--mc-sims", type=int, default=4000)
+    parser.add_argument("--tv-days", type=int, default=7, help="Days ahead to fetch televised PDC fixtures")
     parser.add_argument("--skip-fetch", action="store_true", help="Skip DartConnect API fetch and rebuild JSON exports only")
     args = parser.parse_args()
 
@@ -272,7 +334,7 @@ def main() -> None:
     rankings = build_power_rankings(min_matches=10)
     print(f"[DAILY] Power Rankings updated: {rankings['ranked_players']} players (matches={rankings['total_matches_ingested']})")
 
-    daily = build_daily_predictions(mc_sims=args.mc_sims, live_event_ids=live_ids)
+    daily = build_daily_predictions(mc_sims=args.mc_sims, live_event_ids=live_ids, tv_days_ahead=args.tv_days)
     le = daily["latest_event"]
     print(
         f"[DAILY] Daily predictions saved: upcoming={daily['upcoming_count']} | "

@@ -181,105 +181,206 @@ def _solve_dp_given_starter(
     return finals
 
 
-def summarize_scorelines(
-    scorelines: dict[tuple[int, int], float],
-    race_to: int,
+def _build_180_ou(
+    legs_dist: dict[int, float],
     lambda_180_per_leg: float,
-) -> dict[str, Any]:
-    """Extract Moneyline, Total Legs, Handicaps, and Total 180s metrics from scoreline probs."""
-    p_home_win = sum(p for (h, a), p in scorelines.items() if h > a)
-    p_away_win = 1.0 - p_home_win
-
-    legs_dist: dict[int, float] = {}
-    exp_legs = 0.0
-    exp_diff = 0.0
-    for (h, a), p in scorelines.items():
-        tot = h + a
-        legs_dist[tot] = legs_dist.get(tot, 0.0) + p
-        exp_legs += tot * p
-        exp_diff += (h - a) * p
-
-    var_legs = sum(((tot - exp_legs) ** 2) * p for tot, p in legs_dist.items())
-    std_legs = math.sqrt(max(0.0, var_legs))
-
-    # O/U lines centered around Best-of-(2*race_to - 1)
-    min_legs = race_to
-    max_legs = 2 * race_to - 1
-    ou_lines: dict[str, dict[str, float]] = {}
-    for half in [x + 0.5 for x in range(min_legs, max_legs)]:
-        p_over = sum(p for tot, p in legs_dist.items() if tot > half)
-        ou_lines[f"{half:.1f}"] = {"over": round(p_over, 4), "under": round(1.0 - p_over, 4)}
-
-    # Leg handicaps for Home (-1.5, -2.5, -3.5, +1.5, +2.5)
-    handicaps: dict[str, float] = {}
-    for line in (-3.5, -2.5, -1.5, 1.5, 2.5, 3.5):
-        p_cover = sum(p for (h, a), p in scorelines.items() if (h - a) + line > 0)
-        handicaps[f"home_{line:+.1f}"] = round(p_cover, 4)
-
-    # Total 180s mixture Poisson across exact leg-count distribution
-    max_180 = 25
+    min_line: float = 2.5,
+    max_line: float = 34.5,
+) -> dict[str, dict[str, float]]:
+    max_180 = 70
     pmf_180 = [0.0] * (max_180 + 1)
     for tot_legs, p_l in legs_dist.items():
         lam = max(0.05, lambda_180_per_leg * tot_legs)
         for k in range(max_180 + 1):
             pmf_180[k] += p_l * _poisson_pmf(k, lam)
-    exp_180s = lambda_180_per_leg * exp_legs
+
+    exp_180s = lambda_180_per_leg * sum(tot * p for tot, p in legs_dist.items())
+    # Keep 7 informative half-integer lines centered around exp_180s
     ou_180s: dict[str, dict[str, float]] = {}
-    for half in (2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5):
-        cutoff = int(half)  # Over 4.5 means >= 5
+    center = max(5, min(31, round(exp_180s)))
+    lines = sorted({x + 0.5 for x in range(max(2, center - 3), min(35, center + 4))})
+    for half in lines:
+        if half < min_line or half > max_line:
+            continue
+        cutoff = int(half)
         p_under = sum(pmf_180[: cutoff + 1])
         ou_180s[f"{half:.1f}"] = {"over": round(1.0 - p_under, 4), "under": round(p_under, 4)}
+    return ou_180s
+
+
+def summarize_scorelines(
+    scorelines: dict[tuple[int, int], float],
+    race_to: int,
+    lambda_180_per_leg: float,
+    format_type: str = "legs",
+    exact_legs_dist: dict[int, float] | None = None,
+) -> dict[str, Any]:
+    """Extract Moneyline, Total Legs/Sets, Handicaps, and Total 180s metrics from scorelines."""
+    p_home_win = sum(p for (h, a), p in scorelines.items() if h > a)
+    p_away_win = 1.0 - p_home_win
+
+    units_dist: dict[int, float] = {}
+    exp_units = 0.0
+    exp_diff = 0.0
+    for (h, a), p in scorelines.items():
+        tot = h + a
+        units_dist[tot] = units_dist.get(tot, 0.0) + p
+        exp_units += tot * p
+        exp_diff += (h - a) * p
+
+    legs_dist = exact_legs_dist if exact_legs_dist is not None else units_dist
+    exp_legs = sum(tot * p for tot, p in legs_dist.items())
+    var_legs = sum(((tot - exp_legs) ** 2) * p for tot, p in legs_dist.items())
+    std_legs = math.sqrt(max(0.0, var_legs))
+
+    # O/U lines on primary score unit (legs for leg-play, sets for set-play)
+    min_u = race_to
+    max_u = 2 * race_to - 1
+    ou_units: dict[str, dict[str, float]] = {}
+    for half in [x + 0.5 for x in range(min_u, max_u)]:
+        p_over = sum(p for tot, p in units_dist.items() if tot > half)
+        ou_units[f"{half:.1f}"] = {"over": round(p_over, 4), "under": round(1.0 - p_over, 4)}
+
+    # Handicaps on primary score unit (-3.5..+3.5 legs or sets)
+    handicaps: dict[str, float] = {}
+    for line in (-3.5, -2.5, -1.5, 1.5, 2.5, 3.5):
+        if abs(line) >= race_to:
+            continue
+        p_cover = sum(p for (h, a), p in scorelines.items() if (h - a) + line > 0)
+        handicaps[f"home_{line:+.1f}"] = round(p_cover, 4)
+
+    exp_180s = lambda_180_per_leg * exp_legs
+    ou_180s = _build_180_ou(legs_dist, lambda_180_per_leg)
 
     return {
+        "format_type": format_type,
         "race_to": race_to,
         "p_home_win": round(p_home_win, 5),
         "p_away_win": round(p_away_win, 5),
         "fair_odds_home": round(1.0 / max(p_home_win, 1e-4), 3),
         "fair_odds_away": round(1.0 / max(p_away_win, 1e-4), 3),
+        "expected_units": round(exp_units, 3),
         "expected_legs": round(exp_legs, 3),
         "std_legs": round(std_legs, 3),
         "expected_leg_diff": round(exp_diff, 3),
         "total_legs_dist": {str(k): round(v, 5) for k, v in sorted(legs_dist.items())},
-        "total_legs_ou": ou_lines,
+        "total_units_ou": ou_units,
+        "total_legs_ou": ou_units,  # backward-compatible key (legs for legs format, sets for sets format)
         "handicaps": handicaps,
         "expected_180s": round(exp_180s, 3),
         "total_180s_ou": ou_180s,
     }
 
 
+def _solve_sets_dp_given_starter(
+    p_home_hold: float,
+    p_away_hold: float,
+    sets_race_to: int,
+    first_match_starter: str,
+    legs_per_set: int = 3,
+) -> tuple[dict[tuple[int, int], float], dict[int, float]]:
+    """
+    Solve exact joint (home_sets, away_sets, total_legs) DP for PDC Set Play
+    (each set Best of 5 legs = first to 3 legs; set starter alternates each set).
+    """
+    set_hf = _solve_dp_given_starter(p_home_hold, p_away_hold, legs_per_set, "home")
+    set_af = _solve_dp_given_starter(p_home_hold, p_away_hold, legs_per_set, "away")
+
+    def _split_leg_outcomes(finals: dict[tuple[int, int], float]) -> tuple[dict[int, float], dict[int, float]]:
+        hw: dict[int, float] = {}
+        aw: dict[int, float] = {}
+        for (hl, al), p in finals.items():
+            tot = hl + al
+            if hl > al:
+                hw[tot] = hw.get(tot, 0.0) + p
+            else:
+                aw[tot] = aw.get(tot, 0.0) + p
+        return hw, aw
+
+    trans = {
+        "home": _split_leg_outcomes(set_hf),
+        "away": _split_leg_outcomes(set_af),
+    }
+
+    # State: (hs, as, tot_legs) -> probability
+    dp: dict[tuple[int, int, int], float] = {(0, 0, 0): 1.0}
+    final_scores: dict[tuple[int, int], float] = {}
+    final_legs: dict[int, float] = {}
+
+    for set_idx in range(2 * sets_race_to - 1):
+        starter = first_match_starter if (set_idx % 2 == 0) else ("away" if first_match_starter == "home" else "home")
+        h_leg_map, a_leg_map = trans[starter]
+        next_dp: dict[tuple[int, int, int], float] = {}
+        for (hs, as_, cur_legs), prob in dp.items():
+            if prob <= 1e-12:
+                continue
+            for l_add, p_l in h_leg_map.items():
+                nh, nl = hs + 1, cur_legs + l_add
+                p_new = prob * p_l
+                if nh == sets_race_to:
+                    final_scores[(nh, as_)] = final_scores.get((nh, as_), 0.0) + p_new
+                    final_legs[nl] = final_legs.get(nl, 0.0) + p_new
+                else:
+                    key = (nh, as_, nl)
+                    next_dp[key] = next_dp.get(key, 0.0) + p_new
+            for l_add, p_l in a_leg_map.items():
+                na, nl = as_ + 1, cur_legs + l_add
+                p_new = prob * p_l
+                if na == sets_race_to:
+                    final_scores[(hs, na)] = final_scores.get((hs, na), 0.0) + p_new
+                    final_legs[nl] = final_legs.get(nl, 0.0) + p_new
+                else:
+                    key = (hs, na, nl)
+                    next_dp[key] = next_dp.get(key, 0.0) + p_new
+        dp = next_dp
+        if not dp:
+            break
+
+    return final_scores, final_legs
+
+
 def predict_top_down(
     home: PlayerProfile,
     away: PlayerProfile,
     race_to: int = 6,
+    format_type: str = "legs",
     p_home_starts_leg1: float = 0.50,
     tour: dict[str, float] | None = None,
 ) -> dict[str, Any]:
-    """Full Top-Down analytic forecast for a single PDC match."""
+    """Full Top-Down analytic forecast for either Leg Play or PDC Set Play."""
     leg_probs = estimate_matchup_leg_probs(home, away, tour=tour)
     p_hh = leg_probs["p_home_hold"]
     p_ah = leg_probs["p_away_hold"]
 
-    s_home_first = _solve_dp_given_starter(p_hh, p_ah, race_to, "home")
-    s_away_first = _solve_dp_given_starter(p_hh, p_ah, race_to, "away")
+    exact_legs_dist: dict[int, float] | None = None
+    if format_type == "sets":
+        s_h, legs_h = _solve_sets_dp_given_starter(p_hh, p_ah, race_to, "home")
+        s_a, legs_a = _solve_sets_dp_given_starter(p_hh, p_ah, race_to, "away")
+        exact_legs_dist = {
+            k: p_home_starts_leg1 * legs_h.get(k, 0.0) + (1.0 - p_home_starts_leg1) * legs_a.get(k, 0.0)
+            for k in set(legs_h) | set(legs_a)
+        }
+    else:
+        s_h = _solve_dp_given_starter(p_hh, p_ah, race_to, "home")
+        s_a = _solve_dp_given_starter(p_hh, p_ah, race_to, "away")
 
     mixed: dict[tuple[int, int], float] = {}
-    all_keys = set(s_home_first) | set(s_away_first)
-    for k in all_keys:
-        mixed[k] = (
-            p_home_starts_leg1 * s_home_first.get(k, 0.0)
-            + (1.0 - p_home_starts_leg1) * s_away_first.get(k, 0.0)
-        )
+    for k in set(s_h) | set(s_a):
+        mixed[k] = p_home_starts_leg1 * s_h.get(k, 0.0) + (1.0 - p_home_starts_leg1) * s_a.get(k, 0.0)
 
-    # Combined 180 rate per leg (mildly accounts for opponent speed via visits/leg blend)
     b = tour or DEFAULT_TOUR_BASELINE
     base_180_leg = b.get("r180_per_leg", DEFAULT_TOUR_BASELINE["r180_per_leg"])
-    # Each player's 180s per leg combines direct r180_per_leg + visit rate
     rate_h = 0.72 * home.r180_per_leg + 0.28 * (home.r180_per_visit * 5.25)
     rate_a = 0.72 * away.r180_per_leg + 0.28 * (away.r180_per_visit * 5.25)
-    # Match combined 180s per leg
     lam_180_per_leg = max(0.05, rate_h + rate_a) if (rate_h + rate_a) > 0 else 2.0 * base_180_leg
 
-    summary = summarize_scorelines(mixed, race_to, lam_180_per_leg)
+    summary = summarize_scorelines(
+        mixed,
+        race_to,
+        lam_180_per_leg,
+        format_type=format_type,
+        exact_legs_dist=exact_legs_dist,
+    )
     return {
         "model": "top_down_dp",
         **leg_probs,

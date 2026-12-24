@@ -18,7 +18,14 @@ from typing import Any
 import numpy as np
 
 from darts.player_profiles import DEFAULT_TOUR_BASELINE, PlayerProfile
-from darts.top_down_darts import predict_top_down, race_to_for_round, summarize_scorelines
+from darts.top_down_darts import (
+    HIGH_OUT_BASE_HAZARDS,
+    _estimate_expected_high_out,
+    compute_player_checkout_hazards,
+    predict_top_down,
+    race_to_for_round,
+    summarize_scorelines,
+)
 
 BOGEY_SCORES = frozenset({169, 168, 166, 165, 163, 162, 159})
 # Discrete visit buckets preserving PDC scoring variance (mean solved dynamically to Fir9)
@@ -239,7 +246,7 @@ def predict_monte_carlo(
     tour_coe = b.get("coe", DEFAULT_TOUR_BASELINE["coe"])
 
     max_units = 2 * race_to - 1
-    pool_size = max(5000, int(n_sims * 1.5))
+    pool_size = max(3000, int(n_sims * 1.5))
     w_hf, d_hf, h180_hf, a180_hf = _simulate_legs_batch(p_vec_h, p_vec_a, coe_h, coe_a, tour_coe, pool_size, 0, rng)
     w_af, d_af, h180_af, a180_af = _simulate_legs_batch(p_vec_h, p_vec_a, coe_h, coe_a, tour_coe, pool_size, 1, rng)
 
@@ -264,11 +271,9 @@ def predict_monte_carlo(
         leg_home_throws = ((leg_slots % 2) == 0) == set_home_starts[:, :, None]  # (n_sims, max_units, 5)
 
         leg_hw = np.where(leg_home_throws, w_hf[idx_h], w_af[idx_a])
-        leg_180 = np.where(
-            leg_home_throws,
-            h180_hf[idx_h] + a180_hf[idx_h],
-            h180_af[idx_a] + a180_af[idx_a],
-        )
+        leg_h180 = np.where(leg_home_throws, h180_hf[idx_h], h180_af[idx_a])
+        leg_a180 = np.where(leg_home_throws, a180_hf[idx_h], a180_af[idx_a])
+        leg_180 = leg_h180 + leg_a180
 
         cum_lh = np.cumsum(leg_hw, axis=2)
         cum_la = np.cumsum(~leg_hw, axis=2)
@@ -277,9 +282,13 @@ def predict_monte_carlo(
 
         flat_r = np.repeat(match_rows[:, None], max_units, axis=1)
         flat_s = np.repeat(set_slots, n_sims, axis=0)
-        set_home_win = cum_lh[flat_r, flat_s, dec_leg] > cum_la[flat_r, flat_s, dec_leg]
+        set_h_legs = cum_lh[flat_r, flat_s, dec_leg]
+        set_a_legs = cum_la[flat_r, flat_s, dec_leg]
+        set_home_win = set_h_legs > set_a_legs
         set_legs_count = dec_leg + 1
-        set_180s = np.cumsum(leg_180, axis=2)[flat_r, flat_s, dec_leg]
+        set_h180 = np.cumsum(leg_h180, axis=2)[flat_r, flat_s, dec_leg]
+        set_a180 = np.cumsum(leg_a180, axis=2)[flat_r, flat_s, dec_leg]
+        set_180s = set_h180 + set_a180
 
         cum_sh = np.cumsum(set_home_win, axis=1)
         cum_sa = np.cumsum(~set_home_win, axis=1)
@@ -288,8 +297,12 @@ def predict_monte_carlo(
 
         final_h = cum_sh[match_rows, dec_set]
         final_a = cum_sa[match_rows, dec_set]
-        final_legs = np.cumsum(set_legs_count, axis=1)[match_rows, dec_set]
-        final_180s = np.cumsum(set_180s, axis=1)[match_rows, dec_set]
+        final_h_legs = np.cumsum(set_h_legs, axis=1)[match_rows, dec_set]
+        final_a_legs = np.cumsum(set_a_legs, axis=1)[match_rows, dec_set]
+        final_legs = final_h_legs + final_a_legs
+        final_h_180s = np.cumsum(set_h180, axis=1)[match_rows, dec_set]
+        final_a_180s = np.cumsum(set_a180, axis=1)[match_rows, dec_set]
+        final_180s = final_h_180s + final_a_180s
 
         u_legs, c_legs = np.unique(final_legs, return_counts=True)
         exact_legs_dist = {int(ll): float(cnt) / n_sims for ll, cnt in zip(u_legs, c_legs)}
@@ -301,11 +314,9 @@ def predict_monte_carlo(
         slot_home_throws = ((leg_slots % 2) == 0) == first_home[:, None]
 
         leg_home_win = np.where(slot_home_throws, w_hf[idx_h], w_af[idx_a])
-        leg_180s = np.where(
-            slot_home_throws,
-            h180_hf[idx_h] + a180_hf[idx_h],
-            h180_af[idx_a] + a180_af[idx_a],
-        )
+        leg_h180 = np.where(slot_home_throws, h180_hf[idx_h], h180_af[idx_a])
+        leg_a180 = np.where(slot_home_throws, a180_hf[idx_h], a180_af[idx_a])
+        leg_180s = leg_h180 + leg_a180
 
         cum_h = np.cumsum(leg_home_win, axis=1)
         cum_a = np.cumsum(~leg_home_win, axis=1)
@@ -313,7 +324,11 @@ def predict_monte_carlo(
         decisive_idx = np.argmax(done_mask, axis=1)
         final_h = cum_h[match_rows, decisive_idx]
         final_a = cum_a[match_rows, decisive_idx]
-        final_180s = np.cumsum(leg_180s, axis=1)[match_rows, decisive_idx]
+        final_h_legs = final_h
+        final_a_legs = final_a
+        final_h_180s = np.cumsum(leg_h180, axis=1)[match_rows, decisive_idx]
+        final_a_180s = np.cumsum(leg_a180, axis=1)[match_rows, decisive_idx]
+        final_180s = final_h_180s + final_a_180s
 
     p_home_win = float(np.mean(final_h > final_a))
     p_away_win = 1.0 - p_home_win
@@ -329,17 +344,60 @@ def predict_monte_carlo(
         sim_180_per_leg,
         format_type=format_type,
         exact_legs_dist=exact_legs_dist,
+        include_props=False,
     )
-    exp_180_mc = float(np.mean(final_180s))
-    center_180 = max(5, min(31, round(exp_180_mc)))
-    lines_180 = sorted({x + 0.5 for x in range(max(2, center_180 - 3), min(35, center_180 + 4))})
-    ou_180_mc: dict[str, dict[str, float]] = {}
-    for half in lines_180:
-        if 2.5 <= half <= 34.5:
-            p_ov = float(np.mean(final_180s > half))
-            ou_180_mc[f"{half:.1f}"] = {"over": round(p_ov, 4), "under": round(1.0 - p_ov, 4)}
-    summary["expected_180s"] = round(exp_180_mc, 3)
-    summary["total_180s_ou"] = ou_180_mc
+
+    def _mc_ou(arr: np.ndarray, min_l: float, max_l: float) -> dict[str, dict[str, float]]:
+        mean_v = float(np.mean(arr))
+        center_v = max(1, min(31, round(mean_v)))
+        lo_x = max(0, center_v - 3)
+        hi_x = min(35, max(lo_x + 6, center_v + 4))
+        out_map: dict[str, dict[str, float]] = {}
+        for half in sorted({x + 0.5 for x in range(lo_x, hi_x)}):
+            if min_l <= half <= max_l:
+                p_ov = float(np.mean(arr > half))
+                out_map[f"{half:.1f}"] = {"over": round(p_ov, 4), "under": round(1.0 - p_ov, 4)}
+        return out_map
+
+    summary["expected_180s"] = round(float(np.mean(final_180s)), 3)
+    summary["expected_180s_home"] = round(float(np.mean(final_h_180s)), 3)
+    summary["expected_180s_away"] = round(float(np.mean(final_a_180s)), 3)
+    summary["total_180s_ou"] = _mc_ou(final_180s, 2.5, 34.5)
+    summary["home_180s_ou"] = _mc_ou(final_h_180s, 0.5, 18.5)
+    summary["away_180s_ou"] = _mc_ou(final_a_180s, 0.5, 18.5)
+
+    p_m_h = float(np.mean(final_h_180s > final_a_180s))
+    p_m_d = float(np.mean(final_h_180s == final_a_180s))
+    p_m_a = float(np.mean(final_a_180s > final_h_180s))
+    summary["most_180s"] = {
+        "home": round(p_m_h, 4),
+        "draw": round(p_m_d, 4),
+        "away": round(p_m_a, 4),
+        "home_dnb": round(p_m_h / max(1e-9, p_m_h + p_m_a), 4),
+        "away_dnb": round(p_m_a / max(1e-9, p_m_h + p_m_a), 4),
+    }
+
+    # Exact MC checkout probabilities over simulated (final_h_legs, final_a_legs)
+    hz_h = compute_player_checkout_hazards(home, b)
+    hz_a = compute_player_checkout_hazards(away, b)
+    ho_ou: dict[str, dict[str, float]] = {}
+    h_ho_ou: dict[str, dict[str, float]] = {}
+    a_ho_ou: dict[str, dict[str, float]] = {}
+    for line_k, base_v in HIGH_OUT_BASE_HAZARDS.items():
+        lh = hz_h.get(line_k, base_v)
+        la = hz_a.get(line_k, base_v)
+        p_m = float(np.mean(1.0 - np.exp(-lh * final_h_legs - la * final_a_legs)))
+        ho_ou[line_k] = {"over": round(p_m, 4), "under": round(1.0 - p_m, 4)}
+        if line_k in ("99.5", "100.5", "110.5", "120.5"):
+            ph_v = float(np.mean(1.0 - np.exp(-lh * final_h_legs)))
+            pa_v = float(np.mean(1.0 - np.exp(-la * final_a_legs)))
+            h_ho_ou[line_k] = {"over": round(ph_v, 4), "under": round(1.0 - ph_v, 4)}
+            a_ho_ou[line_k] = {"over": round(pa_v, 4), "under": round(1.0 - pa_v, 4)}
+
+    summary["high_out_ou"] = ho_ou
+    summary["home_high_out_ou"] = h_ho_ou
+    summary["away_high_out_ou"] = a_ho_ou
+    summary["expected_high_out"] = _estimate_expected_high_out(ho_ou)
 
     return {
         "model": "monte_carlo_501",
@@ -385,23 +443,40 @@ def predict_consensus(
     exp_units = td_weight * td["expected_units"] + mc_weight * mc["expected_units"]
     exp_legs = td_weight * td["expected_legs"] + mc_weight * mc["expected_legs"]
     exp_180s = td_weight * td["expected_180s"] + mc_weight * mc["expected_180s"]
+    exp_180s_h = td_weight * td["expected_180s_home"] + mc_weight * mc["expected_180s_home"]
+    exp_180s_a = td_weight * td["expected_180s_away"] + mc_weight * mc["expected_180s_away"]
 
-    ou_legs: dict[str, dict[str, float]] = {}
-    for line, vals in td["total_legs_ou"].items():
-        mc_v = mc["total_legs_ou"].get(line, vals)
-        p_o = td_weight * vals["over"] + mc_weight * mc_v["over"]
-        ou_legs[line] = {"over": round(p_o, 4), "under": round(1.0 - p_o, 4)}
+    def _blend_ou(td_map: dict[str, dict[str, float]], mc_map: dict[str, dict[str, float]]) -> dict[str, dict[str, float]]:
+        out_m: dict[str, dict[str, float]] = {}
+        for line, vals in td_map.items():
+            mc_v = mc_map.get(line, vals)
+            p_o = td_weight * vals["over"] + mc_weight * mc_v["over"]
+            out_m[line] = {"over": round(p_o, 4), "under": round(1.0 - p_o, 4)}
+        return out_m
+
+    ou_legs = _blend_ou(td["total_legs_ou"], mc["total_legs_ou"])
+    ou_180s = _blend_ou(td["total_180s_ou"], mc["total_180s_ou"])
+    home_180s_ou = _blend_ou(td["home_180s_ou"], mc["home_180s_ou"])
+    away_180s_ou = _blend_ou(td["away_180s_ou"], mc["away_180s_ou"])
+    high_out_ou = _blend_ou(td["high_out_ou"], mc["high_out_ou"])
+    home_ho_ou = _blend_ou(td["home_high_out_ou"], mc["home_high_out_ou"])
+    away_ho_ou = _blend_ou(td["away_high_out_ou"], mc["away_high_out_ou"])
 
     handicaps: dict[str, float] = {}
     for line, p_cov in td["handicaps"].items():
         mc_cov = mc["handicaps"].get(line, p_cov)
         handicaps[line] = round(td_weight * p_cov + mc_weight * mc_cov, 4)
 
-    ou_180s: dict[str, dict[str, float]] = {}
-    for line, vals in td["total_180s_ou"].items():
-        mc_v = mc["total_180s_ou"].get(line, vals)
-        p_o = td_weight * vals["over"] + mc_weight * mc_v["over"]
-        ou_180s[line] = {"over": round(p_o, 4), "under": round(1.0 - p_o, 4)}
+    mh = td_weight * td["most_180s"]["home"] + mc_weight * mc["most_180s"]["home"]
+    md = td_weight * td["most_180s"]["draw"] + mc_weight * mc["most_180s"]["draw"]
+    ma = max(0.0, 1.0 - mh - md)
+    most_180s = {
+        "home": round(mh, 4),
+        "draw": round(md, 4),
+        "away": round(ma, 4),
+        "home_dnb": round(mh / max(1e-9, mh + ma), 4),
+        "away_dnb": round(ma / max(1e-9, mh + ma), 4),
+    }
 
     # Agreement check (like MLB consensus STRONG / LEAN / DISCORDANT)
     fav_td = "home" if td["p_home_win"] >= 0.5 else "away"
@@ -436,7 +511,16 @@ def predict_consensus(
             "total_legs_ou": ou_legs,
             "handicaps": handicaps,
             "expected_180s": round(exp_180s, 3),
+            "expected_180s_home": round(exp_180s_h, 3),
+            "expected_180s_away": round(exp_180s_a, 3),
             "total_180s_ou": ou_180s,
+            "home_180s_ou": home_180s_ou,
+            "away_180s_ou": away_180s_ou,
+            "most_180s": most_180s,
+            "expected_high_out": _estimate_expected_high_out(high_out_ou),
+            "high_out_ou": high_out_ou,
+            "home_high_out_ou": home_ho_ou,
+            "away_high_out_ou": away_ho_ou,
             "p_home_hold": round(td_weight * td["p_home_hold"] + mc_weight * mc["p_home_hold"], 4),
             "p_away_hold": round(td_weight * td["p_away_hold"] + mc_weight * mc["p_away_hold"], 4),
         },

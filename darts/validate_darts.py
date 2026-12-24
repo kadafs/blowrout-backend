@@ -193,11 +193,12 @@ def _summarize_slice(records: list[dict[str, Any]], label: str) -> dict[str, Any
     ou_180_eval = {}
     for line in ("3.5", "4.5", "5.5"):
         lv = float(line)
-        ov60 = [r for r in records if r["ou_180s"][line]["over"] >= 0.60]
-        un60 = [r for r in records if r["ou_180s"][line]["under"] >= 0.60]
-        ov65 = [r for r in records if r["ou_180s"][line]["over"] >= 0.65]
-        un65 = [r for r in records if r["ou_180s"][line]["under"] >= 0.65]
-        all_brier = sum(_brier(r["ou_180s"][line]["over"], 1 if r["actual_180s"] > lv else 0) for r in records) / n
+        ov60 = [r for r in records if line in r["ou_180s"] and r["ou_180s"][line]["over"] >= 0.60]
+        un60 = [r for r in records if line in r["ou_180s"] and r["ou_180s"][line]["under"] >= 0.60]
+        ov65 = [r for r in records if line in r["ou_180s"] and r["ou_180s"][line]["over"] >= 0.65]
+        un65 = [r for r in records if line in r["ou_180s"] and r["ou_180s"][line]["under"] >= 0.65]
+        valid_l = [r for r in records if line in r["ou_180s"]]
+        all_brier = sum(_brier(r["ou_180s"][line]["over"], 1 if r["actual_180s"] > lv else 0) for r in valid_l) / max(1, len(valid_l))
         ou_180_eval[line] = {
             "brier": round(all_brier, 5),
             "over_60+": {"n": len(ov60), "hit": round(sum(1 for r in ov60 if r["actual_180s"] > lv) / len(ov60), 4)} if ov60 else {"n": 0},
@@ -205,6 +206,97 @@ def _summarize_slice(records: list[dict[str, Any]], label: str) -> dict[str, Any
             "under_60+": {"n": len(un60), "hit": round(sum(1 for r in un60 if r["actual_180s"] < lv) / len(un60), 4)} if un60 else {"n": 0},
             "under_65+": {"n": len(un65), "hit": round(sum(1 for r in un65 if r["actual_180s"] < lv) / len(un65), 4)} if un65 else {"n": 0},
         }
+
+    # 8. Most 180s H2H validation
+    non_draw_180 = [r for r in records if r["h_180s"] != r["a_180s"]]
+    dnb_eval = {}
+    for th_lbl, th in (("all", 0.50), ("60%+", 0.60), ("65%+", 0.65), ("70%+", 0.70)):
+        sub_m = []
+        for r in non_draw_180:
+            m180 = r["most_180s"]
+            fav_home = m180["home_dnb"] >= 0.5
+            p_fav = m180["home_dnb"] if fav_home else m180["away_dnb"]
+            hit = 1 if ((r["h_180s"] > r["a_180s"]) == fav_home) else 0
+            if p_fav >= th:
+                sub_m.append((p_fav, hit))
+        if sub_m:
+            dnb_eval[th_lbl] = {
+                "n": len(sub_m),
+                "pred": round(sum(x[0] for x in sub_m) / len(sub_m), 4),
+                "hit": round(sum(x[1] for x in sub_m) / len(sub_m), 4),
+            }
+    three_way_55 = []
+    for r in records:
+        m180 = r["most_180s"]
+        fav_home = m180["home"] >= m180["away"]
+        p_fav = m180["home"] if fav_home else m180["away"]
+        hit = 1 if ((fav_home and r["h_180s"] > r["a_180s"]) or ((not fav_home) and r["a_180s"] > r["h_180s"])) else 0
+        if p_fav >= 0.55:
+            three_way_55.append((p_fav, hit))
+
+    # 9. Player 180s O/U validation (> 1.5 and > 2.5 across both home & away appearances)
+    player_180_eval = {}
+    for line in ("1.5", "2.5"):
+        lv = float(line)
+        items = []
+        for r in records:
+            if line in r["h_180s_ou"]:
+                items.append((r["h_180s_ou"][line]["over"], 1 if r["h_180s"] > lv else 0))
+            if line in r["a_180s_ou"]:
+                items.append((r["a_180s_ou"][line]["over"], 1 if r["a_180s"] > lv else 0))
+        if items:
+            ov60 = [y for p, y in items if p >= 0.60]
+            un65 = [1 - y for p, y in items if (1.0 - p) >= 0.65]
+            player_180_eval[line] = {
+                "n": len(items),
+                "pred": round(sum(p for p, _ in items) / len(items), 4),
+                "actual": round(sum(y for _, y in items) / len(items), 4),
+                "over_60+": {"n": len(ov60), "hit": round(sum(ov60) / len(ov60), 4)} if ov60 else {"n": 0},
+                "under_65+": {"n": len(un65), "hit": round(sum(un65) / len(un65), 4)} if un65 else {"n": 0},
+            }
+
+    # 10. Highest Checkout O/U validation (Match max and Player >100.5)
+    high_out_eval = {}
+    for line in ("99.5", "100.5", "110.5", "120.5", "130.5", "169.5"):
+        lv = float(line)
+        pairs = sorted(
+            ((r["high_out_ou"][line]["over"], 1 if r["actual_high_out"] > lv else 0) for r in records if line in r["high_out_ou"]),
+            key=lambda kv: kv[0],
+        )
+        if not pairs:
+            continue
+        k20 = max(1, len(pairs) // 5)
+        avg_p = sum(p for p, _ in pairs) / len(pairs)
+        avg_y = sum(y for _, y in pairs) / len(pairs)
+        ll_mod = sum(_logloss(p, y) for p, y in pairs) / len(pairs)
+        ll_con = sum(_logloss(avg_y, y) for _, y in pairs) / len(pairs)
+        ov65 = [y for p, y in pairs if p >= 0.65]
+        ov70 = [y for p, y in pairs if p >= 0.70]
+        un65 = [1 - y for p, y in pairs if (1.0 - p) >= 0.65]
+        high_out_eval[line] = {
+            "pred": round(avg_p, 4),
+            "actual": round(avg_y, 4),
+            "logloss_model": round(ll_mod, 5),
+            "logloss_const": round(ll_con, 5),
+            "bot20_actual": round(sum(y for _, y in pairs[:k20]) / k20, 4),
+            "top20_actual": round(sum(y for _, y in pairs[-k20:]) / k20, 4),
+            "over_65+": {"n": len(ov65), "hit": round(sum(ov65) / len(ov65), 4)} if ov65 else {"n": 0},
+            "over_70+": {"n": len(ov70), "hit": round(sum(ov70) / len(ov70), 4)} if ov70 else {"n": 0},
+            "under_65+": {"n": len(un65), "hit": round(sum(un65) / len(un65), 4)} if un65 else {"n": 0},
+        }
+
+    p_ho_pairs = sorted(
+        [(r["h_ho_100"], 1 if r["h_actual_ho"] > 100.5 else 0) for r in records]
+        + [(r["a_ho_100"], 1 if r["a_actual_ho"] > 100.5 else 0) for r in records],
+        key=lambda kv: kv[0],
+    )
+    pk20 = max(1, len(p_ho_pairs) // 5)
+    player_ho_eval = {
+        "pred": round(sum(p for p, _ in p_ho_pairs) / len(p_ho_pairs), 4),
+        "actual": round(sum(y for _, y in p_ho_pairs) / len(p_ho_pairs), 4),
+        "bot20_actual": round(sum(y for _, y in p_ho_pairs[:pk20]) / pk20, 4),
+        "top20_actual": round(sum(y for _, y in p_ho_pairs[-pk20:]) / pk20, 4),
+    }
 
     return {
         "label": label,
@@ -225,6 +317,13 @@ def _summarize_slice(records: list[dict[str, Any]], label: str) -> dict[str, Any
             "mean_actual": round(my, 3),
             "ou": ou_180_eval,
         },
+        "most_180s": {
+            "dnb": dnb_eval,
+            "three_way_55+": {"n": len(three_way_55), "pred": round(sum(x[0] for x in three_way_55)/len(three_way_55), 4), "hit": round(sum(x[1] for x in three_way_55)/len(three_way_55), 4)} if three_way_55 else {"n": 0},
+        },
+        "player_180s_ou": player_180_eval,
+        "high_checkout_ou": high_out_eval,
+        "player_high_out_100": player_ho_eval,
     }
 
 
@@ -275,6 +374,11 @@ def run_walkforward(min_prior: int = 5, mc_sims: int = 2500, oos_start_event_idx
                     "a_legs": a_app.legs_won,
                     "actual_legs": m["total_legs"],
                     "actual_180s": m["total_180s"],
+                    "h_180s": h_app.c180,
+                    "a_180s": a_app.c180,
+                    "h_actual_ho": m["home"].get("high_out") or 0,
+                    "a_actual_ho": m["away"].get("high_out") or 0,
+                    "actual_high_out": max(m["home"].get("high_out") or 0, m["away"].get("high_out") or 0),
                     "p_naive": naive["p_home_win"],
                     "p_td": td["p_home_win"],
                     "p_mc": mc["p_home_win"],
@@ -286,6 +390,12 @@ def run_walkforward(min_prior: int = 5, mc_sims: int = 2500, oos_start_event_idx
                     "handicaps": c["handicaps"],
                     "exp_180s": c["expected_180s"],
                     "ou_180s": c["total_180s_ou"],
+                    "h_180s_ou": c["home_180s_ou"],
+                    "a_180s_ou": c["away_180s_ou"],
+                    "most_180s": c["most_180s"],
+                    "high_out_ou": c["high_out_ou"],
+                    "h_ho_100": c["home_high_out_ou"]["100.5"]["over"],
+                    "a_ho_100": c["away_high_out_ou"]["100.5"]["over"],
                 })
         profiler.ingest_day_batch(batch)
 
@@ -334,6 +444,12 @@ def _print_section(s: dict[str, Any]) -> None:
     print(f"  Total 180s: MAE={t180['mae']:.4f}, r={t180['corr']:.4f} (pred={t180['mean_pred']:.2f} vs actual={t180['mean_actual']:.2f})")
     for line, lv in t180["ou"].items():
         print(f"    180s O/U {line}: Brier={lv['brier']:.5f} | Over60%={lv['over_60+']} | Over65%={lv['over_65+']} | Under60%={lv['under_60+']} | Under65%={lv['under_65+']}")
+    print("  Most 180s H2H:", s.get("most_180s"))
+    print("  Player 180s O/U:", s.get("player_180s_ou"))
+    print("  Highest Checkout O/U:")
+    for line, hv in (s.get("high_checkout_ou") or {}).items():
+        print(f"    HO>{line:5s}: pred={hv['pred']*100:4.1f}% act={hv['actual']*100:4.1f}% | LL={hv['logloss_model']:.5f} (const {hv['logloss_const']:.5f}) | Bot20={hv['bot20_actual']*100:4.1f}% Top20={hv['top20_actual']*100:4.1f}% | O65={hv['over_65+']} U65={hv['under_65+']}")
+    print("  Player HighOut >100.5:", s.get("player_high_out_100"))
 
 
 def main() -> None:

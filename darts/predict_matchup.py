@@ -220,6 +220,35 @@ def evaluate_odds_edges(
             if o180_un:
                 edges.append({"market": f"Total 180s Under {lk}", **calc_ev_and_kelly(c["total_180s_ou"][lk]["under"], o180_un)})
 
+    # Most 180s H2H (3-way or DNB)
+    om_h = parse_odds_to_decimal(odds_cfg.get("odds_most_180_home"))
+    om_d = parse_odds_to_decimal(odds_cfg.get("odds_most_180_draw"))
+    om_a = parse_odds_to_decimal(odds_cfg.get("odds_most_180_away"))
+    m180 = c.get("most_180s") or {}
+    if om_h and m180:
+        p_use = m180["home"] if om_d else m180["home_dnb"]
+        lbl_sfx = "" if om_d else " (DNB)"
+        edges.append({"market": f"Most 180s {pred['home']}{lbl_sfx}", **calc_ev_and_kelly(p_use, om_h)})
+    if om_d and m180:
+        edges.append({"market": "Most 180s Tie", **calc_ev_and_kelly(m180["draw"], om_d)})
+    if om_a and m180:
+        p_use = m180["away"] if om_d else m180["away_dnb"]
+        lbl_sfx = "" if om_d else " (DNB)"
+        edges.append({"market": f"Most 180s {pred['away']}{lbl_sfx}", **calc_ev_and_kelly(p_use, om_a)})
+
+    # Highest Match Checkout O/U
+    line_ho = odds_cfg.get("line_high_out")
+    oho_ov = parse_odds_to_decimal(odds_cfg.get("odds_high_out_over"))
+    oho_un = parse_odds_to_decimal(odds_cfg.get("odds_high_out_under"))
+    ho_ou = c.get("high_out_ou") or {}
+    if line_ho is not None:
+        lk = f"{float(line_ho):.1f}"
+        if lk in ho_ou:
+            if oho_ov:
+                edges.append({"market": f"Highest Checkout Over {lk}", **calc_ev_and_kelly(ho_ou[lk]["over"], oho_ov)})
+            if oho_un:
+                edges.append({"market": f"Highest Checkout Under {lk}", **calc_ev_and_kelly(ho_ou[lk]["under"], oho_un)})
+
     edges.sort(key=lambda e: -e["ev_pct"])
     return edges
 
@@ -338,8 +367,17 @@ def format_matchup_report(res: dict[str, Any]) -> str:
         + " | ".join(f"{k}: O {o*100:.1f}% / U {u*100:.1f}%" for k, o, u in _best_ou_summary(c["total_legs_ou"])[:3]),
         "HANDICAPS:   "
         + " | ".join(f"{res['home']} {k.replace('home_','')} = {v*100:.1f}% ({1/max(v,1e-4):.2f})" for k, v in c["handicaps"].items() if k in ("home_-2.5", "home_-1.5", "home_+1.5", "home_+2.5")),
-        f"TOTAL 180s (Exp = {c['expected_180s']:.2f}):  "
+        f"TOTAL 180s (Exp = {c['expected_180s']:.2f} | H {c['expected_180s_home']:.2f} / A {c['expected_180s_away']:.2f}):  "
         + " | ".join(f"{k}: O {o*100:.1f}% / U {u*100:.1f}%" for k, o, u in _best_ou_summary(c["total_180s_ou"])[:3]),
+        f"MOST 180s H2H: {res['home']} {c['most_180s']['home']*100:.1f}% | Draw {c['most_180s']['draw']*100:.1f}% | "
+        f"{res['away']} {c['most_180s']['away']*100:.1f}%  (DNB: {c['most_180s']['home_dnb']*100:.1f}% / {c['most_180s']['away_dnb']*100:.1f}%)",
+        f"HIGHEST CHECKOUT (Exp = {c['expected_high_out']:.1f}):  "
+        + " | ".join(
+            f"{k}: O {c['high_out_ou'][k]['over']*100:.1f}% / U {c['high_out_ou'][k]['under']*100:.1f}%"
+            for k in ("100.5", "110.5", "120.5", "130.5")
+            if k in c["high_out_ou"]
+        ),
+        f"  Player 100+ Finish: {res['home']} {c['home_high_out_ou']['99.5']['over']*100:.1f}% | {res['away']} {c['away_high_out_ou']['99.5']['over']*100:.1f}%",
     ]
     if res["edges"]:
         lines.append("-" * 78)
@@ -375,6 +413,12 @@ def main() -> None:
     parser.add_argument("--line-180s", type=float, default=None)
     parser.add_argument("--odds-180-over", type=str, default=None)
     parser.add_argument("--odds-180-under", type=str, default=None)
+    parser.add_argument("--odds-most-180-home", type=str, default=None)
+    parser.add_argument("--odds-most-180-draw", type=str, default=None)
+    parser.add_argument("--odds-most-180-away", type=str, default=None)
+    parser.add_argument("--line-high-out", type=float, default=None)
+    parser.add_argument("--odds-high-out-over", type=str, default=None)
+    parser.add_argument("--odds-high-out-under", type=str, default=None)
 
     # Batch / DartConnect event mode
     parser.add_argument("--event", type=str, default=None, help="DartConnect event ID to scan live/upcoming board matches")
@@ -410,6 +454,12 @@ def main() -> None:
             "line_180s": args.line_180s,
             "odds_180_over": args.odds_180_over,
             "odds_180_under": args.odds_180_under,
+            "odds_most_180_home": args.odds_most_180_home,
+            "odds_most_180_draw": args.odds_most_180_draw,
+            "odds_most_180_away": args.odds_most_180_away,
+            "line_high_out": args.line_high_out,
+            "odds_high_out_over": args.odds_high_out_over,
+            "odds_high_out_under": args.odds_high_out_under,
         }
         res = predict_single(profiler, h_name, a_name, target_date, race_to=default_race, round_code=args.round, format_type=args.format, mc_sims=args.mc_sims, odds_cfg=odds_cfg)
         print(format_matchup_report(res))

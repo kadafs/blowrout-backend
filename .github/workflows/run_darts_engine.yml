@@ -1,0 +1,81 @@
+name: Daily Darts Engine Pipeline
+
+on:
+  schedule:
+    # Run daily at 10:30 UTC (before European afternoon/evening sessions)
+    - cron: '30 10 * * *'
+  workflow_dispatch:
+    inputs:
+      event_id:
+        description: 'Optional DartConnect event ID to sync/scan (e.g. pdcpc26e34)'
+        required: false
+        default: ''
+      lookback_days:
+        description: 'Recent event lookback window in days'
+        required: false
+        default: '21'
+
+jobs:
+  darts_daily:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout ncaa-api
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT }}
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Daily Darts Pipeline
+        run: |
+          LOOKBACK="${{ github.event.inputs.lookback_days }}"
+          if [ -z "$LOOKBACK" ]; then LOOKBACK="21"; fi
+          EXTRA_EVENT="${{ github.event.inputs.event_id }}"
+          if [ -n "$EXTRA_EVENT" ]; then
+            python darts/run_darts_daily.py --lookback-days "$LOOKBACK" --events "$EXTRA_EVENT"
+          else
+            python darts/run_darts_daily.py --lookback-days "$LOOKBACK"
+          fi
+
+      - name: Commit data updates to ncaa-api
+        run: |
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git add data/darts/
+          git diff --staged --quiet && echo "No darts data changes to commit." || (
+            git commit -m "data(darts): daily DartConnect sync & rankings $(date -u +'%Y-%m-%d')"
+            git push
+          )
+
+      - name: Checkout Sports Analytics Dashboard
+        uses: actions/checkout@v4
+        with:
+          repository: kadafs/sports-analytics
+          token: ${{ secrets.GH_PAT }}
+          path: sports-analytics
+
+      - name: Sync Darts Exports to Dashboard
+        run: |
+          mkdir -p sports-analytics/public/data/darts
+          cp data/darts/darts_power_rankings.json sports-analytics/public/data/darts/
+          cp data/darts/darts_daily_predictions.json sports-analytics/public/data/darts/
+
+          cd sports-analytics
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git add public/data/darts/
+          git diff --staged --quiet && echo "No darts dashboard changes to commit." || (
+            git commit -m "data(darts): sync power index & daily board $(date -u +'%Y-%m-%d')"
+            git push
+          )

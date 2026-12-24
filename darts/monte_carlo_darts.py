@@ -1,0 +1,396 @@
+"""
+Visit-by-Visit 501 Monte Carlo Engine & Consensus Combiner for Darts.
+
+Simulates actual 501 legs visit-by-visit using NumPy vectorization calibrated to
+each player's pre-match scoring distribution (Fir9, 180s, 140+, 100+), checkout
+efficiency (COE) by finish zone, and zero-lookahead 3DA/Elo skill, then chains
+simulated legs into Best-of-N matches with alternating throw and 50/50 Leg-1 bull toss.
+
+Provides predict_consensus() blending Top-Down DP + 501 Monte Carlo, mirroring
+ncaa-api/mlb/consensus_f5_v4.py.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+import numpy as np
+
+from darts.player_profiles import DEFAULT_TOUR_BASELINE, PlayerProfile
+from darts.top_down_darts import predict_top_down, race_to_for_round, summarize_scorelines
+
+BOGEY_SCORES = frozenset({169, 168, 166, 165, 163, 162, 159})
+# Discrete visit buckets preserving PDC scoring variance (mean solved dynamically to Fir9)
+SCORING_VALUES = np.array([180, 140, 121, 100, 83, 60, 43, 26], dtype=np.int32)
+
+
+def _solve_scoring_probs(p: PlayerProfile, tour: dict[str, float]) -> np.ndarray:
+    """
+    Build an 8-bin 3-dart scoring visit probability vector (>170 phase) matching:
+      - r180_per_scoring_visit (calibrated from r180_per_leg / ~3.65 scoring visits)
+      - r140+ rate, r100+ rate
+      - target scoring average = blended Fir9 + Elo/3DA adjustment
+    """
+    t_fir9 = tour.get("fir9", DEFAULT_TOUR_BASELINE["fir9"])
+    t_3da = tour.get("three_da", DEFAULT_TOUR_BASELINE["three_da"])
+
+    # Combine Fir9 (early scoring engine) with overall 3DA & Elo context
+    target_avg = (
+        0.52 * (0.70 * p.fir9 + 0.30 * p.fir9_recent)
+        + 0.48 * ((0.65 * p.three_da + 0.35 * p.three_da_recent) + (t_fir9 - t_3da))
+    )
+    target_avg = float(np.clip(target_avg, 74.0, 122.0))
+
+    # ~3.65 open-scoring (>170) visits occur per leg on average in PDC play
+    sc_visits = 3.65
+    p180 = float(np.clip(p.r180_per_leg / sc_visits, 0.004, 0.175))
+    p140_total = float(np.clip(p.r140_per_leg / sc_visits, p180 + 0.025, 0.40))
+    p140 = max(0.015, p140_total - p180)
+    p100_total = float(np.clip(p.r100_per_leg / sc_visits, p140_total + 0.06, 0.64))
+    rem_100 = p100_total - p140_total
+    p121 = 0.25 * rem_100
+    p100 = 0.75 * rem_100
+
+    fixed_probs = np.array([p180, p140, p121, p100])
+    fixed_vals = SCORING_VALUES[:4]
+    rem_mass = max(0.15, 1.0 - float(fixed_probs.sum()))
+    rem_pts_needed = target_avg - float(np.dot(fixed_probs, fixed_vals))
+    target_low_mean = float(np.clip(rem_pts_needed / rem_mass, 34.0, 81.0))
+
+    # Exponential tilting over low scoring bins [83, 60, 43, 26] to hit target_low_mean
+    low_vals = SCORING_VALUES[4:].astype(np.float64)
+    # Solve sum(w_i * v_i) / sum(w_i) = target_low_mean via bisection on tilt beta
+    lo, hi = -0.35, 0.35
+    for _ in range(30):
+        mid = 0.5 * (lo + hi)
+        logits = mid * (low_vals - 58.0)
+        logits -= logits.max()
+        w = np.exp(logits)
+        w /= w.sum()
+        if float(np.dot(w, low_vals)) < target_low_mean:
+            lo = mid
+        else:
+            hi = mid
+    mid = 0.5 * (lo + hi)
+    logits = mid * (low_vals - 58.0)
+    logits -= logits.max()
+    w_low = np.exp(logits)
+    w_low /= w_low.sum()
+    low_probs = rem_mass * w_low
+
+    probs = np.concatenate([fixed_probs, low_probs])
+    probs /= probs.sum()
+    return probs
+
+
+def _simulate_legs_batch(
+    home_probs: np.ndarray,
+    away_probs: np.ndarray,
+    coe_home: float,
+    coe_away: float,
+    tour_coe: float,
+    n_legs: int,
+    starter_idx: int,
+    rng: np.random.Generator,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """
+    Simulate n_legs of 501 SIDO simultaneously in vectorized NumPy.
+    starter_idx: 0 if Home throws first, 1 if Away throws first.
+
+    Returns:
+      winners (bool[n_legs]: True if Home won leg),
+      win_darts (int32[n_legs]),
+      c180_home (int32[n_legs]),
+      c180_away (int32[n_legs])
+    """
+    rem = np.full((n_legs, 2), 501, dtype=np.int32)
+    alive = np.ones(n_legs, dtype=bool)
+    winners = np.zeros(n_legs, dtype=bool)
+    win_darts = np.zeros(n_legs, dtype=np.int32)
+    c180 = np.zeros((n_legs, 2), dtype=np.int32)
+
+    cdf_list = [np.cumsum(home_probs), np.cumsum(away_probs)]
+    coe_scale = [
+        float(np.clip(coe_home / max(tour_coe, 0.20), 0.55, 1.55)),
+        float(np.clip(coe_away / max(tour_coe, 0.20), 0.55, 1.55)),
+    ]
+
+    max_visits = 14
+    for v_idx in range(1, max_visits + 1):
+        if not np.any(alive):
+            break
+        for offset in (0, 1):
+            idx_alive = np.flatnonzero(alive)
+            if idx_alive.size == 0:
+                break
+            p_side = (starter_idx + offset) & 1
+            scores_rem = rem[idx_alive, p_side]
+
+            # Partition active players by finish state
+            in_scoring = scores_rem > 170
+            # Note: bogey numbers <= 170 need setup visit, not live outshot
+            is_bogey = np.isin(scores_rem, tuple(BOGEY_SCORES))
+            can_finish = (~in_scoring) & (~is_bogey)
+
+            # 1) Scoring / bogey-setup phase
+            idx_score = idx_alive[in_scoring]
+            if idx_score.size > 0:
+                u = rng.random(idx_score.size)
+                bins = np.searchsorted(cdf_list[p_side], u, side="right")
+                bins = np.minimum(bins, len(SCORING_VALUES) - 1)
+                pts = SCORING_VALUES[bins]
+                # Guard against bust / leaving < 2 when transitioning near 170
+                cur_rem = rem[idx_score, p_side]
+                nxt_rem = cur_rem - pts
+                # Realistic setup safeguard: if scoring throw leaves 1 or <0, leave 40/32/setup
+                bad = nxt_rem <= 1
+                if np.any(bad):
+                    pts = np.where(bad, np.maximum(0, cur_rem - 40), pts)
+                c180[idx_score, p_side] += (~bad) & (pts == 180)
+                rem[idx_score, p_side] -= pts
+
+            # Setup from bogey number (e.g. 169 -> leave 40 or 60)
+            idx_bogey = idx_alive[is_bogey]
+            if idx_bogey.size > 0:
+                rem[idx_bogey, p_side] = rng.choice([32, 36, 40, 52, 60], size=idx_bogey.size)
+
+            # 2) Checkout phase (<= 170 and valid outshot)
+            idx_co = idx_alive[can_finish]
+            if idx_co.size > 0:
+                r_co = rem[idx_co, p_side]
+                scale = coe_scale[p_side]
+
+                # Zone base checkout prob per 3-dart visit calibrated to Tour Hold~61.9%, WinDarts~15.7
+                base_p = np.where(
+                    r_co <= 40,
+                    0.565,
+                    np.where(
+                        r_co <= 60,
+                        0.500,
+                        np.where(
+                            r_co <= 100,
+                            0.365,
+                            np.where(r_co <= 130, 0.180, 0.105),
+                        ),
+                    ),
+                )
+                # Keep odd small numbers slightly lower (must hit single + double)
+                is_odd_low = (r_co <= 40) & ((r_co & 1) == 1)
+                base_p = np.where(is_odd_low, base_p * 0.85, base_p)
+                p_hit = np.clip(base_p * scale, 0.03, 0.82)
+
+                u_co = rng.random(idx_co.size)
+                hits = u_co < p_hit
+
+                if np.any(hits):
+                    won_indices = idx_co[hits]
+                    won_rem = r_co[hits]
+                    winners[won_indices] = (p_side == 0)
+                    alive[won_indices] = False
+                    # Typical darts used on finishing visit (1-3 darts depending on finish value)
+                    d_last = np.where(won_rem <= 40, rng.integers(1, 4, size=won_indices.size),
+                             np.where(won_rem <= 100, rng.integers(2, 4, size=won_indices.size), 3))
+                    win_darts[won_indices] = (v_idx - 1) * 3 + d_last
+
+                misses = ~hits
+                if np.any(misses):
+                    miss_idx = idx_co[misses]
+                    miss_r = r_co[misses]
+                    # On missed checkout: <=40 splits/stays on double (or busts slightly -> halve); >40 drops onto favorite double
+                    stay_double = miss_r <= 40
+                    # If >40, score leaves clean double between 8 and 40 (mostly 40, 32, 20, 16)
+                    new_double = rng.choice([40, 32, 24, 20, 16, 12, 8], size=miss_idx.size, p=[0.28, 0.25, 0.10, 0.15, 0.12, 0.05, 0.05])
+                    # If already <=40, ~55% split to half or smaller even double, 45% stay
+                    split_mask = rng.random(miss_idx.size) < 0.55
+                    reduced_double = np.where((miss_r & 1) == 1, np.maximum(2, miss_r - 1), np.where(miss_r >= 8, np.where(split_mask, miss_r // 2, miss_r), miss_r))
+                    rem[miss_idx, p_side] = np.where(stay_double, reduced_double, new_double)
+
+    # Safety resolve any ultra-rare slow legs reaching max_visits
+    still = np.flatnonzero(alive)
+    if still.size > 0:
+        h_better = rem[still, 0] <= rem[still, 1]
+        winners[still] = h_better
+        win_darts[still] = max_visits * 3
+    return winners, win_darts, c180[:, 0], c180[:, 1]
+
+
+def predict_monte_carlo(
+    home: PlayerProfile,
+    away: PlayerProfile,
+    race_to: int = 6,
+    n_sims: int = 6000,
+    p_home_starts_leg1: float = 0.50,
+    tour: dict[str, float] | None = None,
+    seed: int | None = None,
+) -> dict[str, Any]:
+    """
+    Simulate n_sims full matches by generating independent 501 visit-by-visit legs
+    (A throwing first & B throwing first) and chaining alternating legs to race_to.
+    """
+    b = tour or DEFAULT_TOUR_BASELINE
+    rng = np.random.default_rng(seed)
+
+    p_vec_h = _solve_scoring_probs(home, b)
+    p_vec_a = _solve_scoring_probs(away, b)
+    coe_h = 0.70 * home.coe + 0.30 * home.coe_recent
+    coe_a = 0.70 * away.coe + 0.30 * away.coe_recent
+    tour_coe = b.get("coe", DEFAULT_TOUR_BASELINE["coe"])
+
+    # Simulate pool of legs per starter (roughly n_sims * max_legs / 2 legs; 2*race_to upper bound per match)
+    max_legs_match = 2 * race_to - 1
+    # Generate enough simulated legs with replacement or large pool (12,000 legs/starter handles 10,000 matches fast)
+    pool_size = max(5000, int(n_sims * 1.5))
+    w_hf, d_hf, h180_hf, a180_hf = _simulate_legs_batch(p_vec_h, p_vec_a, coe_h, coe_a, tour_coe, pool_size, 0, rng)
+    w_af, d_af, h180_af, a180_af = _simulate_legs_batch(p_vec_h, p_vec_a, coe_h, coe_a, tour_coe, pool_size, 1, rng)
+
+    p_home_hold = float(w_hf.mean())
+    p_away_hold = float((~w_af).mean())
+    avg_win_darts_h = float(d_hf[w_hf].mean()) if np.any(w_hf) else 15.7
+    avg_win_darts_a = float(d_af[~w_af].mean()) if np.any(~w_af) else 15.7
+    sim_180_per_leg = float((h180_hf.sum() + a180_hf.sum() + h180_af.sum() + a180_af.sum()) / (2 * pool_size))
+
+    # Draw n_sims matches x max_legs_match by sampling legs with replacement from simulated pools
+    # Shape: (n_sims, max_legs_match)
+    idx_h = rng.integers(0, pool_size, size=(n_sims, max_legs_match))
+    idx_a = rng.integers(0, pool_size, size=(n_sims, max_legs_match))
+
+    first_home = rng.random(n_sims) < p_home_starts_leg1  # (n_sims,)
+    leg_slots = np.arange(max_legs_match)[None, :]
+    slot_home_throws = ((leg_slots % 2) == 0) == first_home[:, None]
+
+    leg_home_win = np.where(slot_home_throws, w_hf[idx_h], w_af[idx_a])
+    leg_180s = np.where(
+        slot_home_throws,
+        h180_hf[idx_h] + a180_hf[idx_h],
+        h180_af[idx_a] + a180_af[idx_a],
+    )
+
+    # Prefix sums of legs won per match until either side reaches race_to
+    cum_h = np.cumsum(leg_home_win, axis=1)
+    cum_a = np.cumsum(~leg_home_win, axis=1)
+    done_mask = (cum_h >= race_to) | (cum_a >= race_to)
+    # Index (0-based) of decisive leg -> legs played = decisive_idx + 1
+    decisive_idx = np.argmax(done_mask, axis=1)
+    match_rows = np.arange(n_sims)
+    final_h = cum_h[match_rows, decisive_idx]
+    final_a = cum_a[match_rows, decisive_idx]
+    final_legs = decisive_idx + 1
+
+    # Total 180s accumulated up to decisive_idx inclusive
+    cum_180 = np.cumsum(leg_180s, axis=1)
+    final_180s = cum_180[match_rows, decisive_idx]
+
+    p_home_win = float(np.mean(final_h > final_a))
+    p_away_win = 1.0 - p_home_win
+
+    scorelines: dict[tuple[int, int], float] = {}
+    unique_scores, counts = np.unique(np.stack([final_h, final_a], axis=1), axis=0, return_counts=True)
+    for (hh, aa), cnt in zip(unique_scores, counts):
+        scorelines[(int(hh), int(aa))] = float(cnt) / n_sims
+
+    summary = summarize_scorelines(scorelines, race_to, sim_180_per_leg)
+    # Override exact MC 180s O/U & expectation directly from simulated trajectories (no Poisson needed!)
+    ou_180_mc: dict[str, dict[str, float]] = {}
+    for half in (2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5):
+        p_ov = float(np.mean(final_180s > half))
+        ou_180_mc[f"{half:.1f}"] = {"over": round(p_ov, 4), "under": round(1.0 - p_ov, 4)}
+    summary["expected_180s"] = round(float(np.mean(final_180s)), 3)
+    summary["total_180s_ou"] = ou_180_mc
+
+    return {
+        "model": "monte_carlo_501",
+        "n_sims": n_sims,
+        "p_home_hold": round(p_home_hold, 5),
+        "p_away_hold": round(p_away_hold, 5),
+        "p_home_break": round(1.0 - p_away_hold, 5),
+        "p_away_break": round(1.0 - p_home_hold, 5),
+        "sim_avg_win_darts_home": round(avg_win_darts_h, 2),
+        "sim_avg_win_darts_away": round(avg_win_darts_a, 2),
+        "sim_180_per_leg": round(sim_180_per_leg, 4),
+        **summary,
+        "p_home_win": round(p_home_win, 5),
+        "p_away_win": round(p_away_win, 5),
+        "fair_odds_home": round(1.0 / max(p_home_win, 1e-4), 3),
+        "fair_odds_away": round(1.0 / max(p_away_win, 1e-4), 3),
+    }
+
+
+def predict_consensus(
+    home: PlayerProfile,
+    away: PlayerProfile,
+    round_code: str | None = None,
+    race_to: int | None = None,
+    p_home_starts_leg1: float = 0.50,
+    tour: dict[str, float] | None = None,
+    td_weight: float = 0.60,
+    mc_sims: int = 5000,
+    seed: int | None = None,
+) -> dict[str, Any]:
+    """
+    Combine Top-Down Analytic DP + Visit-by-Visit 501 Monte Carlo into final Consensus projection.
+    """
+    r_to = race_to if race_to is not None else race_to_for_round(round_code, fallback=6)
+    td = predict_top_down(home, away, race_to=r_to, p_home_starts_leg1=p_home_starts_leg1, tour=tour)
+    mc = predict_monte_carlo(home, away, race_to=r_to, n_sims=mc_sims, p_home_starts_leg1=p_home_starts_leg1, tour=tour, seed=seed)
+
+    mc_weight = 1.0 - td_weight
+    p_home = td_weight * td["p_home_win"] + mc_weight * mc["p_home_win"]
+    p_away = 1.0 - p_home
+    exp_legs = td_weight * td["expected_legs"] + mc_weight * mc["expected_legs"]
+    exp_180s = td_weight * td["expected_180s"] + mc_weight * mc["expected_180s"]
+
+    ou_legs: dict[str, dict[str, float]] = {}
+    for line, vals in td["total_legs_ou"].items():
+        mc_v = mc["total_legs_ou"].get(line, vals)
+        p_o = td_weight * vals["over"] + mc_weight * mc_v["over"]
+        ou_legs[line] = {"over": round(p_o, 4), "under": round(1.0 - p_o, 4)}
+
+    handicaps: dict[str, float] = {}
+    for line, p_cov in td["handicaps"].items():
+        mc_cov = mc["handicaps"].get(line, p_cov)
+        handicaps[line] = round(td_weight * p_cov + mc_weight * mc_cov, 4)
+
+    ou_180s: dict[str, dict[str, float]] = {}
+    for line, vals in td["total_180s_ou"].items():
+        mc_v = mc["total_180s_ou"].get(line, vals)
+        p_o = td_weight * vals["over"] + mc_weight * mc_v["over"]
+        ou_180s[line] = {"over": round(p_o, 4), "under": round(1.0 - p_o, 4)}
+
+    # Agreement check (like MLB consensus STRONG / LEAN / DISCORDANT)
+    fav_td = "home" if td["p_home_win"] >= 0.5 else "away"
+    fav_mc = "home" if mc["p_home_win"] >= 0.5 else "away"
+    gap = abs(td["p_home_win"] - mc["p_home_win"])
+    if fav_td != fav_mc:
+        alignment = "DISCORDANT"
+    elif max(p_home, p_away) >= 0.65 and gap <= 0.05:
+        alignment = "STRONG"
+    elif max(p_home, p_away) >= 0.57:
+        alignment = "LEAN"
+    else:
+        alignment = "TOSSUP"
+
+    return {
+        "home": home.name,
+        "away": away.name,
+        "round_code": round_code,
+        "race_to": r_to,
+        "consensus": {
+            "p_home_win": round(p_home, 5),
+            "p_away_win": round(p_away, 5),
+            "fair_odds_home": round(1.0 / max(p_home, 1e-4), 3),
+            "fair_odds_away": round(1.0 / max(p_away, 1e-4), 3),
+            "pick": home.name if p_home >= 0.5 else away.name,
+            "alignment": alignment,
+            "model_gap": round(gap, 4),
+            "expected_legs": round(exp_legs, 3),
+            "total_legs_ou": ou_legs,
+            "handicaps": handicaps,
+            "expected_180s": round(exp_180s, 3),
+            "total_180s_ou": ou_180s,
+            "p_home_hold": round(td_weight * td["p_home_hold"] + mc_weight * mc["p_home_hold"], 4),
+            "p_away_hold": round(td_weight * td["p_away_hold"] + mc_weight * mc["p_away_hold"], 4),
+        },
+        "top_down": td,
+        "monte_carlo": mc,
+    }

@@ -81,6 +81,7 @@ def build_power_rankings(
             "break_recent_pct": round(p.break_pct_recent * 100.0, 1),
             "hold_plus_break": round((p.hold_pct + p.break_pct) * 100.0, 1),
             "r180_per_leg": round(p.r180_per_leg, 3),
+            "r180_per_leg_recent": round(p.r180_per_leg_recent, 3),
             "r180_per_visit": round(p.r180_per_visit, 4),
             "r140_per_leg": round(p.r140_per_leg, 3),
             "r100_per_leg": round(p.r100_per_leg, 3),

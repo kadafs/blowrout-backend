@@ -138,6 +138,10 @@ def _compact_prediction_card(
         "high_out_ou": c["high_out_ou"],
         "home_high_out_ou": c["home_high_out_ou"],
         "away_high_out_ou": c["away_high_out_ou"],
+        "expected_co_100_plus": c["expected_co_100_plus"],
+        "co_100_plus_ou": c["co_100_plus_ou"],
+        "home_co_100_plus_ou": c["home_co_100_plus_ou"],
+        "away_co_100_plus_ou": c["away_co_100_plus_ou"],
         "handicaps": {
             k: v for k, v in c["handicaps"].items() if k in ("home_-2.5", "home_-1.5", "home_+1.5", "home_+2.5")
         },
@@ -282,6 +286,7 @@ def build_daily_predictions(
                     "home_180s": h_app.c180,
                     "away_180s": a_app.c180,
                     "high_out": max(m["home"].get("high_out") or 0, m["away"].get("high_out") or 0),
+                    "total_100_checkouts": m.get("total_100_checkouts"),
                     "home_3da": m["home"]["3da"],
                     "away_3da": m["away"]["3da"],
                     "winner": winner_name,

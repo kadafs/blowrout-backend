@@ -289,6 +289,83 @@ def _estimate_expected_high_out(ho_ou: dict[str, dict[str, float]]) -> float:
     return round(exp_val, 1)
 
 
+def _binomial_pmf(n: int, p: float, max_k: int) -> list[float]:
+    pmf = [0.0] * (max_k + 1)
+    if n <= 0 or p <= 0.0:
+        pmf[0] = 1.0
+        return pmf
+    if p >= 1.0:
+        pmf[min(n, max_k)] = 1.0
+        return pmf
+    q = 1.0 - p
+    cur = q ** n
+    pmf[0] = cur
+    ratio = p / q
+    for k in range(min(n, max_k)):
+        cur = cur * (n - k) / (k + 1) * ratio
+        pmf[k + 1] = cur
+    return pmf
+
+
+def _build_co_100_ou(
+    won_pairs: list[tuple[float, float, float]],
+    lh: float,
+    la: float,
+) -> tuple[float, dict[str, dict[str, float]], dict[str, dict[str, float]], dict[str, dict[str, float]]]:
+    """Binomial finite-leg mixture for Total & Player 100+ Checkouts from won-leg hazards."""
+    ph = 1.0 - math.exp(-max(0.0, lh))
+    pa = 1.0 - math.exp(-max(0.0, la))
+    max_k = 14
+    pmf_tot = [0.0] * (max_k + 1)
+    pmf_h = [0.0] * (max_k + 1)
+    pmf_a = [0.0] * (max_k + 1)
+    exp_tot = 0.0
+    cache_h: dict[int, list[float]] = {}
+    cache_a: dict[int, list[float]] = {}
+
+    for hw, aw, pr in won_pairs:
+        if pr <= 0.0:
+            continue
+        exp_tot += pr * (ph * hw + pa * aw)
+        tot_int = int(round(hw + aw))
+        h0 = min(tot_int, int(math.floor(hw)))
+        frac = hw - h0
+        splits = [(h0, max(0, tot_int - h0), 1.0 - frac)]
+        if frac > 1e-6 and h0 + 1 <= tot_int:
+            splits.append((h0 + 1, max(0, tot_int - (h0 + 1)), frac))
+        for ih, ia, w_s in splits:
+            w = pr * w_s
+            if w <= 0.0:
+                continue
+            bh = cache_h.setdefault(ih, _binomial_pmf(ih, ph, max_k))
+            ba = cache_a.setdefault(ia, _binomial_pmf(ia, pa, max_k))
+            for k in range(max_k + 1):
+                pmf_h[k] += w * bh[k]
+                pmf_a[k] += w * ba[k]
+            for i in range(max_k + 1):
+                bi = bh[i]
+                if bi <= 1e-12:
+                    continue
+                for j in range(max_k + 1 - i):
+                    pmf_tot[i + j] += w * bi * ba[j]
+
+    def _extract_ou(pmf: list[float], lines: list[float]) -> dict[str, dict[str, float]]:
+        out: dict[str, dict[str, float]] = {}
+        for line in lines:
+            p_under = sum(pmf[: int(line) + 1])
+            p_over = max(0.0, min(1.0, 1.0 - p_under))
+            out[f"{line:.1f}"] = {"over": round(p_over, 4), "under": round(1.0 - p_over, 4)}
+        return out
+
+    hi_idx = max(3, min(8, round(exp_tot) + 3))
+    return (
+        round(exp_tot, 3),
+        _extract_ou(pmf_tot, [x + 0.5 for x in range(hi_idx + 1)]),
+        _extract_ou(pmf_h, [0.5, 1.5, 2.5, 3.5]),
+        _extract_ou(pmf_a, [0.5, 1.5, 2.5, 3.5]),
+    )
+
+
 def summarize_scorelines(
     scorelines: dict[tuple[int, int], float],
     race_to: int,
@@ -384,6 +461,12 @@ def summarize_scorelines(
             home_high_out_ou[line_k] = {"over": round(ph_ov, 4), "under": round(1.0 - ph_ov, 4)}
             away_high_out_ou[line_k] = {"over": round(pa_ov, 4), "under": round(1.0 - pa_ov, 4)}
 
+    exp_co_100, co_100_ou, home_co_100_ou, away_co_100_ou = _build_co_100_ou(
+        won_pairs,
+        hz_h.get("99.5", HIGH_OUT_BASE_HAZARDS["99.5"]),
+        hz_a.get("99.5", HIGH_OUT_BASE_HAZARDS["99.5"]),
+    )
+
     out.update({
         "expected_180s": round(exp_180s, 3),
         "expected_180s_home": round(rh * exp_legs, 3),
@@ -396,6 +479,10 @@ def summarize_scorelines(
         "high_out_ou": high_out_ou,
         "home_high_out_ou": home_high_out_ou,
         "away_high_out_ou": away_high_out_ou,
+        "expected_co_100_plus": exp_co_100,
+        "co_100_plus_ou": co_100_ou,
+        "home_co_100_plus_ou": home_co_100_ou,
+        "away_co_100_plus_ou": away_co_100_ou,
     })
     return out
 
@@ -498,8 +585,10 @@ def predict_top_down(
 
     b = tour or DEFAULT_TOUR_BASELINE
     base_180_leg = b.get("r180_per_leg", DEFAULT_TOUR_BASELINE["r180_per_leg"])
-    rate_h = 0.72 * home.r180_per_leg + 0.28 * (home.r180_per_visit * 5.25)
-    rate_a = 0.72 * away.r180_per_leg + 0.28 * (away.r180_per_visit * 5.25)
+    h_r180_leg = 0.85 * home.r180_per_leg + 0.15 * getattr(home, "r180_per_leg_recent", home.r180_per_leg)
+    a_r180_leg = 0.85 * away.r180_per_leg + 0.15 * getattr(away, "r180_per_leg_recent", away.r180_per_leg)
+    rate_h = 0.72 * h_r180_leg + 0.28 * (home.r180_per_visit * 5.25)
+    rate_a = 0.72 * a_r180_leg + 0.28 * (away.r180_per_visit * 5.25)
     if rate_h + rate_a <= 0:
         rate_h = rate_a = base_180_leg
     lam_180_per_leg = max(0.05, rate_h + rate_a)

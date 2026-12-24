@@ -217,6 +217,10 @@ def _empty_player_stats() -> dict[str, Any]:
         "coa": None,
         "co_pct": None,
         "high_out": None,
+        "do_60_99": 0,
+        "do_100_139": 0,
+        "do_140_plus": 0,
+        "co_100_plus": 0,
         "high_turn": None,
         "points_01": None,
         "darts_01": None,
@@ -323,12 +327,23 @@ def parse_counts_html(html: str, home_full: str, away_full: str) -> dict[str, An
         if "60+ Double-Outs" in rows[0]:
             hdr = rows[1] if len(rows) > 1 else []
             high_idx = hdr.index("High") if "High" in hdr else 1
+            i60 = hdr.index("60-99") if "60-99" in hdr else 3
+            i100 = hdr.index("100-139") if "100-139" in hdr else 4
+            i140 = hdr.index("140+") if "140+" in hdr else 5
             for r in rows[2:]:
                 if not r or not r[0]:
                     continue
                 side = _match_player_side(r[0], home_full, away_full)
-                if side and high_idx < len(r):
-                    stats[side]["high_out"] = _safe_int(r[high_idx])
+                if side:
+                    if high_idx < len(r):
+                        stats[side]["high_out"] = _safe_int(r[high_idx])
+                    d60 = (_safe_int(r[i60]) or 0) if i60 < len(r) else 0
+                    d100 = (_safe_int(r[i100]) or 0) if i100 < len(r) else 0
+                    d140 = (_safe_int(r[i140]) or 0) if i140 < len(r) else 0
+                    stats[side]["do_60_99"] = d60
+                    stats[side]["do_100_139"] = d100
+                    stats[side]["do_140_plus"] = d140
+                    stats[side]["co_100_plus"] = d100 + d140
             continue
 
         # B) Check Out Performance / Fir9 / COE table
@@ -745,6 +760,7 @@ def enrich_match(shell: dict[str, Any]) -> dict[str, Any] | None:
         "round_order": shell["round_order"],
         "total_legs": total_legs,
         "total_180s": (cstats["home"]["c180"] or 0) + (cstats["away"]["c180"] or 0),
+        "total_100_checkouts": (cstats["home"]["co_100_plus"] or 0) + (cstats["away"]["co_100_plus"] or 0),
         "first_starter": parsed_legs["first_starter"],
         "legs_parsed": legs_parsed,
         "winner_side": winner_side,

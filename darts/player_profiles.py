@@ -86,6 +86,7 @@ class PlayerProfile:
     break_pct: float
     break_pct_recent: float
     r180_per_leg: float
+    r180_per_leg_recent: float
     r180_per_visit: float
     r140_per_leg: float
     r100_per_leg: float
@@ -306,6 +307,7 @@ class ZeroLookaheadProfiler:
                 break_pct=base["break_pct"],
                 break_pct_recent=base["break_pct"],
                 r180_per_leg=base["r180_per_leg"],
+                r180_per_leg_recent=base["r180_per_leg"],
                 r180_per_visit=base["r180_per_visit"],
                 r140_per_leg=base["r140_per_leg"],
                 r100_per_leg=base["r100_per_leg"],
@@ -384,6 +386,7 @@ class ZeroLookaheadProfiler:
         r_coe = _shrink_rate(sum(a.cod for a in rec), sum(a.coo for a in rec), base["coe"], 45.0)
         r_hold = _shrink_rate(sum(a.legs_won_on_throw for a in rec), sum(a.legs_started for a in rec), base["hold_pct"], 25.0)
         r_break = _shrink_rate(sum(a.legs_broken for a in rec), sum(a.legs_against_throw for a in rec), base["break_pct"], 25.0)
+        r_180_leg = _shrink_avg(sum(a.c180 for a in rec), r_legs, base["r180_per_leg"], 25.0)
 
         # Full Bayesian shrunk season rates
         three_da = _shrink_avg(w_3da_sum, w_leg_sum, base["three_da"], 30.0)
@@ -416,6 +419,7 @@ class ZeroLookaheadProfiler:
             break_pct=break_pct,
             break_pct_recent=r_break,
             r180_per_leg=r180_per_leg,
+            r180_per_leg_recent=r_180_leg,
             r180_per_visit=r180_per_visit,
             r140_per_leg=r140_per_leg,
             r100_per_leg=r100_per_leg,

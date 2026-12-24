@@ -249,6 +249,19 @@ def evaluate_odds_edges(
             if oho_un:
                 edges.append({"market": f"Highest Checkout Under {lk}", **calc_ev_and_kelly(ho_ou[lk]["under"], oho_un)})
 
+    # Total 100+ Checkouts O/U
+    line_co100 = odds_cfg.get("line_co100")
+    oco_ov = parse_odds_to_decimal(odds_cfg.get("odds_co100_over"))
+    oco_un = parse_odds_to_decimal(odds_cfg.get("odds_co100_under"))
+    co_ou = c.get("co_100_plus_ou") or {}
+    if line_co100 is not None:
+        lk = f"{float(line_co100):.1f}"
+        if lk in co_ou:
+            if oco_ov:
+                edges.append({"market": f"Total 100+ CO Over {lk}", **calc_ev_and_kelly(co_ou[lk]["over"], oco_ov)})
+            if oco_un:
+                edges.append({"market": f"Total 100+ CO Under {lk}", **calc_ev_and_kelly(co_ou[lk]["under"], oco_un)})
+
     edges.sort(key=lambda e: -e["ev_pct"])
     return edges
 
@@ -296,6 +309,7 @@ def predict_single(
             "break_pct": round(hp.break_pct * 100.0, 1),
             "break_recent_pct": round(hp.break_pct_recent * 100.0, 1),
             "r180_per_leg": round(hp.r180_per_leg, 3),
+            "r180_per_leg_recent": round(hp.r180_per_leg_recent, 3),
             "r180_per_visit": round(hp.r180_per_visit, 4),
             "avg_win_darts": round(hp.avg_win_darts, 2),
         },
@@ -314,6 +328,7 @@ def predict_single(
             "break_pct": round(ap.break_pct * 100.0, 1),
             "break_recent_pct": round(ap.break_pct_recent * 100.0, 1),
             "r180_per_leg": round(ap.r180_per_leg, 3),
+            "r180_per_leg_recent": round(ap.r180_per_leg_recent, 3),
             "r180_per_visit": round(ap.r180_per_visit, 4),
             "avg_win_darts": round(ap.avg_win_darts, 2),
         },
@@ -354,7 +369,7 @@ def format_matchup_report(res: dict[str, Any]) -> str:
         f"{'Fir9 - 3DA Gap':<18} | {hp['fir9_3da_gap']:<+25.2f} | {ap['fir9_3da_gap']:<+25.2f}",
         f"{'Checkout (COE%)':<18} | {h_coe_str:<25} | {a_coe_str:<25}",
         f"{'Hold / Break %':<18} | {h_hb_str:<25} | {a_hb_str:<25}",
-        f"{'180s / Leg':<18} | {hp['r180_per_leg']:<25.3f} | {ap['r180_per_leg']:<25.3f}",
+        f"{'180s/Leg (Szn/L12)':<18} | {hp['r180_per_leg']:>5.3f} / {hp['r180_per_leg_recent']:<17.3f} | {ap['r180_per_leg']:>5.3f} / {ap['r180_per_leg_recent']:<17.3f}",
         f"{'Matchup Hold%':<18} | {h_mh_str:<25} | {a_mh_str:<25}",
         "-" * 78,
         f"WINNER PROJECTION  [{c['alignment']} | Gap={c['model_gap']*100:.1f}%]:",
@@ -378,6 +393,11 @@ def format_matchup_report(res: dict[str, Any]) -> str:
             if k in c["high_out_ou"]
         ),
         f"  Player 100+ Finish: {res['home']} {c['home_high_out_ou']['99.5']['over']*100:.1f}% | {res['away']} {c['away_high_out_ou']['99.5']['over']*100:.1f}%",
+        f"TOTAL 100+ CHECKOUTS (Exp = {c['expected_co_100_plus']:.2f}):  "
+        + " | ".join(
+            f"{k}: O {v['over']*100:.1f}% / U {v['under']*100:.1f}%"
+            for k, v in list(c["co_100_plus_ou"].items())[:4]
+        ),
     ]
     if res["edges"]:
         lines.append("-" * 78)
@@ -419,6 +439,9 @@ def main() -> None:
     parser.add_argument("--line-high-out", type=float, default=None)
     parser.add_argument("--odds-high-out-over", type=str, default=None)
     parser.add_argument("--odds-high-out-under", type=str, default=None)
+    parser.add_argument("--line-co100", type=float, default=None)
+    parser.add_argument("--odds-co100-over", type=str, default=None)
+    parser.add_argument("--odds-co100-under", type=str, default=None)
 
     # Batch / DartConnect event mode
     parser.add_argument("--event", type=str, default=None, help="DartConnect event ID to scan live/upcoming board matches")
@@ -460,6 +483,9 @@ def main() -> None:
             "line_high_out": args.line_high_out,
             "odds_high_out_over": args.odds_high_out_over,
             "odds_high_out_under": args.odds_high_out_under,
+            "line_co100": args.line_co100,
+            "odds_co100_over": args.odds_co100_over,
+            "odds_co100_under": args.odds_co100_under,
         }
         res = predict_single(profiler, h_name, a_name, target_date, race_to=default_race, round_code=args.round, format_type=args.format, mc_sims=args.mc_sims, odds_cfg=odds_cfg)
         print(format_matchup_report(res))

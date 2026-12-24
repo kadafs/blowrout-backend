@@ -20,6 +20,7 @@ import numpy as np
 from darts.player_profiles import DEFAULT_TOUR_BASELINE, PlayerProfile
 from darts.top_down_darts import (
     HIGH_OUT_BASE_HAZARDS,
+    _build_co_100_ou,
     _estimate_expected_high_out,
     compute_player_checkout_hazards,
     predict_top_down,
@@ -51,7 +52,8 @@ def _solve_scoring_probs(p: PlayerProfile, tour: dict[str, float]) -> np.ndarray
 
     # ~3.65 open-scoring (>170) visits occur per leg on average in PDC play
     sc_visits = 3.65
-    p180 = float(np.clip(p.r180_per_leg / sc_visits, 0.004, 0.175))
+    blend_180_leg = 0.85 * p.r180_per_leg + 0.15 * getattr(p, "r180_per_leg_recent", p.r180_per_leg)
+    p180 = float(np.clip(blend_180_leg / sc_visits, 0.004, 0.175))
     p140_total = float(np.clip(p.r140_per_leg / sc_visits, p180 + 0.025, 0.40))
     p140 = max(0.015, p140_total - p180)
     p100_total = float(np.clip(p.r100_per_leg / sc_visits, p140_total + 0.06, 0.64))
@@ -399,6 +401,18 @@ def predict_monte_carlo(
     summary["away_high_out_ou"] = a_ho_ou
     summary["expected_high_out"] = _estimate_expected_high_out(ho_ou)
 
+    co_u_pairs, co_u_cnts = np.unique(np.stack([final_h_legs, final_a_legs], axis=1), axis=0, return_counts=True)
+    co_won_pairs = [(float(hl), float(al), float(cnt) / n_sims) for (hl, al), cnt in zip(co_u_pairs, co_u_cnts)]
+    exp_co_100, co_100_ou, home_co_100_ou, away_co_100_ou = _build_co_100_ou(
+        co_won_pairs,
+        hz_h.get("99.5", HIGH_OUT_BASE_HAZARDS["99.5"]),
+        hz_a.get("99.5", HIGH_OUT_BASE_HAZARDS["99.5"]),
+    )
+    summary["expected_co_100_plus"] = exp_co_100
+    summary["co_100_plus_ou"] = co_100_ou
+    summary["home_co_100_plus_ou"] = home_co_100_ou
+    summary["away_co_100_plus_ou"] = away_co_100_ou
+
     return {
         "model": "monte_carlo_501",
         "format_type": format_type,
@@ -461,6 +475,10 @@ def predict_consensus(
     high_out_ou = _blend_ou(td["high_out_ou"], mc["high_out_ou"])
     home_ho_ou = _blend_ou(td["home_high_out_ou"], mc["home_high_out_ou"])
     away_ho_ou = _blend_ou(td["away_high_out_ou"], mc["away_high_out_ou"])
+    exp_co_100 = td_weight * td["expected_co_100_plus"] + mc_weight * mc["expected_co_100_plus"]
+    co_100_ou = _blend_ou(td["co_100_plus_ou"], mc["co_100_plus_ou"])
+    home_co_100_ou = _blend_ou(td["home_co_100_plus_ou"], mc["home_co_100_plus_ou"])
+    away_co_100_ou = _blend_ou(td["away_co_100_plus_ou"], mc["away_co_100_plus_ou"])
 
     handicaps: dict[str, float] = {}
     for line, p_cov in td["handicaps"].items():
@@ -521,6 +539,10 @@ def predict_consensus(
             "high_out_ou": high_out_ou,
             "home_high_out_ou": home_ho_ou,
             "away_high_out_ou": away_ho_ou,
+            "expected_co_100_plus": round(exp_co_100, 3),
+            "co_100_plus_ou": co_100_ou,
+            "home_co_100_plus_ou": home_co_100_ou,
+            "away_co_100_plus_ou": away_co_100_ou,
             "p_home_hold": round(td_weight * td["p_home_hold"] + mc_weight * mc["p_home_hold"], 4),
             "p_away_hold": round(td_weight * td["p_away_hold"] + mc_weight * mc["p_away_hold"], 4),
         },

@@ -35,6 +35,7 @@ from scipy.stats import norm
 
 from core.live_match_center import build_live_match_center
 from core.confidence_score import compute_confidence
+from core.basketball_quarter_mc import simulate_basketball_game_mc
 from run_confidence_report import load_leaderboard, get_team_stats
 from core.sdi_lookup import load_sdi_index, get_sdi_record
 from utils.season_boxscore import get_matchup_season_boxscore
@@ -2135,6 +2136,22 @@ def main():
                 # Build record
                 _h_csg = sH.get("current_season_games", sH.get("played", sH.get("games_played", 0))) if sH else 0
                 _a_csg = sA.get("current_season_games", sA.get("played", sA.get("games_played", 0))) if sA else 0
+                _xh_val = round(res.get("xpts_h", 0), 1)
+                _xa_val = round(res.get("xpts_a", 0), 1)
+                _mc_sim = (
+                    simulate_basketball_game_mc(
+                        xpts_h=_xh_val,
+                        xpts_a=_xa_val,
+                        segment=seg_code,
+                        market_total=market,
+                        game_id=gid,
+                        home=home,
+                        away=away,
+                        n_sims=4000,
+                    )
+                    if (_xh_val > 10 and _xa_val > 10)
+                    else None
+                )
                 all_predictions.append({
                     "is_mismatch":  mismatch_info["is_mismatch"],
                     "mismatch_info": mismatch_info,
@@ -2144,6 +2161,7 @@ def main():
                     "is_shootout":      is_shootout,
                     "shootout_trigger": shootout_trigger,
                     "smart_edge":       smart_edge,
+                    "mc_sim":           _mc_sim,
                     "league_segment":   seg_code,
                     "league_segment_label": seg_label,
                     **_league_rank_fields(league_rankings.get(lid)),

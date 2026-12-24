@@ -25,13 +25,40 @@ from core.nba_props_engine import (
     load_boxscores_cache,
     save_boxscores_cache,
     fetch_game_boxscore,
-    build_player_profiles,
-    match_player_name,
-    evaluate_prop_opportunity,
     parse_minutes
+)
+from core.nba_props_mc import (
+    extract_mc_profiles,
+    estimate_team_spread,
+    simulate_player_prop_mc,
+    evaluate_mc_prop_opportunity,
+    match_player_name,
 )
 
 PROPS_OUTPUT_DIR = os.path.join(BASE_DIR, "data", "basketball")
+
+
+def load_daily_nba_spreads(date_str):
+    """Load projected home spreads (+ = home fav) from universal_predictions_DATE_v2.json if present."""
+    spreads = {}
+    pred_path = os.path.join(PROPS_OUTPUT_DIR, f"universal_predictions_{date_str}_v2.json")
+    if not os.path.exists(pred_path):
+        return spreads
+    try:
+        with open(pred_path, "r", encoding="utf-8") as fp:
+            data = json.load(fp)
+        rows = data if isinstance(data, list) else (data.get("predictions") or data.get("games") or [])
+        for g in rows:
+            if g.get("league_id") in (12, 422) or g.get("league_segment") == "NBA_MEN":
+                xh = g.get("xpts_h")
+                xa = g.get("xpts_a")
+                h = (g.get("home_team") or "").strip().lower()
+                a = (g.get("away_team") or "").strip().lower()
+                if h and a and xh is not None and xa is not None:
+                    spreads[(h, a)] = float(xh) - float(xa)
+    except Exception:
+        pass
+    return spreads
 
 def parse_prop_selection(bet_name, val_dict):
     """
@@ -166,10 +193,11 @@ def run():
     # 1. Backfill and load boxscores
     boxscores = backfill_recent_boxscores(api_key, max_games=args.backfill)
     
-    # 2. Build player rolling profiles strictly using games before target date
-    print(f"\nBuilding rolling player efficiency profiles (zero-lookahead prior to {args.date})...")
-    profiles = build_player_profiles(boxscores, max_date=args.date)
-    print(f"[✓] Successfully built profiles for {len(profiles)} active NBA players.")
+    # 2. Build Role-Aware MC profiles & rolling team net margins strictly prior to target date
+    print(f"\nBuilding Role-Aware MC player profiles (zero-lookahead prior to {args.date})...")
+    profiles, team_net = extract_mc_profiles(boxscores, max_date=args.date, min_games=8)
+    daily_spreads = load_daily_nba_spreads(args.date)
+    print(f"[✓] Built MC profiles for {len(profiles)} NBA players (loaded {len(daily_spreads)} daily game spreads).")
     
     # 3. Fetch games for target date (include regular NBA league 12 + NBA Cup league 422)
     url = f"https://v1.basketball.api-sports.io/games?date={args.date}"
@@ -197,6 +225,9 @@ def run():
             
         bms = odds_resp[0].get("bookmakers", [])
         game_props = []
+        pred_spr_raw = daily_spreads.get((h_name.strip().lower(), a_name.strip().lower()))
+        game_home_spread = estimate_team_spread(h_name, a_name, team_net, pred_spread=pred_spr_raw)
+        sim_cache = {}
         
         for bm in bms:
             bm_name = bm.get("name")
@@ -211,8 +242,28 @@ def run():
                     matched_profile = match_player_name(pname, profiles)
                     if not matched_profile:
                         continue
+
+                    p_team = (matched_profile.get("team") or "").strip().lower()
+                    p_spread = game_home_spread if p_team == h_name.strip().lower() else (-game_home_spread if p_team == a_name.strip().lower() else 0.0)
+                    sk = (matched_profile["id"], ptype)
+                    if sk not in sim_cache:
+                        sim_cache[sk] = simulate_player_prop_mc(
+                            matched_profile,
+                            ptype,
+                            proj_spread=p_spread,
+                            n_sims=6000,
+                            seed=42 + int(gid) % 10000 + int(matched_profile["id"]) % 10000,
+                        )
                         
-                    res = evaluate_prop_opportunity(matched_profile, ptype, line, odd, direction)
+                    res = evaluate_mc_prop_opportunity(
+                        matched_profile,
+                        ptype,
+                        line,
+                        odd,
+                        direction,
+                        proj_spread=p_spread,
+                        pre_sim=sim_cache[sk],
+                    )
                     if res:
                         res["game_id"] = str(gid)
                         res["game"] = f"{h_name} vs {a_name}"
@@ -343,9 +394,20 @@ def run():
         actual_ast = float(actual_entry.get("assists") or 0.0)
         reb_dict = actual_entry.get("rebounds") or {}
         actual_reb = float(reb_dict.get("total") if isinstance(reb_dict, dict) else reb_dict or 0.0)
+        tp_dict = actual_entry.get("threepoint_goals") or {}
+        actual_tp = float(tp_dict.get("total") if isinstance(tp_dict, dict) else tp_dict or 0.0)
         
         ptype = p["prop_type"]
-        val = actual_pts if ptype == "POINTS" else (actual_reb if ptype == "REBOUNDS" else (actual_pts + actual_ast))
+        if ptype == "POINTS":
+            val = actual_pts
+        elif ptype == "REBOUNDS":
+            val = actual_reb
+        elif ptype == "ASSISTS":
+            val = actual_ast
+        elif ptype in ("THREES", "3PM"):
+            val = actual_tp
+        else:
+            val = actual_pts + actual_ast
         
         won = (val > p["line"]) if p["direction"] == "OVER" else (val < p["line"])
         push = (val == p["line"])
@@ -389,6 +451,7 @@ def run():
     payload = {
         "date": args.date,
         "generated_at": datetime.now(timezone.utc).isoformat(),
+        "model": "mc_margin_nb_v1",
         "total_evaluated": total_evaluated_count,
         "unique_props_count": unique_props_count,
         "standard_value_count": len(std_value),

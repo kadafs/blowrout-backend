@@ -1,8 +1,8 @@
 {
-  "updated_at": "2026-12-24T07:05:16.749687",
+  "updated_at": "2026-12-24T12:59:25.037248",
   "scope": "MULTI_SEGMENT_CALIBRATED",
   "scope_description": "Empirically audited basketball performance benchmarks partitioned by league archetype",
-  "total_graded_games": 17909,
+  "total_graded_games": 17913,
   "baseline": {
     "moneyline_pct": 67.9,
     "under_model_pct": 55.5,
@@ -77,7 +77,7 @@
     "moneyline_pct": 69.3
   },
   "smart_edge": {
-    "sample": 885,
+    "sample": 887,
     "under": {
       "sample": 457,
       "mkt_sample": 454,
@@ -100,10 +100,10 @@
       }
     },
     "over": {
-      "sample": 428,
-      "mkt_sample": 374,
-      "market_over_pct": 53.5,
-      "avg_market_delta": 2.7
+      "sample": 430,
+      "mkt_sample": 375,
+      "market_over_pct": 53.6,
+      "avg_market_delta": 2.8
     }
   },
   "league_warnings": {
@@ -263,17 +263,17 @@
       "status": "WARNING",
       "threshold_pct": 55.0,
       "min_sample": 3,
-      "sample": 38,
-      "hits": 20,
-      "win_rate": 52.6,
+      "sample": 39,
+      "hits": 21,
+      "win_rate": 53.8,
       "under_plays": 7,
       "under_hits": 4,
       "under_wr": 57.1,
-      "over_plays": 31,
-      "over_hits": 16,
-      "over_wr": 51.6,
-      "net_units": 0.18,
-      "reason": "Below Benchmark: Combined Smart Filter hit rate is 52.6% (20/38 hits) vs. 55.0% threshold.",
+      "over_plays": 32,
+      "over_hits": 17,
+      "over_wr": 53.1,
+      "net_units": 1.09,
+      "reason": "Below Benchmark: Combined Smart Filter hit rate is 53.8% (21/39 hits) vs. 55.0% threshold.",
       "country": "Australia",
       "league": "NBL",
       "segment": "FIBA_CORE"
@@ -1821,8 +1821,8 @@
   "segments": {
     "FIBA_CORE": {
       "name": "FIBA Core (40m)",
-      "sample": 7884,
-      "market_sample": 7144,
+      "sample": 7886,
+      "market_sample": 7145,
       "under": {
         "sample": 457,
         "mkt_sample": 454,
@@ -1845,10 +1845,10 @@
         }
       },
       "over": {
-        "sample": 428,
-        "mkt_sample": 374,
-        "market_over_pct": 53.5,
-        "avg_market_delta": 2.7
+        "sample": 430,
+        "mkt_sample": 375,
+        "market_over_pct": 53.6,
+        "avg_market_delta": 2.8
       }
     },
     "NBA_MEN": {

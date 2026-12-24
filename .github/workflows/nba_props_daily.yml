@@ -1,0 +1,74 @@
+name: 🎯 NBA Player Props Afternoon Refresh
+
+on:
+  schedule:
+    # Run at 16:30 UTC (11:30 AM ET) after US sportsbooks/Betano publish daily NBA prop lines,
+    # since the 05:15 UTC main basketball run executes too early before props are posted.
+    - cron: '30 16 * * *'
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 'Target date (YYYY-MM-DD, defaults to UTC today)'
+        required: false
+        default: ''
+
+jobs:
+  nba_props:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT }}
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Refresh NBA Player Props (MC Engine)
+        env:
+          API_BASKETBALL_KEY: ${{ secrets.API_BASKETBALL_KEY }}
+        run: |
+          if [ -n "${{ github.event.inputs.date }}" ]; then
+            TARGET_DATE="${{ github.event.inputs.date }}"
+          else
+            TARGET_DATE=$(date -u +'%Y-%m-%d')
+          fi
+          echo "Running NBA Player Props MC for $TARGET_DATE..."
+          python scripts/run_nba_props_daily.py --date "$TARGET_DATE" --backfill 40
+
+      - name: Commit local data changes
+        run: |
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git add data/nba/ data/basketball/nba_player_props*.json || true
+          git diff --staged --quiet && echo "No changes to commit to ncaa-api." || (
+            git commit -m "data: refresh NBA player props $(date -u +'%Y-%m-%d')"
+            git push
+          )
+
+      - name: Checkout Dashboard Repo
+        uses: actions/checkout@v4
+        with:
+          repository: kadafs/sports-analytics
+          token: ${{ secrets.GH_PAT }}
+          path: sports-analytics
+
+      - name: Sync to Dashboard
+        run: |
+          mkdir -p sports-analytics/public/data/basketball
+          cp data/basketball/nba_player_props*.json sports-analytics/public/data/basketball/ 2>/dev/null || true
+          cd sports-analytics
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git add public/data/basketball/nba_player_props*.json || true
+          git diff --staged --quiet && echo "No dashboard changes." || (
+            git commit -m "data: refresh NBA player props $(date -u +'%Y-%m-%d')"
+            git push
+          )

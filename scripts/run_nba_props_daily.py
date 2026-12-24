@@ -210,6 +210,8 @@ def run():
     
     for g in games:
         gid = g["id"]
+        h_id = g["teams"]["home"].get("id")
+        a_id = g["teams"]["away"].get("id")
         h_name = g["teams"]["home"]["name"]
         a_name = g["teams"]["away"]["name"]
         status = g.get("status", {}).get("short", "")
@@ -243,8 +245,14 @@ def run():
                     if not matched_profile:
                         continue
 
-                    p_team = (matched_profile.get("team") or "").strip().lower()
-                    p_spread = game_home_spread if p_team == h_name.strip().lower() else (-game_home_spread if p_team == a_name.strip().lower() else 0.0)
+                    p_tid = matched_profile.get("team_id")
+                    if p_tid is not None and p_tid == h_id:
+                        p_spread = game_home_spread
+                    elif p_tid is not None and p_tid == a_id:
+                        p_spread = -game_home_spread
+                    else:
+                        p_team = (matched_profile.get("team") or "").strip().lower()
+                        p_spread = game_home_spread if p_team == h_name.strip().lower() else (-game_home_spread if p_team == a_name.strip().lower() else 0.0)
                     sk = (matched_profile["id"], ptype)
                     if sk not in sim_cache:
                         sim_cache[sk] = simulate_player_prop_mc(

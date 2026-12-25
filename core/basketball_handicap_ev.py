@@ -1,7 +1,7 @@
 """
 core/basketball_handicap_ev.py
 ==============================
-Clean, Outlier-Guarded Asian Handicap +EV Scanner.
+Clean, Outlier-Guarded Asian Handicap +EV Scanner (Underdogs Only).
 
 Pairs API-Basketball consensus half-point (.5) spread offers with two Student-t (df=12)
 antithetic Monte Carlo distributions using the exact same league covariance matrices,
@@ -12,6 +12,9 @@ core/basketball_quarter_mc.py:
   2. Independent Option 2 MC (centered at mc_xpts_h, mc_xpts_a)
      -> flags convergent agreement (CONVERGENT) and moderate main-line value (INDEP_MOD)
         while warning when |mc_spread - (-market_spread)| >= 8.0 pts (injury/cup gap).
+
+Only true market underdogs receiving points (settle_line > 0 on the underdog side
+implied by main_spread) are emitted as playable +EV recommendations.
 """
 
 from __future__ import annotations
@@ -213,11 +216,14 @@ def evaluate_handicap_ev(
         }
         evaluated_offers.append(offer_row)
 
-        # Evaluate both sides as potential clean +EV plays
+        # Evaluate only true market underdogs receiving points as potential clean +EV plays
         for side, settle_ln, odd, book, pm, em, pi, ei, med_o, pin_o, stale_f in (
             ("HOME", ln, ho, off.get("home_book"), p_mkt_h, ev_mkt_h, p_ind_h, ev_ind_h, med_h, pin_h, off.get("home_stale_filtered", False)),
             ("AWAY", round(-ln, 1), ao, off.get("away_book"), p_mkt_a, ev_mkt_a, p_ind_a, ev_ind_a, med_a, pin_a, off.get("away_stale_filtered", False)),
         ):
+            is_match_underdog = (side == "HOME" and main_spread > 0.0) or (side == "AWAY" and main_spread < 0.0)
+            if not is_match_underdog or settle_ln <= 0.0:
+                continue
             if book_count < 3:
                 continue
             if not (1.55 <= odd <= 2.40):

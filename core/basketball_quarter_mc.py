@@ -214,6 +214,47 @@ def simulate_basketball_game_mc(
     ft_tot = ft_h + ft_a
     h1_tot = h1h + h1a
     h2_tot = h2h + h2a
+    margin = ft_h - ft_a
+    abs_margin = np.abs(margin)
+
+    fav_is_home = float(xpts_h) >= float(xpts_a)
+    fav_side = "home" if fav_is_home else "away"
+    fav_margin = margin if fav_is_home else -margin
+    fav_exp_m = float(np.mean(fav_margin))
+    fav_base = math.floor(fav_exp_m) + 0.5
+    alt_spreads: list[dict[str, Any]] = []
+    for delta in (-12, -6, 0, 6, 12):
+        ln = round(fav_base + delta, 1)
+        p_fav_cov = float(np.mean(fav_margin > ln))
+        alt_spreads.append({
+            "fav_line": -ln,
+            "fav_cover_pct": round(p_fav_cov * 100.0, 1),
+            "dog_line": ln,
+            "dog_cover_pct": round((1.0 - p_fav_cov) * 100.0, 1),
+        })
+
+    h_wins = margin > 0
+    a_wins = margin < 0
+    margin_bands = {
+        "1-5": round(float(np.mean((abs_margin >= 1) & (abs_margin <= 5))) * 100.0, 1),
+        "6-10": round(float(np.mean((abs_margin >= 6) & (abs_margin <= 10))) * 100.0, 1),
+        "11-15": round(float(np.mean((abs_margin >= 11) & (abs_margin <= 15))) * 100.0, 1),
+        "16-20": round(float(np.mean((abs_margin >= 16) & (abs_margin <= 20))) * 100.0, 1),
+        "21+": round(float(np.mean(abs_margin >= 21)) * 100.0, 1),
+    }
+    margins_payload: dict[str, Any] = {
+        "exp_margin": round(float(np.mean(margin)), 1),
+        "fav_side": fav_side,
+        "fav_exp_margin": round(fav_exp_m, 1),
+        "p10_p90": [round(float(v), 1) for v in np.percentile(margin, [10, 90])],
+        "fav_p10_p90": [round(float(v), 1) for v in np.percentile(fav_margin, [10, 90])],
+        "abs_exp": round(float(np.mean(abs_margin)), 1),
+        "abs_p10_p90": [round(float(v), 1) for v in np.percentile(abs_margin, [10, 90])],
+        "home_win_avg_margin": round(float(np.mean(margin[h_wins])), 1) if np.any(h_wins) else None,
+        "away_win_avg_margin": round(float(np.mean(-margin[a_wins])), 1) if np.any(a_wins) else None,
+        "alt_spreads": alt_spreads,
+        "winning_margin_bands": margin_bands,
+    }
 
     p_win_h = float(np.mean(ft_h > ft_a)) + 0.5 * float(np.mean(ft_h == ft_a))
     p_win_a = 1.0 - p_win_h
@@ -299,6 +340,7 @@ def simulate_basketball_game_mc(
             "both_under_pct": round(p_both_un * 100.0, 1),
         },
         "alt_totals": alt_totals,
+        "margins": margins_payload,
     }
 
     # Hierarchical Half-to-Quarter Bridge (1H -> Q1+Q2, 2H -> Q3+Q4) for 4-quarter leagues

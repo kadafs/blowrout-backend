@@ -37,6 +37,7 @@ from core.live_match_center import build_live_match_center
 from core.confidence_score import compute_confidence
 from core.basketball_mc_box_estimator import estimate_mc_game_profile
 from core.basketball_quarter_mc import simulate_basketball_game_mc
+from core.basketball_handicap_ev import evaluate_handicap_ev
 from run_confidence_report import load_leaderboard, get_team_stats
 from core.sdi_lookup import load_sdi_index, get_sdi_record
 from utils.season_boxscore import get_matchup_season_boxscore
@@ -2179,6 +2180,19 @@ def main():
                     if (_mc_profile and _mc_profile["mc_xpts_h"] > 10 and _mc_profile["mc_xpts_a"] > 10)
                     else None
                 )
+                _handicap_ev = (
+                    evaluate_handicap_ev(
+                        odds_info=odds_info,
+                        mc_sim=_mc_sim,
+                        segment=seg_code,
+                        game_id=gid,
+                        home_team=home,
+                        away_team=away,
+                        n_sims=8000,
+                    )
+                    if odds_info.get("has_spread_odds")
+                    else None
+                )
                 all_predictions.append({
                     "is_mismatch":  mismatch_info["is_mismatch"],
                     "mismatch_info": mismatch_info,
@@ -2189,6 +2203,7 @@ def main():
                     "shootout_trigger": shootout_trigger,
                     "smart_edge":       smart_edge,
                     "mc_sim":           _mc_sim,
+                    "handicap_ev":      _handicap_ev,
                     "league_segment":   seg_code,
                     "league_segment_label": seg_label,
                     **_league_rank_fields(league_rankings.get(lid)),
@@ -2223,6 +2238,14 @@ def main():
                     "bookmaker":    odds_info.get("bookmaker") if has_live_odds else None,
                     "odds_over":    odds_info.get("odds_over") if has_live_odds else None,
                     "odds_under":   odds_info.get("odds_under") if has_live_odds else None,
+                    "market_spread": odds_info.get("market_spread") if odds_info.get("has_spread_odds") else None,
+                    "spread_bookmaker": odds_info.get("spread_bookmaker") if odds_info.get("has_spread_odds") else None,
+                    "odds_spread_home": odds_info.get("odds_spread_home") if odds_info.get("has_spread_odds") else None,
+                    "odds_spread_away": odds_info.get("odds_spread_away") if odds_info.get("has_spread_odds") else None,
+                    "market_ml_home": odds_info.get("market_ml_home"),
+                    "market_ml_away": odds_info.get("market_ml_away"),
+                    "ml_bookmaker": odds_info.get("ml_bookmaker"),
+                    "spread_offers": (odds_info.get("spread_offers") or [])[:15] if odds_info.get("has_spread_odds") else [],
                     "baseline_total": config.get("_avg_total") if not has_live_odds else None,
                     "confidence_score_band": conf_res["band"]["label"].strip(),
                     "confidence_score": conf_res["confidence_score"],

@@ -2156,6 +2156,8 @@ def main():
                         segment=seg_code,
                         adv_xpts_h=_xh_val,
                         adv_xpts_a=_xa_val,
+                        sdi_h=sdi_h.get("avg_sdi") if sdi_h else None,
+                        sdi_a=sdi_a.get("avg_sdi") if sdi_a else None,
                     )
                     if (_xh_val > 10 and _xa_val > 10)
                     else None

@@ -306,6 +306,7 @@ def _solve_league_snapshot(hist_path: str, date_str: str, segment: str) -> dict[
         tots = [r[1] + r[2] for r in recent]
         tovs = [r[4]["tov_pct"] for r in recent if r[4] is not None and r[4]["tov_pct"] is not None]
         efgs = [r[4]["efg_pct"] for r in recent if r[4] is not None and r[4]["efg_pct"] is not None]
+        tprs = [r[4]["tp_rate"] for r in recent if r[4] is not None and r[4]["tp_rate"] is not None]
         team_meta[name] = {
             "games": n_g,
             "off_r": float(off_r[idx]),
@@ -317,6 +318,7 @@ def _solve_league_snapshot(hist_path: str, date_str: str, segment: str) -> dict[
             "vol": float(np.std(tots)) if len(tots) >= 4 else None,
             "tov_pct": float(np.mean(tovs)) if tovs else None,
             "efg_pct": float(np.mean(efgs)) if efgs else None,
+            "tp_rate": float(np.mean(tprs)) if len(tprs) >= 4 else None,
         }
 
     snap = {
@@ -343,6 +345,8 @@ def estimate_mc_game_profile(
     segment: str = "OTHER",
     adv_xpts_h: float | None = None,
     adv_xpts_a: float | None = None,
+    sdi_h: float | None = None,
+    sdi_a: float | None = None,
 ) -> dict[str, Any]:
     """
     Produce strictly zero-lookahead MC mean anchors (mc_xpts_h, mc_xpts_a) and
@@ -367,6 +371,8 @@ def estimate_mc_game_profile(
     bindex_tov = None
     bindex_vol = None
     bindex_pace = None
+    bindex_3pr = None
+    bindex_sdi = None
 
     if snap and th and ta and th["games"] >= 4 and ta["games"] >= 4:
         lg_avg = snap["lg_avg"]
@@ -396,8 +402,8 @@ def estimate_mc_game_profile(
         mc_xpts_a = round(max(35.0, 0.5 * (tot - spr)), 1)
 
         # Zero-lookahead B-Index variance scaling:
-        #   - TOV% & relative Pace shift margin variance (+15.1% & +13.8% observed on Dec 14-24)
-        #   - Game-total Vol shifts total variance (+6.5% observed on Dec 14-24)
+        #   - TOV% & relative Pace widen margin variance (+15.1% & +13.8% observed)
+        #   - Game-total Vol & 3P Rate (3PA/FGA) widen total variance (+6.5% & +18.5% in FIBA_CORE)
         tov_adj = 1.0
         if th["tov_pct"] is not None and ta["tov_pct"] is not None:
             bindex_tov = round(0.5 * (th["tov_pct"] + ta["tov_pct"]), 1)
@@ -408,15 +414,29 @@ def estimate_mc_game_profile(
             pace_ratio = bindex_pace / float(snap["lg_pace"])
             pace_adj = 1.0 + float(np.clip((pace_ratio - 1.0) * 0.45, -0.05, 0.08))
 
-        margin_vol_mult = round(float(np.clip(tov_adj * pace_adj, 0.90, 1.14)), 3)
+        margin_vol_mult = float(np.clip(tov_adj * pace_adj, 0.90, 1.14))
 
         if th["vol"] is not None and ta["vol"] is not None:
             bindex_vol = round(0.5 * (th["vol"] + ta["vol"]), 1)
-            total_vol_mult = round(float(np.clip(1.0 + (bindex_vol - 15.6) / 60.0, 0.92, 1.10)), 3)
+            total_vol_mult = float(np.clip(1.0 + (bindex_vol - 15.6) / 60.0, 0.92, 1.10))
+
+        if th["tp_rate"] is not None and ta["tp_rate"] is not None:
+            bindex_3pr = round(0.5 * (th["tp_rate"] + ta["tp_rate"]), 1)
+            tpr_adj = 1.0 + float(np.clip((bindex_3pr - 39.0) / 110.0, -0.06, 0.08))
+            total_vol_mult = float(np.clip(total_vol_mult * tpr_adj, 0.90, 1.14))
     else:
         mc_xpts_h = round(float(adv_xpts_h or 0.0), 1)
         mc_xpts_a = round(float(adv_xpts_a or 0.0), 1)
         anchor_source = "adv_srs_fallback"
+
+    # Star Dependency Index (SDI%) modulates margin dispersion (+7.0% in FIBA_CORE)
+    if sdi_h is not None and sdi_a is not None:
+        bindex_sdi = round(0.5 * (float(sdi_h) + float(sdi_a)), 1)
+        sdi_adj = 1.0 + float(np.clip((bindex_sdi - 45.5) / 180.0, -0.04, 0.05))
+        margin_vol_mult = float(np.clip(margin_vol_mult * sdi_adj, 0.90, 1.16))
+
+    margin_vol_mult = round(margin_vol_mult, 3)
+    total_vol_mult = round(total_vol_mult, 3)
 
     return {
         "anchor_source": anchor_source,
@@ -430,6 +450,8 @@ def estimate_mc_game_profile(
         "bindex_tov_pct": bindex_tov,
         "bindex_pace": bindex_pace,
         "bindex_vol": bindex_vol,
+        "bindex_3p_rate": bindex_3pr,
+        "bindex_sdi_pct": bindex_sdi,
         "margin_vol_mult": margin_vol_mult,
         "total_vol_mult": total_vol_mult,
         "hist_games_h": th["games"] if th else 0,

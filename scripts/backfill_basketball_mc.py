@@ -62,6 +62,9 @@ def backfill_file(path: str, n_sims: int = 8000, force: bool = False) -> tuple[i
                 home=g.get("home_team", ""),
                 away=g.get("away_team", ""),
             )
+        mctr = g.get("match_center") or {}
+        sdi_h_val = (mctr.get("sdiH") or {}).get("avg_sdi")
+        sdi_a_val = (mctr.get("sdiA") or {}).get("avg_sdi")
         prof = estimate_mc_game_profile(
             league_id=g.get("league_id"),
             date_str=str(g.get("date") or date_hint)[:10],
@@ -70,6 +73,8 @@ def backfill_file(path: str, n_sims: int = 8000, force: bool = False) -> tuple[i
             segment=seg,
             adv_xpts_h=xh,
             adv_xpts_a=xa,
+            sdi_h=sdi_h_val,
+            sdi_a=sdi_a_val,
         )
         g["mc_sim"] = simulate_basketball_game_mc(
             xpts_h=prof["mc_xpts_h"],

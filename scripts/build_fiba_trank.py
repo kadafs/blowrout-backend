@@ -380,32 +380,6 @@ def _attach_over_under_scores(all_teams: list[dict]):
         t["over_score"] = round(sum(w * v for w, v in over_parts if v is not None) / ow_sum * 100.0, 1) if ow_sum > 0 else None
         t["under_score"] = round(sum(w * v for w, v in under_parts if v is not None) / uw_sum * 100.0, 1) if uw_sum > 0 else None
 
-        # Side-by-side A/B walk-forward FIBA scores (L8 Opp3P% + L8 Pace + L8 TOV% + L8 Pts/G + Vol)
-        if pool == "FIBA":
-            wf_pace = p["_l8_pace"] if p["_l8_pace"] is not None else p["adj_t"]
-            wf_tov = p["_l8_tov_pct"] if p["_l8_tov_pct"] is not None else p["tov_pct"]
-            wf_over_parts = [
-                (0.25, _inv(p["_l8_opp_tp_pct"])),
-                (0.25, wf_pace),
-                (0.20, _inv(wf_tov)),
-                (0.15, p["_l8_pts_pg"]),
-                (0.15, p["vol"]),
-            ]
-            wf_under_parts = [
-                (0.30, p["_l8_opp_tp_pct"]),
-                (0.25, _inv(wf_pace)),
-                (0.20, wf_tov),
-                (0.15, _inv(p["_l8_pts_pg"])),
-                (0.10, _inv(p["vol"])),
-            ]
-            wfo_sum = sum(w for w, v in wf_over_parts if v is not None)
-            wfu_sum = sum(w for w, v in wf_under_parts if v is not None)
-            t["wf_over_score"] = round(sum(w * v for w, v in wf_over_parts if v is not None) / wfo_sum * 100.0, 1) if wfo_sum > 0 else None
-            t["wf_under_score"] = round(sum(w * v for w, v in wf_under_parts if v is not None) / wfu_sum * 100.0, 1) if wfu_sum > 0 else None
-        else:
-            t["wf_over_score"] = None
-            t["wf_under_score"] = None
-
         for transient in ("_l8_opp_tov_pct", "_l8_opp_tp_pct", "_l8_tov_pct", "_l8_pts_pg", "_l8_pace"):
             t.pop(transient, None)
 

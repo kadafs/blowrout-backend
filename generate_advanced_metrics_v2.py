@@ -72,7 +72,6 @@ CROSS_SOURCE_CANONICAL_MAP = {
     "Hornsby S. W":                "Hornsby Ku-Ring-Gai Spiders",
     "Northern Force":              "Northern Tasmania",
     "Eastern Suns":                "Kalamunda Eastern Suns",
-    "Brisbane":                    "Brisbane Capitals",
     "Gold Coast":                  "Gold Coast Rollers",
     "North Adelaide":              "North Adelaide Rockets",
     "Central Districts":           "Central District Lions",
@@ -96,7 +95,6 @@ CROSS_SOURCE_CANONICAL_MAP = {
     "Mavericks":                   "Eastern Mavericks",
     "Norths":                      "Norths Bears",
     "Sutherland":                  "Sutherland Sharks",
-    "Sydney":                      "Sydney Comets",
     "Penrith":                     "Penrith Panthers",
     "Penrith P.":                  "Penrith Panthers",
     "Penrith P. W":                "Penrith Panthers",
@@ -125,7 +123,6 @@ CROSS_SOURCE_CANONICAL_MAP = {
     "Lakeside":                    "Lakeside Lightning",
     "Mandurah":                    "Mandurah Magic",
     "Perry Lakes":                 "Perry Lakes Hawks",
-    "Perth":                       "Perth Redbacks",
     "Rockingham":                  "Rockingham Flames",
     "SW Slammers":                 "South West Slammers",
     "Warwick":                     "Warwick Senators",
@@ -170,6 +167,22 @@ CROSS_SOURCE_CANONICAL_MAP = {
     "Bisbal Basquet":                "Sol Girones Bisbal",
     "Levitec Huesca":                "Huesca",
 }
+
+# NBL1 city names ("Sydney", "Perth", "Brisbane") collide with NBL (league 1) club names;
+# scope these strictly to NBL1 regional league IDs so NBL keeps "Sydney" and "Perth".
+NBL1_LEAGUE_IDS = {"207", "208", "209", "210", "214", "215", "216"}
+NBL1_SCOPED_MAP = {
+    "Sydney":   "Sydney Comets",
+    "Perth":    "Perth Redbacks",
+    "Brisbane": "Brisbane Capitals",
+}
+
+def _canonicalize_team(name: str, league_id=None) -> str:
+    if not name:
+        return name
+    if league_id is not None and str(league_id) in NBL1_LEAGUE_IDS and name in NBL1_SCOPED_MAP:
+        return NBL1_SCOPED_MAP[name]
+    return CROSS_SOURCE_CANONICAL_MAP.get(name, name)
 
 def _compute_game_recency_weight(g: dict, max_date: datetime.datetime) -> float:
     """Compute time-decay weight: 14d plateau, lambda=0.030, floored at 0.40 for current-season games."""
@@ -281,7 +294,7 @@ def calculate_iterative_srs(games):
     return teams
 
 
-def calculate_advanced_ratings(games, pace_pivot=76.0, eff_pivot=108.0):
+def calculate_advanced_ratings(games, pace_pivot=76.0, eff_pivot=108.0, league_id=None):
     """
     Compute true KenPom/Barttorvik-equivalent Opponent-Adjusted Efficiency ratings (AdjO & AdjD)
     with Gauss-Seidel iterative solver, decaying Bayesian prior anchor,
@@ -311,8 +324,8 @@ def calculate_advanced_ratings(games, pace_pivot=76.0, eff_pivot=108.0):
 
     # PASS 1: Build schedules and extract Four Factors
     for g in games:
-        ht = CROSS_SOURCE_CANONICAL_MAP.get(g.get("home_team"), g.get("home_team"))
-        at = CROSS_SOURCE_CANONICAL_MAP.get(g.get("away_team"), g.get("away_team"))
+        ht = _canonicalize_team(g.get("home_team"), league_id)
+        at = _canonicalize_team(g.get("away_team"), league_id)
         hs = g.get("home_score", 0)
         as_ = g.get("away_score", 0)
         if not ht or not at or hs <= 0 or as_ <= 0:
@@ -752,10 +765,10 @@ def process_leagues(target_league_id=None):
         # 1. Apply cross-source canonical name mapping BEFORE date filtering and fuzzy normalization.
         # Ensures both dated and "Unknown"-date Proballers rows share canonical API team names.
         for g in all_games:
-            if g.get("home_team") in CROSS_SOURCE_CANONICAL_MAP:
-                g["home_team"] = CROSS_SOURCE_CANONICAL_MAP[g["home_team"]]
-            if g.get("away_team") in CROSS_SOURCE_CANONICAL_MAP:
-                g["away_team"] = CROSS_SOURCE_CANONICAL_MAP[g["away_team"]]
+            if g.get("home_team"):
+                g["home_team"] = _canonicalize_team(g["home_team"], league_id)
+            if g.get("away_team"):
+                g["away_team"] = _canonicalize_team(g["away_team"], league_id)
 
         # 1b. Parse dates and filter invalid games
         valid_games = []
@@ -950,12 +963,12 @@ def process_leagues(target_league_id=None):
             at = _g.get("away_team")
             if ht:
                 current_season_team_counts[ht] += 1
-                c_ht = CROSS_SOURCE_CANONICAL_MAP.get(ht)
+                c_ht = _canonicalize_team(ht, league_id)
                 if c_ht and c_ht != ht:
                     current_season_team_counts[c_ht] += 1
             if at:
                 current_season_team_counts[at] += 1
-                c_at = CROSS_SOURCE_CANONICAL_MAP.get(at)
+                c_at = _canonicalize_team(at, league_id)
                 if c_at and c_at != at:
                     current_season_team_counts[c_at] += 1
 
@@ -963,12 +976,16 @@ def process_leagues(target_league_id=None):
             if not t_name: return 0
             if t_name in current_season_team_counts:
                 return current_season_team_counts[t_name]
-            c_name = CROSS_SOURCE_CANONICAL_MAP.get(t_name)
+            c_name = _canonicalize_team(t_name, league_id)
             if c_name and c_name in current_season_team_counts:
                 return current_season_team_counts[c_name]
             for k, v in CROSS_SOURCE_CANONICAL_MAP.items():
                 if v == t_name and k in current_season_team_counts:
                     return current_season_team_counts[k]
+            if str(league_id) in NBL1_LEAGUE_IDS:
+                for k, v in NBL1_SCOPED_MAP.items():
+                    if v == t_name and k in current_season_team_counts:
+                        return current_season_team_counts[k]
             cln = clean_team_name(t_name)
             for k, cnt in current_season_team_counts.items():
                 ck = clean_team_name(k)
@@ -1142,7 +1159,7 @@ def process_leagues(target_league_id=None):
 
         # Write [ADVANCED] — uses GENUINE KenPom-equivalent opponent-adjusted efficiency ratings
         # Uses derived pivots from actual box-score data instead of config defaults
-        adv_stats = calculate_advanced_ratings(filtered_games, pace_pivot=derived_pace_pivot, eff_pivot=derived_eff_pivot) if advanced_eligible else []
+        adv_stats = calculate_advanced_ratings(filtered_games, pace_pivot=derived_pace_pivot, eff_pivot=derived_eff_pivot, league_id=league_id) if advanced_eligible else []
         if adv_stats:
             for t in adv_stats:
                 t["current_season_games"] = _resolve_season_games(t["team_name"])

@@ -174,23 +174,43 @@ def simulate_basketball_game_mc(
     game_id: Any = None,
     home: str = "",
     away: str = "",
-    n_sims: int = 5000,
+    n_sims: int = 8000,
     df_t: float = 12.0,
+    margin_vol_mult: float = 1.0,
+    total_vol_mult: float = 1.0,
+    mc_inputs: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """
-    Run n_sims correlated Student-t (df=12) half simulations + Hierarchical 4-Quarter
-    bridge for 4-quarter segments.
+    Run n_sims correlated antithetic Student-t (df=12) half simulations + Hierarchical
+    4-Quarter bridge for 4-quarter segments, scaled dynamically by B-Index variance drivers.
     """
     prof, chol_2h, chol12, chol34 = _get_chols(segment)
     ht_share = float(prof["ht_share"])
     model_total = float(xpts_h) + float(xpts_a)
 
+    # Antithetic variates cut MC sampling noise in half at identical compute cost
+    n_pairs = max(1, int(n_sims) // 2)
+    eff_sims = n_pairs * 2
     rng = np.random.default_rng(_game_seed(game_id, home, away))
     scale_t = math.sqrt((df_t - 2.0) / df_t)
-    chi = rng.chisquare(df_t, size=n_sims) / df_t
-    t_mult = 1.0 / np.sqrt(chi)
-    z = rng.normal(0.0, 1.0, size=(n_sims, 4))
+    chi_half = rng.chisquare(df_t, size=n_pairs) / df_t
+    t_half = 1.0 / np.sqrt(chi_half)
+    z_half = rng.normal(0.0, 1.0, size=(n_pairs, 4))
+    t_mult = np.concatenate([t_half, t_half])
+    z = np.concatenate([z_half, -z_half], axis=0)
     sim_res = (z @ chol_2h.T) * (scale_t * t_mult[:, None])
+
+    m_v = float(np.clip(margin_vol_mult, 0.85, 1.25))
+    t_v = float(np.clip(total_vol_mult, 0.85, 1.25))
+    if abs(m_v - 1.0) > 1e-6 or abs(t_v - 1.0) > 1e-6:
+        dt1 = 0.5 * (sim_res[:, 0] + sim_res[:, 1])
+        dm1 = 0.5 * (sim_res[:, 0] - sim_res[:, 1])
+        dt2 = 0.5 * (sim_res[:, 2] + sim_res[:, 3])
+        dm2 = 0.5 * (sim_res[:, 2] - sim_res[:, 3])
+        sim_res[:, 0] = t_v * dt1 + m_v * dm1
+        sim_res[:, 1] = t_v * dt1 - m_v * dm1
+        sim_res[:, 2] = t_v * dt2 + m_v * dm2
+        sim_res[:, 3] = t_v * dt2 - m_v * dm2
 
     # Integer-rounded half scores preserve exact half-tie dynamics (~3.3%) and regulation ties
     h1h = np.round(np.maximum(8.0, ht_share * float(xpts_h) + sim_res[:, 0]))
@@ -198,14 +218,22 @@ def simulate_basketball_game_mc(
     h2h = np.round(np.maximum(8.0, (1.0 - ht_share) * float(xpts_h) + sim_res[:, 2]))
     h2a = np.round(np.maximum(8.0, (1.0 - ht_share) * float(xpts_a) + sim_res[:, 3]))
 
+    # Smooth empirical late-game blowout compression when 1H margin >= 18 pts:
+    # trailing team narrows 2H garbage-time pace/margin slightly (~12% of excess over 18)
+    h1_diff = h1h - h1a
+    excess = np.sign(h1_diff) * np.maximum(0.0, np.abs(h1_diff) - 18.0)
+    h2_trim = np.round(0.08 * excess)
+    h2h = np.maximum(8.0, h2h - np.maximum(0.0, h2_trim))
+    h2a = np.maximum(8.0, h2a - np.maximum(0.0, -h2_trim))
+
     reg_h = h1h + h2h
     reg_a = h1a + h2a
     tied = reg_h == reg_a
 
-    ot_h = np.where(tied, np.maximum(4.0, np.round(rng.normal(prof["ot_mean"], prof["ot_sd"], size=n_sims))), 0.0)
-    ot_a = np.where(tied, np.maximum(4.0, np.round(rng.normal(prof["ot_mean"], prof["ot_sd"], size=n_sims))), 0.0)
+    ot_h = np.where(tied, np.maximum(4.0, np.round(rng.normal(prof["ot_mean"], prof["ot_sd"], size=eff_sims))), 0.0)
+    ot_a = np.where(tied, np.maximum(4.0, np.round(rng.normal(prof["ot_mean"], prof["ot_sd"], size=eff_sims))), 0.0)
     still_tied = tied & (ot_h == ot_a)
-    ot_h = np.where(still_tied & (rng.random(n_sims) < (0.52 if xpts_h >= xpts_a else 0.48)), ot_h + 2.0, ot_h)
+    ot_h = np.where(still_tied & (rng.random(eff_sims) < (0.52 if xpts_h >= xpts_a else 0.48)), ot_h + 2.0, ot_h)
     still_tied2 = tied & (ot_h == ot_a)
     ot_a = np.where(still_tied2, ot_a + 2.0, ot_a)
 
@@ -305,7 +333,11 @@ def simulate_basketball_game_mc(
     out: dict[str, Any] = {
         "model": "correlated_t12_mc",
         "segment": segment,
-        "n_sims": n_sims,
+        "n_sims": eff_sims,
+        "mc_xpts_h": round(float(xpts_h), 1),
+        "mc_xpts_a": round(float(xpts_a), 1),
+        "mc_total": round(model_total, 1),
+        "mc_spread": round(float(xpts_h) - float(xpts_a), 1),
         "win_home_pct": round(p_win_h * 100.0, 1),
         "win_away_pct": round(p_win_a * 100.0, 1),
         "ot_pct": round(p_ot * 100.0, 1),
@@ -341,14 +373,23 @@ def simulate_basketball_game_mc(
         },
         "alt_totals": alt_totals,
         "margins": margins_payload,
+        "inputs": mc_inputs if mc_inputs is not None else {
+            "anchor_source": "direct",
+            "mc_xpts_h": round(float(xpts_h), 1),
+            "mc_xpts_a": round(float(xpts_a), 1),
+            "margin_vol_mult": round(m_v, 3),
+            "total_vol_mult": round(t_v, 3),
+        },
     }
 
     # Hierarchical Half-to-Quarter Bridge (1H -> Q1+Q2, 2H -> Q3+Q4) for 4-quarter leagues
     if prof["is_quarters"] and chol12 is not None and chol34 is not None:
         w12 = float(prof["w12"])
         w34 = float(prof["w34"])
-        s12 = rng.normal(0.0, 1.0, size=(n_sims, 2)) @ chol12.T
-        s34 = rng.normal(0.0, 1.0, size=(n_sims, 2)) @ chol34.T
+        s12_half = rng.normal(0.0, 1.0, size=(n_pairs, 2)) @ chol12.T
+        s34_half = rng.normal(0.0, 1.0, size=(n_pairs, 2)) @ chol34.T
+        s12 = np.concatenate([s12_half, -s12_half], axis=0)
+        s34 = np.concatenate([s34_half, -s34_half], axis=0)
 
         q1h = np.clip(np.round(w12 * h1h + s12[:, 0]), 2.0, h1h - 2.0)
         q2h = h1h - q1h

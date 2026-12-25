@@ -35,6 +35,7 @@ from scipy.stats import norm
 
 from core.live_match_center import build_live_match_center
 from core.confidence_score import compute_confidence
+from core.basketball_mc_box_estimator import estimate_mc_game_profile
 from core.basketball_quarter_mc import simulate_basketball_game_mc
 from run_confidence_report import load_leaderboard, get_team_stats
 from core.sdi_lookup import load_sdi_index, get_sdi_record
@@ -855,36 +856,40 @@ def get_advanced_stats(league_id, season=None):
     'pace_pivot' and 'eff_pivot' derived from actual box-score data, or None.
     """
     from fetch_universal_bball_stats import attach_prior_season_stats
-    candidates = []
+    v1_candidates = [f"data/bball_stats_{league_id}_adv.json"]
+    v2_candidates = []
     try:
         lid_int = int(league_id)
         if 11600 <= lid_int <= 11699:
-            candidates.extend(["data/bball_stats_116_adv_v2.json", f"data/bball_stats_{league_id}_adv_v2.json", "data/bball_stats_116_adv.json"])
+            v2_candidates.extend(["data/bball_stats_116_adv_v2.json", f"data/bball_stats_{league_id}_adv_v2.json"])
+            v1_candidates = ["data/bball_stats_116_adv.json"]
         elif 42300 <= lid_int <= 42399:
-            candidates.extend(["data/bball_stats_423_adv_v2.json", f"data/bball_stats_{league_id}_adv_v2.json", "data/bball_stats_423_adv.json"])
+            v2_candidates.extend(["data/bball_stats_423_adv_v2.json", f"data/bball_stats_{league_id}_adv_v2.json"])
+            v1_candidates = ["data/bball_stats_423_adv.json"]
     except Exception:
         pass
-    candidates.extend([
-        f"data/bball_stats_{league_id}_adv_v2.json",
-        f"data/bball_stats_{league_id}_adv.json",
-    ])
+    v2_candidates.append(f"data/bball_stats_{league_id}_adv_v2.json")
+
     merged_teams = {}
     derived_pivots = None
-    for matrix_path in candidates:
-        if os.path.exists(matrix_path):
-            data = load_json(matrix_path)
-            if not data or data.get("note") == "Insufficient box-score coverage; using SRS fallback":
-                continue
-            # Extract derived pivots from the ADV payload (set by generate_advanced_metrics_v2)
-            if derived_pivots is None and data.get("derived_pace_pivot") is not None:
-                derived_pivots = {
-                    "pace_pivot": data["derived_pace_pivot"],
-                    "eff_pivot": data["derived_eff_pivot"],
-                }
-            teams_list = data.get("teams", [])
-            for t in teams_list:
-                if t.get("team_name") and t["team_name"] not in merged_teams:
-                    merged_teams[t["team_name"]] = t
+    for candidates in (v2_candidates, v1_candidates):
+        if merged_teams:
+            break
+        for matrix_path in candidates:
+            if os.path.exists(matrix_path):
+                data = load_json(matrix_path)
+                if not data or data.get("note") == "Insufficient box-score coverage; using SRS fallback":
+                    continue
+                # Extract derived pivots from the ADV payload (set by generate_advanced_metrics_v2)
+                if derived_pivots is None and data.get("derived_pace_pivot") is not None:
+                    derived_pivots = {
+                        "pace_pivot": data["derived_pace_pivot"],
+                        "eff_pivot": data["derived_eff_pivot"],
+                    }
+                teams_list = data.get("teams", [])
+                for t in teams_list:
+                    if t.get("team_name") and t["team_name"] not in merged_teams:
+                        merged_teams[t["team_name"]] = t
     if merged_teams:
         return attach_prior_season_stats(merged_teams, league_id, season), derived_pivots
     return None, None
@@ -910,36 +915,40 @@ def get_srs_stats(league_id, season, refresh=False):
     around the matrix's own mean efficiency rather than drifted/clamped config pivots.
     """
     from fetch_universal_bball_stats import attach_prior_season_stats
-    srs_candidates = []
+    v1_srs = [f"data/bball_stats_{league_id}_srs.json"]
+    v2_srs = []
     try:
         lid_int = int(league_id)
         if 11600 <= lid_int <= 11699:
-            srs_candidates.extend(["data/bball_stats_116_srs_v2.json", f"data/bball_stats_{league_id}_srs_v2.json", "data/bball_stats_116_srs.json"])
+            v2_srs.extend(["data/bball_stats_116_srs_v2.json", f"data/bball_stats_{league_id}_srs_v2.json"])
+            v1_srs = ["data/bball_stats_116_srs.json"]
         elif 42300 <= lid_int <= 42399:
-            srs_candidates.extend(["data/bball_stats_423_srs_v2.json", f"data/bball_stats_{league_id}_srs_v2.json", "data/bball_stats_423_srs.json"])
+            v2_srs.extend(["data/bball_stats_423_srs_v2.json", f"data/bball_stats_{league_id}_srs_v2.json"])
+            v1_srs = ["data/bball_stats_423_srs.json"]
     except Exception:
         pass
-    srs_candidates.extend([
-        f"data/bball_stats_{league_id}_srs_v2.json",
-        f"data/bball_stats_{league_id}_srs.json",
-    ])
+    v2_srs.append(f"data/bball_stats_{league_id}_srs_v2.json")
+
     merged_teams = {}
     derived_pivots = None
-    for matrix_path in srs_candidates:
-        if os.path.exists(matrix_path):
-            data = load_json(matrix_path)
-            if not data:
-                continue
-            if derived_pivots is None and data.get("derived_eff_pivot") is not None:
-                derived_pivots = {
-                    "pace_pivot": data.get("derived_pace_pivot"),
-                    "eff_pivot": data["derived_eff_pivot"],
-                }
-            teams = _load_teams_from_file(matrix_path)
-            if teams:
-                for k, v in teams.items():
-                    if k not in merged_teams:
-                        merged_teams[k] = v
+    for srs_candidates in (v2_srs, v1_srs):
+        if merged_teams:
+            break
+        for matrix_path in srs_candidates:
+            if os.path.exists(matrix_path):
+                data = load_json(matrix_path)
+                if not data:
+                    continue
+                if derived_pivots is None and data.get("derived_eff_pivot") is not None:
+                    derived_pivots = {
+                        "pace_pivot": data.get("derived_pace_pivot"),
+                        "eff_pivot": data["derived_eff_pivot"],
+                    }
+                teams = _load_teams_from_file(matrix_path)
+                if teams:
+                    for k, v in teams.items():
+                        if k not in merged_teams:
+                            merged_teams[k] = v
     if merged_teams:
         if derived_pivots is None:
             eff_vals = [
@@ -2138,18 +2147,34 @@ def main():
                 _a_csg = sA.get("current_season_games", sA.get("played", sA.get("games_played", 0))) if sA else 0
                 _xh_val = round(res.get("xpts_h", 0), 1)
                 _xa_val = round(res.get("xpts_a", 0), 1)
+                _mc_profile = (
+                    estimate_mc_game_profile(
+                        league_id=lid,
+                        date_str=date_str,
+                        home_team=home,
+                        away_team=away,
+                        segment=seg_code,
+                        adv_xpts_h=_xh_val,
+                        adv_xpts_a=_xa_val,
+                    )
+                    if (_xh_val > 10 and _xa_val > 10)
+                    else None
+                )
                 _mc_sim = (
                     simulate_basketball_game_mc(
-                        xpts_h=_xh_val,
-                        xpts_a=_xa_val,
+                        xpts_h=_mc_profile["mc_xpts_h"],
+                        xpts_a=_mc_profile["mc_xpts_a"],
                         segment=seg_code,
                         market_total=market,
                         game_id=gid,
                         home=home,
                         away=away,
-                        n_sims=4000,
+                        n_sims=8000,
+                        margin_vol_mult=_mc_profile["margin_vol_mult"],
+                        total_vol_mult=_mc_profile["total_vol_mult"],
+                        mc_inputs=_mc_profile,
                     )
-                    if (_xh_val > 10 and _xa_val > 10)
+                    if (_mc_profile and _mc_profile["mc_xpts_h"] > 10 and _mc_profile["mc_xpts_a"] > 10)
                     else None
                 )
                 all_predictions.append({

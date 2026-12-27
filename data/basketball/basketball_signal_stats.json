@@ -1,19 +1,19 @@
 {
-  "updated_at": "2026-12-27T08:43:37.346501",
+  "updated_at": "2026-12-27T12:24:02.694364",
   "scope": "MULTI_SEGMENT_CALIBRATED",
   "scope_description": "Empirically audited basketball performance benchmarks partitioned by league archetype",
-  "total_graded_games": 18097,
+  "total_graded_games": 18140,
   "baseline": {
-    "moneyline_pct": 67.8,
-    "under_model_pct": 55.5,
+    "moneyline_pct": 67.9,
+    "under_model_pct": 55.4,
     "avg_signed_delta": -2.1,
     "under_market_pct": 50.0,
     "avg_market_delta": 0.2
   },
   "clash": {
-    "sample": 737,
-    "under_model_pct": 57.0,
-    "over_model_pct": 43.0,
+    "sample": 738,
+    "under_model_pct": 56.9,
+    "over_model_pct": 43.1,
     "avg_score_delta": -3.6,
     "moneyline_pct": 64.5,
     "sharp_over": {
@@ -25,9 +25,9 @@
       "avg_mkt_delta": 1.7
     },
     "regular": {
-      "sample": 555,
-      "under_model_pct": 52.8,
-      "avg_score_delta": -1.6,
+      "sample": 556,
+      "under_model_pct": 52.7,
+      "avg_score_delta": -1.5,
       "mkt_sample": 488,
       "under_mkt_pct": 54.5,
       "avg_mkt_delta": -1.3
@@ -39,25 +39,25 @@
     }
   },
   "shootout": {
-    "sample": 474,
+    "sample": 477,
     "over_model_pct": 35.4,
     "under_model_pct": 64.6,
-    "avg_score_delta": -5.2,
-    "moneyline_pct": 60.3,
-    "market_sample": 423,
-    "market_over_pct": 52.0,
-    "market_under_pct": 47.5,
+    "avg_score_delta": -5.1,
+    "moneyline_pct": 60.2,
+    "market_sample": 424,
+    "market_over_pct": 51.9,
+    "market_under_pct": 47.6,
     "avg_market_delta": 1.2,
     "sharp_shootout": {
-      "sample": 216,
-      "over_model_pct": 21.8,
+      "sample": 217,
+      "over_model_pct": 21.7,
       "avg_score_delta": -10.7,
-      "mkt_sample": 216,
-      "over_mkt_pct": 54.6,
-      "avg_mkt_delta": 2.0
+      "mkt_sample": 217,
+      "over_mkt_pct": 54.4,
+      "avg_mkt_delta": 1.9
     },
     "regular": {
-      "sample": 258,
+      "sample": 260,
       "over_model_pct": 46.9,
       "avg_score_delta": -0.5,
       "mkt_sample": 207,
@@ -66,18 +66,18 @@
     }
   },
   "drag_down": {
-    "sample": 930,
-    "mkt_sample": 803,
+    "sample": 933,
+    "mkt_sample": 805,
     "under_mkt_pct": 52.9,
     "over_mkt_pct": 45.8,
-    "avg_market_delta": -1.4,
+    "avg_market_delta": -1.3,
     "under_model_pct": 59.1,
     "over_model_pct": 40.9,
     "avg_score_delta": -3.8,
     "moneyline_pct": 69.2
   },
   "smart_edge": {
-    "sample": 916,
+    "sample": 917,
     "under": {
       "sample": 474,
       "mkt_sample": 471,
@@ -100,7 +100,7 @@
       }
     },
     "over": {
-      "sample": 442,
+      "sample": 443,
       "mkt_sample": 383,
       "market_over_pct": 54.0,
       "avg_market_delta": 2.9
@@ -111,17 +111,17 @@
       "status": "WARNING",
       "threshold_pct": 55.0,
       "min_sample": 3,
-      "sample": 131,
+      "sample": 132,
       "hits": 70,
-      "win_rate": 53.4,
+      "win_rate": 53.0,
       "under_plays": 0,
       "under_hits": 0,
       "under_wr": null,
-      "over_plays": 131,
+      "over_plays": 132,
       "over_hits": 70,
-      "over_wr": 53.4,
-      "net_units": 5.64,
-      "reason": "Below Benchmark: Combined Smart Filter hit rate is 53.4% (70/131 hits) vs. 55.0% threshold.",
+      "over_wr": 53.0,
+      "net_units": 4.64,
+      "reason": "Below Benchmark: Combined Smart Filter hit rate is 53.0% (70/132 hits) vs. 55.0% threshold.",
       "country": "USA",
       "league": "NBA",
       "segment": "NBA_MEN"
@@ -130,17 +130,17 @@
       "status": "WARNING",
       "threshold_pct": 55.0,
       "min_sample": 3,
-      "sample": 131,
+      "sample": 132,
       "hits": 70,
-      "win_rate": 53.4,
+      "win_rate": 53.0,
       "under_plays": 0,
       "under_hits": 0,
       "under_wr": null,
-      "over_plays": 131,
+      "over_plays": 132,
       "over_hits": 70,
-      "over_wr": 53.4,
-      "net_units": 5.64,
-      "reason": "Below Benchmark: Combined Smart Filter hit rate is 53.4% (70/131 hits) vs. 55.0% threshold.",
+      "over_wr": 53.0,
+      "net_units": 4.64,
+      "reason": "Below Benchmark: Combined Smart Filter hit rate is 53.0% (70/132 hits) vs. 55.0% threshold.",
       "country": "USA",
       "league": "NBA",
       "segment": "NBA_MEN"
@@ -1783,8 +1783,8 @@
   "segments": {
     "FIBA_CORE": {
       "name": "FIBA Core (40m)",
-      "sample": 8018,
-      "market_sample": 7255,
+      "sample": 8046,
+      "market_sample": 7262,
       "under": {
         "sample": 474,
         "mkt_sample": 471,
@@ -1807,7 +1807,7 @@
         }
       },
       "over": {
-        "sample": 442,
+        "sample": 443,
         "mkt_sample": 383,
         "market_over_pct": 54.0,
         "avg_market_delta": 2.9
@@ -1815,8 +1815,8 @@
     },
     "NBA_MEN": {
       "name": "NBA Men (48m)",
-      "sample": 521,
-      "market_sample": 462,
+      "sample": 525,
+      "market_sample": 466,
       "under": {
         "sample": 0,
         "mkt_sample": 0,
@@ -1839,10 +1839,10 @@
         }
       },
       "over": {
-        "sample": 133,
-        "mkt_sample": 131,
-        "market_over_pct": 53.4,
-        "avg_market_delta": 1.5
+        "sample": 134,
+        "mkt_sample": 132,
+        "market_over_pct": 53.0,
+        "avg_market_delta": 1.2
       }
     },
     "NCAA_MEN": {

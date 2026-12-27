@@ -31,7 +31,7 @@ import sys
 import json
 import time
 import argparse
-from datetime import datetime
+from datetime import datetime, timezone
 import requests
 from dotenv import load_dotenv
 
@@ -87,7 +87,7 @@ def update_gist(payload):
 def load_pregame_predictions(date_str=None):
     """Load pre-game predictions for today to pair with in-play games."""
     if not date_str:
-        date_str = datetime.now().strftime("%Y-%m-%d")
+        date_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     path = os.path.join(DATA_DIR, f"universal_predictions_{date_str}_v2.json")
     if not os.path.exists(path):
         # Fallback to non-v2 or yesterday
@@ -131,7 +131,6 @@ def fetch_live_games():
     # 2. If live=all returned empty (API-Basketball often does not index in-play games under live=all),
     # query today's fixtures date endpoint and extract active quarters.
     if not games:
-        from datetime import datetime, timezone
         now_utc = datetime.now(timezone.utc)
         today_utc = now_utc.strftime("%Y-%m-%d")
         try:
@@ -337,7 +336,7 @@ def analyze_game(game, pregame_map, odds_cache=None, is_replay=False):
         },
         "primary_signal": primary_signal,
         "signals": signals,
-        "updated_at": datetime.now().isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat(),
     }
 
     return record
@@ -357,10 +356,11 @@ def run_inplay_cycle(date_str=None, limit=None, verbose=True):
         raw_games = raw_games[:limit]
 
     if not raw_games:
+        now_utc = datetime.now(timezone.utc)
         if verbose:
-            print(f"  [{datetime.now().strftime('%H:%M:%S')}] No active live games found right now.")
+            print(f"  [{now_utc.strftime('%H:%M:%S')} UTC] No active live games found right now.")
         empty_payload = {
-            "updated_at": datetime.now().isoformat(),
+            "updated_at": now_utc.isoformat(),
             "active_games_count": 0,
             "alerts_count": 0,
             "alerts": [],
@@ -405,10 +405,11 @@ def run_inplay_cycle(date_str=None, limit=None, verbose=True):
                 })
 
     # Save to JSON
+    now_iso = datetime.now(timezone.utc).isoformat()
     os.makedirs(DATA_DIR, exist_ok=True)
     with open(LIVE_OUTPUT_FILE, "w", encoding="utf-8") as f:
         json.dump({
-            "updated_at": datetime.now().isoformat(),
+            "updated_at": now_iso,
             "active_games_count": len(analyzed_games),
             "alerts_count": len(active_alerts),
             "games": analyzed_games,
@@ -416,14 +417,14 @@ def run_inplay_cycle(date_str=None, limit=None, verbose=True):
 
     with open(ALERTS_OUTPUT_FILE, "w", encoding="utf-8") as f:
         json.dump({
-            "updated_at": datetime.now().isoformat(),
+            "updated_at": now_iso,
             "alerts_count": len(active_alerts),
             "alerts": active_alerts,
         }, f, indent=2, ensure_ascii=False)
 
     # Publish to Gist if credentials present
     update_gist({
-        "updated_at": datetime.now().isoformat(),
+        "updated_at": now_iso,
         "active_games_count": len(analyzed_games),
         "alerts_count": len(active_alerts),
         "alerts": active_alerts,

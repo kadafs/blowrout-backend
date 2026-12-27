@@ -1,6 +1,8 @@
 name: 🔴 Live Engine (Long Runner)
 
 on:
+  schedule:
+    - cron: '0 */6 * * *'  # Auto-start every 6 hours UTC for continuous live radar coverage
   workflow_dispatch:
     inputs:
       duration_hours:
@@ -12,6 +14,10 @@ on:
           - '2'
           - '4'
           - '6'
+
+concurrency:
+  group: live-engine-tracker
+  cancel-in-progress: true
 
 jobs:
   live-tracker:
@@ -35,18 +41,25 @@ jobs:
           GH_PAT: ${{ secrets.GH_PAT }}
           LIVE_GIST_ID: ${{ vars.LIVE_GIST_ID }}
         run: |
-          HOURS=${{ github.event.inputs.duration_hours }}
-          # 60 iterations per hour for 1-minute polling
-          ITERATIONS=$((HOURS * 60))
-          
-          echo "Starting Live Engine for $HOURS hours ($ITERATIONS iterations, 1 min each)..."
-          
-          for i in $(seq 1 $ITERATIONS); do
-            echo "Iteration $i / $ITERATIONS at $(date)"
+          HOURS="${{ github.event.inputs.duration_hours || '6' }}"
+          MAX_MINUTES=$((HOURS * 60))
+          # Cap runtime at 345m so 6h scheduled runs finish cleanly before GitHub's 360m timeout and next cron
+          if [ "$MAX_MINUTES" -gt 345 ]; then
+            MAX_MINUTES=345
+          fi
+
+          END_TS=$(( $(date +%s) + MAX_MINUTES * 60 ))
+          ITER=1
+
+          echo "Starting Live Engine for up to ${MAX_MINUTES} minutes (1-min polling)..."
+
+          while [ "$(date +%s)" -lt "$END_TS" ]; do
+            echo "Iteration $ITER at $(date -u)"
             python run_live_engine.py || true
             python run_live_inplay_engine.py || true
-            
-            if [ $i -lt $ITERATIONS ]; then
+
+            ITER=$((ITER + 1))
+            if [ "$(date +%s)" -lt "$END_TS" ]; then
               echo "Sleeping for 1 minute..."
               sleep 60
             fi

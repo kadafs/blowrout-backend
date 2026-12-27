@@ -162,10 +162,10 @@ def fetch_games_for_replay(date_str):
 
 def calculate_halftime_projection(pregame_total, q1_pts, q2_pts, is_nba=False):
     """
-    Mathematical 2nd-Half Mean Reversion Model:
-      - In basketball, 1st-half outlier scoring is heavily dominated by shooting variance.
-      - 2nd halves exhibit ~65% mean reversion back to baseline (beta = 0.35).
-      - Fatigue and tightened second-half defensive schemes impose a standard decay (-1.5 pts, -2.5 in NBA).
+    Empirically Calibrated 2nd-Half Pace Projection Model:
+      - Fitted across 2,449 graded Q1-Q4 regulation games (2,343 FIBA + 106 NBA).
+      - FIBA / Non-NBA exhibits ~86% mean reversion (beta = 0.14) with -1.5 pt 2H decay.
+      - NBA exhibits ~96% mean reversion (beta = 0.04) with -0.2 pt 2H decay.
     """
     if not pregame_total or pregame_total <= 0:
         return None
@@ -174,8 +174,8 @@ def calculate_halftime_projection(pregame_total, q1_pts, q2_pts, is_nba=False):
     expected_h1 = pregame_total / 2.0
     h1_delta = h1_actual - expected_h1
 
-    beta = 0.35  # Mean reversion factor
-    fatigue_penalty = 2.5 if is_nba else 1.5
+    beta = 0.04 if is_nba else 0.14
+    fatigue_penalty = 0.2 if is_nba else 1.5
 
     # Projected 2nd Half
     proj_h2 = expected_h1 + (beta * h1_delta) - fatigue_penalty
@@ -188,6 +188,31 @@ def calculate_halftime_projection(pregame_total, q1_pts, q2_pts, is_nba=False):
         "h1_delta": round(h1_delta, 1),
         "proj_h2": round(proj_h2, 1),
         "proj_final": round(proj_final, 1),
+    }
+
+
+def evaluate_live_line_signal(ht_analysis, live_line, is_full_game=True, min_edge=3.0):
+    """
+    Compute directional edge and aligned BET/PASS signal strictly from a genuine live line.
+    Returns None when no live line is available (pace-tracking mode only).
+    """
+    if not ht_analysis or not live_line or live_line <= 0:
+        return None
+
+    proj = ht_analysis["proj_final"] if is_full_game else ht_analysis["proj_h2"]
+    edge = round(proj - live_line, 1)
+    if abs(edge) < min_edge:
+        return None
+
+    side = "OVER" if edge > 0 else "UNDER"
+    market_lbl = "LIVE" if is_full_game else "2H"
+    return {
+        "type": f"LIVE_{side}_{market_lbl}",
+        "label": f"{side} {market_lbl}",
+        "reason": f"Model {proj:.1f} vs Live {live_line} ({edge:+.1f} pts).",
+        "pick": f"{side} {market_lbl}",
+        "edge": edge,
+        "strength": "HIGH" if abs(edge) >= 6.0 else "STRONG",
     }
 
 
@@ -229,6 +254,7 @@ def analyze_game(game, pregame_map, odds_cache=None, is_replay=False):
 
     pre_total = pre_pred.get("model_total") if pre_pred else None
     pre_market = pre_pred.get("market_total") if pre_pred else None
+    bookmaker = pre_pred.get("bookmaker") if pre_pred else None
     confidence = pre_pred.get("confidence", "-") if pre_pred else "-"
 
     # Calculate 1st Half totals (only valid once 1H has actually finished: HT, Q3, Q4, OT)
@@ -240,21 +266,20 @@ def analyze_game(game, pregame_map, odds_cache=None, is_replay=False):
     if has_full_1h and pre_total:
         ht_analysis = calculate_halftime_projection(pre_total, q1_total, q2_total, is_nba=is_nba)
 
-    # Fetch live odds if available
-    live_market_total = None
-    bookmaker = None
-    if not is_replay and gid:
-        live_odds_info = fetch_game_odds(gid, session_cache=odds_cache)
-        live_market_total = live_odds_info.get("market_total")
-        bookmaker = live_odds_info.get("bookmaker")
-    elif pre_pred:
-        # In replay mode, use the recorded market total from pregame prediction
-        live_market_total = pre_pred.get("market_total")
-        bookmaker = pre_pred.get("bookmaker") or "Pinnacle"
+    # API-Basketball /odds?game= only returns pre-match lines (not live in-play odds).
+    # Keep closing pregame market separate so it is never mislabeled as an active live line.
+    if not is_replay and gid and pre_market is None:
+        pre_odds_info = fetch_game_odds(gid, session_cache=odds_cache)
+        pre_market = pre_odds_info.get("market_total")
+        bookmaker = pre_odds_info.get("bookmaker") or bookmaker
 
-    # In-Play Signal Detection
+    live_market_total = None  # No automated live in-play odds source connected yet
+    pace_vs_pregame = round(ht_analysis["proj_final"] - pre_market, 1) if (ht_analysis and pre_market) else None
+
+    # Informational Pace Tracking & Gated Live-Line Signal Detection
     signals = []
     primary_signal = "IN PROGRESS"
+    pace_note = None
     edge_2h = None
     edge_live = None
 
@@ -263,46 +288,34 @@ def analyze_game(game, pregame_map, odds_cache=None, is_replay=False):
         proj_final = ht_analysis["proj_final"]
         proj_h2 = ht_analysis["proj_h2"]
 
-        # Signal 1: Halftime Fade Under (Hot 1H Shooting Regression)
         if h1_delta >= 10.0:
-            signals.append({
-                "type": "HALFTIME_FADE_UNDER",
-                "label": "🔥 HALFTIME FADE UNDER",
-                "reason": f"1H scoring exceeded expectation by +{h1_delta:.1f} pts. Heavy 2H shooting regression projected.",
-                "pick": "UNDER 2H",
-                "strength": "HIGH" if h1_delta >= 15.0 else "STRONG"
-            })
-            primary_signal = "HALFTIME FADE UNDER"
-
-        # Signal 2: Halftime Bounce Over (Cold 1H Scoring Bounce)
+            primary_signal = "HOT 1H PACE"
+            pace_note = (
+                f"1H scored +{h1_delta:.1f} vs model ({ht_analysis['h1_actual']} pts). "
+                f"Calibrated 2H proj: {proj_h2:.1f}. Enter a live line to check for an edge."
+            )
         elif h1_delta <= -10.0:
-            signals.append({
-                "type": "HALFTIME_BOUNCE_OVER",
-                "label": "🚀 HALFTIME BOUNCE OVER",
-                "reason": f"1H scoring was -{abs(h1_delta):.1f} pts below model. Positive mean reversion projected for 2H.",
-                "pick": "OVER 2H",
-                "strength": "HIGH" if h1_delta <= -15.0 else "STRONG"
-            })
-            primary_signal = "HALFTIME BOUNCE OVER"
+            primary_signal = "COLD 1H TEMPO"
+            pace_note = (
+                f"1H scored -{abs(h1_delta):.1f} vs model ({ht_analysis['h1_actual']} pts). "
+                f"Cold 1st halves historically persist (2H proj: {proj_h2:.1f})."
+            )
 
-        # Signal 3: Blowout Risk (Garbage Time Under)
-        if abs(margin) >= 20 and status_short in ("HT", "Q3", "Q4"):
-            signals.append({
-                "type": "BLOWOUT_CRUNCH_UNDER",
-                "label": "📉 BLOWOUT CRUNCH UNDER",
-                "reason": f"Margin is {abs(margin)} pts. Expect heavy bench rotations and slow running clock.",
-                "pick": "UNDER LIVE",
-                "strength": "SOLID"
-            })
+        if abs(margin) >= 20 and status_short in ("Q3", "Q4"):
+            blowout_note = f"Margin is {abs(margin)} pts; monitor bench rotations."
+            pace_note = f"{pace_note} {blowout_note}".strip() if pace_note else blowout_note
             if primary_signal == "IN PROGRESS":
-                primary_signal = "BLOWOUT CRUNCH UNDER"
+                primary_signal = "BLOWOUT WATCH"
 
-        # Compare against Live Sportsbook Line
+        # Only emit BET/PICK signals when genuine live odds exist (never against frozen pregame odds)
         if live_market_total:
             edge_live = round(proj_final - live_market_total, 1)
-            # Estimate 2H line if full game live market is provided
             implied_2h_line = round(live_market_total - ht_analysis["h1_actual"], 1)
             edge_2h = round(proj_h2 - implied_2h_line, 1)
+            sig = evaluate_live_line_signal(ht_analysis, live_market_total, is_full_game=True)
+            if sig:
+                signals.append(sig)
+                primary_signal = sig["label"]
 
     record = {
         "game_id": gid,
@@ -325,12 +338,17 @@ def analyze_game(game, pregame_map, odds_cache=None, is_replay=False):
         "pregame": {
             "model_total": pre_total,
             "market_total": pre_market,
+            "bookmaker": bookmaker,
             "confidence": confidence,
         },
         "halftime_projection": ht_analysis,
+        "pace_vs_pregame": pace_vs_pregame,
+        "pace_note": pace_note,
         "live_market": {
             "market_total": live_market_total,
+            "pregame_total": pre_market,
             "bookmaker": bookmaker,
+            "has_live_odds": bool(live_market_total),
             "edge_live": edge_live,
             "edge_2h": edge_2h,
         },

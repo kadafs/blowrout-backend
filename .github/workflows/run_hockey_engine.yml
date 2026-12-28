@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       days_ahead:
-        description: 'Days ahead to predict upcoming NHL/AHL/PWHL fixtures'
+        description: 'Days ahead to predict upcoming NHL/AHL/PWHL + Euro Tier A/B fixtures'
         required: false
         default: '3'
       skip_odds:
@@ -54,7 +54,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git add data/hockey/hockey_matches.jsonl.gz data/hockey/hockey_power_rankings.json data/hockey/hockey_daily_predictions.json
           git diff --staged --quiet && echo "No hockey data changes to commit." || (
-            git commit -m "data(hockey): daily NHL/AHL/PWHL sync & predictions $(date -u +'%Y-%m-%d')"
+            git commit -m "data(hockey): daily NA & Euro hockey sync & predictions $(date -u +'%Y-%m-%d')"
             git push
           )
 

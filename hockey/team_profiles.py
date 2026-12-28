@@ -18,6 +18,42 @@ from typing import Any
 from hockey.fetch_hockey import normalize_team_name
 
 
+NORTH_AMERICA_LEAGUES = ("NHL", "AHL", "PWHL")
+EURO_TIER_A_LEAGUES = ("LIIGA", "SHL", "ALLSVENSKAN", "MESTIS")
+EURO_TIER_B_LEAGUES = ("DEL", "DEL2", "SWISS_NL", "CZECH_EXTRALIGA", "ICEHL", "KHL", "DENMARK", "NORWAY")
+THREE_POINT_LEAGUES = frozenset(EURO_TIER_A_LEAGUES + EURO_TIER_B_LEAGUES)
+
+
+def _euro_base(
+    reg_gf: float,
+    home_boost: float = 0.17,
+    ot_rate: float = 0.21,
+    so_given_ot: float = 0.36,
+    home_ot_win: float = 0.525,
+    p1_share: float = 0.295,
+    pp_pct: float = 0.20,
+    elo_shift_scale: float = 0.52,
+) -> dict[str, float]:
+    return {
+        "reg_gf_per_game": reg_gf,
+        "final_gf_per_game": round(reg_gf + 0.5 * ot_rate, 3),
+        "home_reg_boost": home_boost,
+        "p1_share": p1_share,
+        "p2_share": 0.355,
+        "p3_share": round(1.0 - p1_share - 0.355, 3),
+        "ot_rate": ot_rate,
+        "so_given_ot_rate": so_given_ot,
+        "home_ot_win_prob": home_ot_win,
+        "sog_per_game": 28.5,
+        "sv_pct": 0.905,
+        "pp_pct": pp_pct,
+        "pp_opps_per_game": 3.0,
+        "empty_net_boost": 0.14,
+        "pre_en_damp": 0.968,
+        "elo_shift_scale": elo_shift_scale,
+    }
+
+
 DEFAULT_LEAGUE_BASELINES: dict[str, dict[str, float]] = {
     "NHL": {
         "reg_gf_per_game": 2.95,
@@ -34,6 +70,8 @@ DEFAULT_LEAGUE_BASELINES: dict[str, dict[str, float]] = {
         "pp_pct": 0.210,
         "pp_opps_per_game": 2.9,
         "empty_net_boost": 0.14,
+        "pre_en_damp": 0.985,
+        "elo_shift_scale": 0.12,
     },
     "AHL": {
         "reg_gf_per_game": 2.95,
@@ -50,6 +88,8 @@ DEFAULT_LEAGUE_BASELINES: dict[str, dict[str, float]] = {
         "pp_pct": 0.195,
         "pp_opps_per_game": 3.6,
         "empty_net_boost": 0.14,
+        "pre_en_damp": 0.985,
+        "elo_shift_scale": 0.12,
     },
     "PWHL": {
         "reg_gf_per_game": 2.20,
@@ -66,7 +106,23 @@ DEFAULT_LEAGUE_BASELINES: dict[str, dict[str, float]] = {
         "pp_pct": 0.175,
         "pp_opps_per_game": 3.0,
         "empty_net_boost": 0.12,
+        "pre_en_damp": 0.985,
+        "elo_shift_scale": 0.12,
     },
+    # Tier A: Europe Auto-Odds Leagues (Liiga has native xG -> 0.12 Elo shift; pure-score leagues -> 0.52)
+    "LIIGA": _euro_base(2.67, home_boost=0.17, ot_rate=0.225, so_given_ot=0.34, home_ot_win=0.502, p1_share=0.295, pp_pct=0.205, elo_shift_scale=0.12),
+    "SHL": _euro_base(2.61, home_boost=0.22, ot_rate=0.197, so_given_ot=0.385, home_ot_win=0.581, p1_share=0.297, pp_pct=0.215),
+    "ALLSVENSKAN": _euro_base(2.71, home_boost=0.145, ot_rate=0.218, so_given_ot=0.348, home_ot_win=0.471, p1_share=0.288, pp_pct=0.205),
+    "MESTIS": _euro_base(2.91, home_boost=0.19, ot_rate=0.228, so_given_ot=0.383, home_ot_win=0.436, p1_share=0.305, pp_pct=0.205),
+    # Tier B: Major European Leagues
+    "DEL": _euro_base(2.97, home_boost=0.228, ot_rate=0.179, so_given_ot=0.378, home_ot_win=0.559, p1_share=0.291, pp_pct=0.205),
+    "DEL2": _euro_base(2.92, home_boost=0.196, ot_rate=0.223, so_given_ot=0.336, home_ot_win=0.521, p1_share=0.301, pp_pct=0.205),
+    "SWISS_NL": _euro_base(2.73, home_boost=0.216, ot_rate=0.216, so_given_ot=0.449, home_ot_win=0.529, p1_share=0.287, pp_pct=0.205),
+    "CZECH_EXTRALIGA": _euro_base(2.52, home_boost=0.199, ot_rate=0.220, so_given_ot=0.397, home_ot_win=0.589, p1_share=0.295, pp_pct=0.200),
+    "ICEHL": _euro_base(2.95, home_boost=0.288, ot_rate=0.202, so_given_ot=0.279, home_ot_win=0.505, p1_share=0.296, pp_pct=0.205),
+    "KHL": _euro_base(2.46, home_boost=0.085, ot_rate=0.220, so_given_ot=0.390, home_ot_win=0.508, p1_share=0.290, pp_pct=0.200),
+    "DENMARK": _euro_base(3.03, home_boost=0.236, ot_rate=0.174, so_given_ot=0.313, home_ot_win=0.537, p1_share=0.300, pp_pct=0.205),
+    "NORWAY": _euro_base(2.87, home_boost=0.224, ot_rate=0.155, so_given_ot=0.351, home_ot_win=0.509, p1_share=0.309, pp_pct=0.205),
 }
 
 
@@ -355,6 +411,8 @@ class ZeroLookaheadHockeyProfiler:
             "pp_pct": _blend("pp_pct", pp_pct),
             "pp_opps_per_game": _blend("pp_opps_per_game", pp_opps_g),
             "empty_net_boost": defaults["empty_net_boost"],
+            "pre_en_damp": defaults.get("pre_en_damp", 0.985),
+            "elo_shift_scale": defaults.get("elo_shift_scale", 0.12),
         }
 
     def ingest_day_batch(
@@ -612,20 +670,29 @@ class ZeroLookaheadHockeyProfiler:
         sog_implied_ga = sog_a * goal_per_shot
 
         if w_xg_wt > 0:
-            # Normalize MoneyPuck xG/xGA to the regulation scoring scale (~0.953x) so xG
-            # captures shot-quality dominance without inflating Totals above regulation baseline.
+            # Normalize overtime-inflated xG toward regulation scale for NHL MoneyPuck
             xg_scale = avg_gf_base / max(1.0, avg_gf_base * 1.05) if league == "NHL" else 1.0
             xgf_shrunk = ((w_xgf * xg_scale) + k * avg_gf_base) / (w_xg_wt + k)
             xga_shrunk = ((w_xga * xg_scale) + k * avg_gf_base) / (w_xg_wt + k)
-            # Blend MoneyPuck xG + Actual Regulation Goals + tiny SOG anchor
             rem = max(0.0, 1.0 - self.xg_weight)
-            att_reg = self.xg_weight * xgf_shrunk + (0.75 * rem) * raw_gf_shrunk + (0.25 * rem) * sog_implied_gf
-            def_reg = self.xg_weight * xga_shrunk + (0.75 * rem) * raw_ga_shrunk + (0.25 * rem) * sog_implied_ga
-        else:
+            if w_sog_wt > 0:
+                att_reg = self.xg_weight * xgf_shrunk + (0.75 * rem) * raw_gf_shrunk + (0.25 * rem) * sog_implied_gf
+                def_reg = self.xg_weight * xga_shrunk + (0.75 * rem) * raw_ga_shrunk + (0.25 * rem) * sog_implied_ga
+            else:
+                # e.g., Finland Liiga: xG + reg goals without SOG (avoid shrinking toward flat SOG constant)
+                att_reg = self.xg_weight * xgf_shrunk + rem * raw_gf_shrunk
+                def_reg = self.xg_weight * xga_shrunk + rem * raw_ga_shrunk
+        elif w_sog_wt > 0:
             xgf_shrunk = sog_implied_gf
             xga_shrunk = sog_implied_ga
             att_reg = (1.0 - self.sog_weight) * raw_gf_shrunk + self.sog_weight * sog_implied_gf
             def_reg = (1.0 - self.sog_weight) * raw_ga_shrunk + self.sog_weight * sog_implied_ga
+        else:
+            # Score + period feeds (e.g., Flashscore): preserve full zero-lookahead reg goal signal
+            xgf_shrunk = raw_gf_shrunk
+            xga_shrunk = raw_ga_shrunk
+            att_reg = raw_gf_shrunk
+            def_reg = raw_ga_shrunk
 
         # Recent L10 window
         l10 = hist[-10:]
@@ -647,10 +714,15 @@ class ZeroLookaheadHockeyProfiler:
         pk_pct = 1.0 - ((w_pkga + 25.0 * base["pp_pct"]) / max(1.0, w_pko + 25.0)) if w_pko > 0 else (1.0 - base["pp_pct"])
 
         wins = sum(a.won_final for a in season_hist)
+        reg_wins = sum(a.won_reg for a in season_hist)
+        ot_wins = sum(1 for a in season_hist if a.won_final and not a.won_reg)
         ot_losses = sum(1 for a in season_hist if not a.won_final and a.went_ot)
         n_s = max(1, len(season_hist))
         win_pct = wins / n_s
-        pts_pct = (2.0 * wins + ot_losses) / (2.0 * n_s)
+        if league in THREE_POINT_LEAGUES:
+            pts_pct = (3.0 * reg_wins + 2.0 * ot_wins + ot_losses) / (3.0 * n_s)
+        else:
+            pts_pct = (2.0 * wins + ot_losses) / (2.0 * n_s)
 
         if assigned_goalie_key:
             gl_prof = self.build_goalie_profile(league, assigned_goalie_key, as_of_date) or self._infer_probable_goalie(league, team, as_of_date, is_b2b)

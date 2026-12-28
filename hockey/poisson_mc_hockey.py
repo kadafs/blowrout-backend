@@ -89,7 +89,7 @@ def estimate_matchup_lambdas(
     away: HockeyTeamProfile,
     baseline: dict[str, float] | None = None,
     goalie_weight: float = 0.55,
-    elo_shift_scale: float = 0.12,
+    elo_shift_scale: float | None = None,
     st_weight: float = 0.40,
 ) -> dict[str, float]:
     """
@@ -142,8 +142,9 @@ def estimate_matchup_lambdas(
         mu_h += 0.03
 
     # 6. Zero-lookahead Elo differential calibration shift
+    eff_elo_scale = float(elo_shift_scale if elo_shift_scale is not None else base.get("elo_shift_scale", 0.12))
     elo_diff = (home.elo + 28.0) - away.elo
-    elo_shift = max(-0.25, min(0.25, (elo_diff / 400.0) * elo_shift_scale))
+    elo_shift = max(-0.25, min(0.25, (elo_diff / 400.0) * eff_elo_scale))
     mu_h += elo_shift
     mu_a -= elo_shift
 
@@ -170,6 +171,7 @@ def estimate_matchup_lambdas(
         "mu_a_p1": round(mu_a * p1_a_share, 4),
         "p_ot_home": round(p_ot_home, 4),
         "elo_diff": round(elo_diff, 1),
+        "pre_en_damp": float(base.get("pre_en_damp", 0.985)),
     }
 
 
@@ -340,8 +342,9 @@ def predict_analytic_hockey(
 ) -> dict[str, Any]:
     """Model A: Bivariate Poisson + regulation tie/score-effect + 6v5 ENG + OT/SO resolution."""
     # Ensure pre-EN base rate cancels EN goal additions so expected regulation total stays calibrated
-    mu_h = lambdas["mu_h_reg"] * 0.985
-    mu_a = lambdas["mu_a_reg"] * 0.985
+    damp = float(lambdas.get("pre_en_damp", 0.985))
+    mu_h = lambdas["mu_h_reg"] * damp
+    mu_a = lambdas["mu_a_reg"] * damp
     mu_h_p1 = lambdas["mu_h_p1"]
     mu_a_p1 = lambdas["mu_a_p1"]
     p_ot_home = lambdas["p_ot_home"]
@@ -377,8 +380,9 @@ def simulate_hockey_mc(
     seed = zlib.crc32(str(match_id).encode("utf-8")) & 0xFFFFFFFF
     rng = np.random.default_rng(seed)
 
-    mu_h = lambdas["mu_h_reg"] * 0.985
-    mu_a = lambdas["mu_a_reg"] * 0.985
+    damp = float(lambdas.get("pre_en_damp", 0.985))
+    mu_h = lambdas["mu_h_reg"] * damp
+    mu_a = lambdas["mu_a_reg"] * damp
     mu_h_p1 = lambdas["mu_h_p1"]
     mu_a_p1 = lambdas["mu_a_p1"]
     p_ot_home = lambdas["p_ot_home"]
@@ -510,7 +514,7 @@ def predict_hockey_consensus(
     n_sims: int = 8000,
     analytic_weight: float = 0.50,
     goalie_weight: float = 0.55,
-    elo_shift_scale: float = 0.12,
+    elo_shift_scale: float | None = None,
     st_weight: float = 0.40,
     tie_boost: float = 0.16,
     en1_eng: float = 0.18,

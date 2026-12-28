@@ -23,7 +23,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from hockey.fetch_hockey import DATA_DIR, load_matches_store
 from hockey.poisson_mc_hockey import predict_hockey_consensus
-from hockey.team_profiles import ZeroLookaheadHockeyProfiler, extract_hockey_appearances, group_by_match_date
+from hockey.team_profiles import (
+    EURO_TIER_A_LEAGUES,
+    EURO_TIER_B_LEAGUES,
+    NORTH_AMERICA_LEAGUES,
+    ZeroLookaheadHockeyProfiler,
+    extract_hockey_appearances,
+    group_by_match_date,
+)
 
 REPORT_PATH = DATA_DIR / "walkforward_validation_report.json"
 
@@ -372,6 +379,15 @@ def run_walkforward(
         profiler.ingest_day_batch(batch)
 
     elapsed = round(time.time() - t0, 2)
+    all_ordered = list(NORTH_AMERICA_LEAGUES) + list(EURO_TIER_A_LEAGUES) + list(EURO_TIER_B_LEAGUES)
+    present_lgs = [lg for lg in all_ordered if any(r["league"] == lg for r in records)]
+    for lg in sorted({r["league"] for r in records}):
+        if lg not in present_lgs:
+            present_lgs.append(lg)
+
+    euro_set = set(EURO_TIER_A_LEAGUES) | set(EURO_TIER_B_LEAGUES)
+    na_set = set(NORTH_AMERICA_LEAGUES)
+
     report: dict[str, Any] = {
         "runtime_sec": elapsed,
         "min_prior": min_prior,
@@ -387,10 +403,14 @@ def run_walkforward(
             "en1_tie": en1_tie,
             "en2_eng": en2_eng,
         },
-        "all_leagues": _summarize_slice(records, f"All USA/CA Leagues (min_prior>={min_prior})"),
+        "all_leagues": _summarize_slice(records, f"All Leagues (NA + Europe, min_prior>={min_prior})"),
+        "north_america": _summarize_slice([r for r in records if r["league"] in na_set], "North America (NHL/AHL/PWHL)"),
+        "europe": _summarize_slice([r for r in records if r["league"] in euro_set], "Europe (Tier A+B)"),
+        "europe_tier_a": _summarize_slice([r for r in records if r["league"] in set(EURO_TIER_A_LEAGUES)], "Europe Tier A (OddsAPI)"),
+        "europe_tier_b": _summarize_slice([r for r in records if r["league"] in set(EURO_TIER_B_LEAGUES)], "Europe Tier B"),
         "by_league": {
             lg: _summarize_slice([r for r in records if r["league"] == lg], f"{lg} Out-of-Sample")
-            for lg in ("NHL", "AHL", "PWHL")
+            for lg in present_lgs
         },
         "season_2026_27_oos": _summarize_slice(
             [r for r in records if r["match_date"] >= "2026-10-01"],
@@ -409,7 +429,7 @@ def main() -> None:
 
     rep = run_walkforward(min_prior=args.min_prior, mc_sims=args.mc_sims)
     print(f"Walk-forward done in {rep['runtime_sec']}s -> {REPORT_PATH.name}")
-    for key in ("all_leagues", "season_2026_27_oos"):
+    for key in ("all_leagues", "north_america", "europe", "europe_tier_a", "europe_tier_b", "season_2026_27_oos"):
         s = rep[key]
         print(f"\n=== {s['label']} (n={s.get('n')}) ===")
         if s.get("n"):
@@ -424,7 +444,13 @@ def main() -> None:
     for lg, s in rep["by_league"].items():
         if s.get("n"):
             wm = s["winner_metrics"]
-            print(f"\n[{lg}] n={s['n']} | Con Acc={wm['consensus']['accuracy']} LL={wm['consensus']['logloss']} (vs Elo LL={wm['elo_baseline']['logloss']}, Const LL={s['const_logloss']}) | Tot bias={s['totals']['bias_pred_minus_act']}")
+            tt_o25 = s["team_totals"]["incl_ot"]["over_2_5"]
+            print(
+                f"\n[{lg}] n={s['n']} | Con Acc={wm['consensus']['accuracy']} "
+                f"LL={wm['consensus']['logloss']} (Elo LL={wm['elo_baseline']['logloss']}, Const LL={s['const_logloss']}) "
+                f"| Reg60 LL={s['regulation_60m']['logloss_model']} (Const {s['regulation_60m']['logloss_const']}) "
+                f"| Tot bias={s['totals']['bias_pred_minus_act']} | TT O2.5 65+={tt_o25.get('conf_65+')}"
+            )
 
 
 if __name__ == "__main__":

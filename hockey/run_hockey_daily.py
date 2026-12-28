@@ -195,6 +195,8 @@ def build_daily_predictions(
     skip_odds: bool = False,
     refresh_odds: bool = False,
     graded_lookback_days: int = 3,
+    include_euro: bool = True,
+    backfill_euro: bool = False,
 ) -> dict[str, Any]:
     matches, upcoming_raw, odds_map = sync_all_leagues(
         daily_only=daily_only,
@@ -202,6 +204,8 @@ def build_daily_predictions(
         refresh_mp=refresh_mp,
         skip_odds=skip_odds,
         refresh_odds=refresh_odds,
+        include_euro=include_euro,
+        backfill_euro=backfill_euro,
     )
 
     rankings_payload = export_power_rankings()
@@ -381,13 +385,15 @@ def build_daily_predictions(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run daily USA & Canada Ice Hockey Engine")
+    parser = argparse.ArgumentParser(description="Run daily NA & European Ice Hockey Engine")
     parser.add_argument("--daily", action="store_true", help="Incremental daily mode (current season only if archived)")
     parser.add_argument("--days-ahead", type=int, default=3, help="Days ahead to predict")
     parser.add_argument("--mc-sims", type=int, default=8000, help="Monte Carlo iterations per match")
     parser.add_argument("--refresh-mp", action="store_true", help="Force refresh MoneyPuck CSV")
     parser.add_argument("--skip-odds", action="store_true", help="Skip OddsAPI fetch")
     parser.add_argument("--refresh-odds", action="store_true", help="Force OddsAPI fetch")
+    parser.add_argument("--no-euro", action="store_true", help="Skip European Tier A+B leagues")
+    parser.add_argument("--backfill-euro", action="store_true", help="Run full-season Playwright Flashscore backfill for Euro leagues")
     args = parser.parse_args()
 
     out = build_daily_predictions(
@@ -397,6 +403,8 @@ def main() -> None:
         refresh_mp=args.refresh_mp,
         skip_odds=args.skip_odds,
         refresh_odds=args.refresh_odds,
+        include_euro=not args.no_euro,
+        backfill_euro=args.backfill_euro,
     )
     gs = out["grade_summary"]
     print(f"Upcoming ({out['upcoming_count']} fixtures) -> {DAILY_OUT_PATH.name}")

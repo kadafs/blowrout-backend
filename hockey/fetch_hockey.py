@@ -1,10 +1,9 @@
 """
-Historical & Live Data Collector for USA & Canada Ice Hockey (NHL, AHL, PWHL).
-
-Sources:
-  - NHL: Official NHL Web API (api-web.nhle.com) + MoneyPuck game-by-game 5v5/PP/PK xG CSV
-  - AHL & PWHL: Official HockeyTech APIs (lscluster.hockeytech.com)
-  - Sportsbook Odds: TheOddsAPI (icehockey_nhl, icehockey_ahl, icehockey_pwhl) with daily cache
+Historical & Live Data Collector for Ice Hockey:
+  - North America: NHL (nhle API + MoneyPuck xG), AHL & PWHL (HockeyTech APIs)
+  - Europe Tier A (Auto-Odds): Finland Liiga (liiga.fi API + native xG), SHL, HockeyAllsvenskan, Mestis (Flashscore)
+  - Europe Tier B (Model): DEL, DEL2, Swiss NL, Czech Extraliga, Austria ICEHL, KHL, Denmark, Norway (Flashscore)
+  - Sportsbook Odds: TheOddsAPI (NHL, AHL, PWHL, Liiga, SHL, HockeyAllsvenskan, Mestis) with daily cache
 """
 
 from __future__ import annotations
@@ -56,10 +55,31 @@ HOCKEYTECH_LEAGUES: dict[str, dict[str, Any]] = {
     },
 }
 
+LIIGA_API_BASE = "https://www.liiga.fi/api/v2/games"
+FLASHSCORE_BASE = "https://www.flashscore.com"
+
+EURO_FLASHSCORE_LEAGUES: dict[str, dict[str, Any]] = {
+    "SHL": {"country": "Sweden", "path": "/hockey/sweden/shl/", "archive_slugs": ("shl-2025-2026",), "tier": "A"},
+    "ALLSVENSKAN": {"country": "Sweden", "path": "/hockey/sweden/hockeyallsvenskan/", "archive_slugs": ("hockeyallsvenskan-2025-2026",), "tier": "A"},
+    "MESTIS": {"country": "Finland", "path": "/hockey/finland/mestis/", "archive_slugs": ("mestis-2025-2026",), "tier": "A"},
+    "DEL": {"country": "Germany", "path": "/hockey/germany/del/", "archive_slugs": ("del-2025-2026",), "tier": "B"},
+    "DEL2": {"country": "Germany", "path": "/hockey/germany/del2/", "archive_slugs": ("del2-2025-2026",), "tier": "B"},
+    "SWISS_NL": {"country": "Switzerland", "path": "/hockey/switzerland/national-league/", "archive_slugs": ("national-league-2025-2026",), "tier": "B"},
+    "CZECH_EXTRALIGA": {"country": "Czechia", "path": "/hockey/czech-republic/extraliga/", "archive_slugs": ("extraliga-2025-2026",), "tier": "B"},
+    "ICEHL": {"country": "Austria", "path": "/hockey/austria/ice-hockey-league/", "archive_slugs": ("ice-hockey-league-2025-2026",), "tier": "B"},
+    "KHL": {"country": "International", "path": "/hockey/russia/khl/", "archive_slugs": ("khl-2025-2026",), "tier": "B"},
+    "DENMARK": {"country": "Denmark", "path": "/hockey/denmark/metal-ligaen/", "archive_slugs": ("metal-ligaen-2025-2026",), "tier": "B"},
+    "NORWAY": {"country": "Norway", "path": "/hockey/norway/ehl/", "archive_slugs": ("ehl-2025-2026",), "tier": "B"},
+}
+
 ODDS_SPORT_CONFIG: list[tuple[str, str, str]] = [
     ("NHL", "icehockey_nhl", "h2h,spreads,totals"),
     ("AHL", "icehockey_ahl", "h2h,spreads,totals"),
     ("PWHL", "icehockey_pwhl", "h2h,totals"),
+    ("LIIGA", "icehockey_liiga", "h2h,spreads,totals"),
+    ("SHL", "icehockey_sweden_hockey_league", "h2h,spreads,totals"),
+    ("ALLSVENSKAN", "icehockey_sweden_allsvenskan", "h2h,spreads,totals"),
+    ("MESTIS", "icehockey_mestis", "h2h,totals"),
 ]
 
 PREFERRED_BOOKS = [
@@ -83,6 +103,52 @@ TEAM_ALIASES = {
     "montreal victoire": "montreal victoire",
     "w b scranton penguins": "wilkes barre scranton penguins",
     "wb scranton penguins": "wilkes barre scranton penguins",
+    # Finland Liiga (liiga.fi <-> Flashscore <-> OddsAPI)
+    "hameenlinna": "hpk",
+    "ifk helsinki": "hifk",
+    "k espoo": "kiekko espoo",
+    "vaasan sport": "sport",
+    "tps turku": "tps",
+    # Sweden SHL (Flashscore <-> OddsAPI)
+    "brynas if": "brynas",
+    "djurgardens if": "djurgarden",
+    "farjestad bk": "farjestad",
+    "farjestads bk": "farjestad",
+    "frolunda hc": "frolunda",
+    "frolunda indians": "frolunda",
+    "hv71": "hv 71",
+    "linkoping hc": "linkoping",
+    "linkopings hc": "linkoping",
+    "lulea hf": "lulea",
+    "malmo redhawks": "malmo",
+    "if malmo redhawks": "malmo",
+    "orebro hk": "orebro",
+    "rogle bk": "rogle",
+    "skelleftea aik": "skelleftea",
+    "timra ik": "timra",
+    "vaxjo lakers": "vaxjo",
+    "vaxjo lakers hc": "vaxjo",
+    # Sweden HockeyAllsvenskan (Flashscore <-> OddsAPI)
+    "almtuna is": "almtuna",
+    "ik oskarshamn": "oskarshamn",
+    "kalmar hc": "kalmar",
+    "leksands if": "leksand",
+    "modo hockey": "modo",
+    "mora ik": "mora",
+    "nybro vikings if": "nybro",
+    "nybro vikings": "nybro",
+    "sodertalje sk": "sodertalje",
+    "vimmerby hc": "vimmerby",
+    "visby roma hk": "visby roma",
+    "vasteras ik": "vasteras",
+    "ostersunds ik": "ostersund",
+    "if bjorkloven": "if bjorkloven",
+    "if troja ljungby": "troja ljungby",
+    # Finland Mestis (Flashscore <-> OddsAPI)
+    "kiekko vantaa": "k vantaa",
+    "jokp": "kiekko pojat",
+    "keupa ht": "keupa",
+    "tuto hockey": "tuto",
 }
 
 
@@ -817,6 +883,467 @@ def collect_hockeytech_league(
 
 
 # ---------------------------------------------------------------------------
+# 3B. European Leagues Collectors (Official Liiga API v2 + Flashscore Feeds)
+# ---------------------------------------------------------------------------
+
+def _hockey_season_code(match_date: str) -> str:
+    try:
+        y = int(match_date[:4])
+        m = int(match_date[5:7])
+        return f"{y}{y + 1}" if m >= 7 else f"{y - 1}{y}"
+    except Exception:
+        return "20262027"
+
+
+def _clean_liiga_team_name(name: str) -> str:
+    s = str(name or "").strip()
+    if s == "K-Espoo":
+        return "Kiekko-Espoo"
+    return s
+
+
+def collect_liiga(
+    existing_ids: set[str],
+    days_ahead: int = 3,
+    recent_only: bool = False,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Sync Finland Liiga completed & upcoming games with native Wisehockey xG & PP/PK."""
+    sess = make_session()
+    seasons = (2027,) if recent_only else (2025, 2026, 2027)
+    tournaments = ("runkosarja", "playoffs")
+    today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    max_fut_utc = (datetime.now(timezone.utc) + timedelta(days=days_ahead)).strftime("%Y-%m-%d")
+
+    new_records: list[dict[str, Any]] = []
+    upcoming: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+
+    for syr in seasons:
+        season_label = f"{syr - 1}{syr}"
+        for tourn in tournaments:
+            try:
+                r = sess.get(f"{LIIGA_API_BASE}?tournament={tourn}&season={syr}", timeout=15)
+                if r.status_code != 200:
+                    continue
+                games = r.json()
+                if not isinstance(games, list):
+                    continue
+            except Exception as exc:
+                print(f"  [!] Liiga s={syr} t={tourn} warning: {exc}")
+                continue
+
+            gtype = "PO" if tourn == "playoffs" else "REG"
+            for g in games:
+                gid = g.get("id")
+                if not gid:
+                    continue
+                mid = f"liiga_{syr}_{gid}"
+                if mid in seen_ids:
+                    continue
+
+                ht = g.get("homeTeam") or {}
+                at = g.get("awayTeam") or {}
+                if ht.get("teamPlaceholder") or at.get("teamPlaceholder"):
+                    continue
+                h_name = _clean_liiga_team_name(ht.get("teamName") or "")
+                a_name = _clean_liiga_team_name(at.get("teamName") or "")
+                if not h_name or not a_name:
+                    continue
+
+                start_raw = str(g.get("start") or "")
+                m_date = start_raw[:10]
+                if not m_date:
+                    continue
+                seen_ids.add(mid)
+
+                if g.get("ended"):
+                    if mid in existing_ids:
+                        continue
+                    pers = g.get("periods") or []
+                    p_h = {1: 0, 2: 0, 3: 0, "OT": 0}
+                    p_a = {1: 0, 2: 0, 3: 0, "OT": 0}
+                    for pr in pers:
+                        cat = pr.get("category")
+                        idx = pr.get("index")
+                        hg = int(pr.get("homeTeamGoals") or 0)
+                        ag = int(pr.get("awayTeamGoals") or 0)
+                        if cat == "NORMAL" and idx in (1, 2, 3):
+                            p_h[idx] = hg
+                            p_a[idx] = ag
+                        elif cat == "OVERTIME":
+                            p_h["OT"] += hg
+                            p_a["OT"] += ag
+
+                    reg_h = p_h[1] + p_h[2] + p_h[3]
+                    reg_a = p_a[1] + p_a[2] + p_a[3]
+                    final_h = int(ht.get("goals") if ht.get("goals") is not None else reg_h)
+                    final_a = int(at.get("goals") if at.get("goals") is not None else reg_a)
+                    ft = str(g.get("finishedType") or "")
+                    if "WINNING_SHOT" in ft:
+                        outcome_type = "SO"
+                    elif "EXTENDED" in ft or final_h != reg_h or final_a != reg_a:
+                        outcome_type = "OT"
+                    else:
+                        outcome_type = "REG"
+
+                    h_side: dict[str, Any] = {
+                        "team": h_name,
+                        "team_name": h_name,
+                        "final_goals": final_h,
+                        "reg_goals": reg_h,
+                        "p1_goals": p_h[1],
+                        "p2_goals": p_h[2],
+                        "p3_goals": p_h[3],
+                        "ot_goals": p_h["OT"],
+                        "sog": 0,
+                        "pp_goals": int(ht.get("powerplayGoals") or 0),
+                        "pp_opps": int(ht.get("powerplayInstances") or 0),
+                    }
+                    a_side: dict[str, Any] = {
+                        "team": a_name,
+                        "team_name": a_name,
+                        "final_goals": final_a,
+                        "reg_goals": reg_a,
+                        "p1_goals": p_a[1],
+                        "p2_goals": p_a[2],
+                        "p3_goals": p_a[3],
+                        "ot_goals": p_a["OT"],
+                        "sog": 0,
+                        "pp_goals": int(at.get("powerplayGoals") or 0),
+                        "pp_opps": int(at.get("powerplayInstances") or 0),
+                    }
+                    if ht.get("expectedGoals") is not None:
+                        h_side["xg"] = float(ht["expectedGoals"])
+                    if at.get("expectedGoals") is not None:
+                        a_side["xg"] = float(at["expectedGoals"])
+
+                    new_records.append({
+                        "match_id": mid,
+                        "source_id": str(gid),
+                        "league": "LIIGA",
+                        "country": "Finland",
+                        "season": season_label,
+                        "game_type": gtype,
+                        "match_date": m_date,
+                        "start_time_utc": start_raw,
+                        "status": "FINAL",
+                        "outcome_type": outcome_type,
+                        "home": h_side,
+                        "away": a_side,
+                    })
+                elif not g.get("started") and syr == 2027:
+                    if today_utc <= m_date <= max_fut_utc:
+                        upcoming.append({
+                            "match_id": mid,
+                            "league": "LIIGA",
+                            "country": "Finland",
+                            "game_type": gtype,
+                            "match_date": m_date,
+                            "start_time_utc": start_raw,
+                            "status": "FUT",
+                            "home_team": h_name,
+                            "home_name": h_name,
+                            "away_team": a_name,
+                            "away_name": a_name,
+                        })
+
+    upcoming.sort(key=lambda u: (u["start_time_utc"], u["match_id"]))
+    return new_records, upcoming
+
+
+def _fs_int(body: str, key: str, default: int | None = None) -> int | None:
+    m = re.search(rf"¬{key}÷(-?\d+)", body)
+    return int(m.group(1)) if m else default
+
+
+def _fs_str(body: str, key: str, default: str = "") -> str:
+    m = re.search(rf"(?:^|¬){key}÷([^¬]+)", body)
+    return m.group(1).strip() if m else default
+
+
+def _parse_flashscore_chunks(
+    results_chunks: list[str],
+    fixtures_chunks: list[str],
+    league_name: str,
+    country: str,
+    existing_ids: set[str],
+    days_ahead: int = 3,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Parse Flashscore delimited SA/AA feed chunks into canonical finalized matches & upcoming fixtures."""
+    today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    max_fut_utc = (datetime.now(timezone.utc) + timedelta(days=days_ahead)).strftime("%Y-%m-%d")
+    now_ts = datetime.now(timezone.utc).timestamp()
+
+    new_records: list[dict[str, Any]] = []
+    upcoming: list[dict[str, Any]] = []
+    seen_fin: set[str] = set()
+    seen_fut: set[str] = set()
+
+    skip_round_kw = ("pre-season", "friendly", "all-star")
+    po_round_kw = ("play off", "playoff", "quarter", "semi", "final", "relegation", "play out")
+
+    for raw in results_chunks:
+        for block in re.split(r"~(?=AA÷)", raw):
+            if "AA÷" not in block:
+                continue
+            fs_id = _fs_str(block, "AA")
+            ts = _fs_int(block, "AD")
+            h_name = _fs_str(block, "AE")
+            a_name = _fs_str(block, "AF")
+            ac = _fs_str(block, "AC")
+            ab = _fs_str(block, "AB")
+            er = _fs_str(block, "ER").lower()
+            if not (fs_id and ts and h_name and a_name):
+                continue
+            if any(k in er for k in skip_round_kw):
+                continue
+            if ab != "3" or ac not in ("3", "10", "11"):
+                continue
+
+            final_h = _fs_int(block, "AG")
+            final_a = _fs_int(block, "AH")
+            if final_h is None or final_a is None:
+                continue
+
+            mid = f"fs_{league_name.lower()}_{fs_id}"
+            if mid in existing_ids or mid in seen_fin:
+                continue
+
+            dt = datetime.fromtimestamp(ts, timezone.utc)
+            m_date = dt.strftime("%Y-%m-%d")
+            start_utc = dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+            p1_h = _fs_int(block, "BA", 0) or 0
+            p1_a = _fs_int(block, "BB", 0) or 0
+            p2_h = _fs_int(block, "BC", 0) or 0
+            p2_a = _fs_int(block, "BD", 0) or 0
+            p3_h = _fs_int(block, "BE", 0) or 0
+            p3_a = _fs_int(block, "BF", 0) or 0
+            ot_h = _fs_int(block, "BG", 0) or 0
+            ot_a = _fs_int(block, "BH", 0) or 0
+
+            outcome_type = "SO" if ac == "11" else ("OT" if ac == "10" else "REG")
+            if outcome_type == "REG":
+                reg_h = _fs_int(block, "AT", final_h)
+                reg_a = _fs_int(block, "AU", final_a)
+            else:
+                reg_h = _fs_int(block, "AT")
+                reg_a = _fs_int(block, "AU")
+                if reg_h is None or reg_a is None:
+                    reg_h = p1_h + p2_h + p3_h
+                    reg_a = p1_a + p2_a + p3_a
+
+            seen_fin.add(mid)
+            gtype = "PO" if any(k in er for k in po_round_kw) else "REG"
+            new_records.append({
+                "match_id": mid,
+                "source_id": fs_id,
+                "league": league_name,
+                "country": country,
+                "season": _hockey_season_code(m_date),
+                "game_type": gtype,
+                "match_date": m_date,
+                "start_time_utc": start_utc,
+                "status": "FINAL",
+                "outcome_type": outcome_type,
+                "home": {
+                    "team": h_name,
+                    "team_name": h_name,
+                    "final_goals": int(final_h),
+                    "reg_goals": int(reg_h if reg_h is not None else final_h),
+                    "p1_goals": int(p1_h),
+                    "p2_goals": int(p2_h),
+                    "p3_goals": int(p3_h),
+                    "ot_goals": int(ot_h),
+                    "sog": 0,
+                    "pp_goals": 0,
+                    "pp_opps": 0,
+                },
+                "away": {
+                    "team": a_name,
+                    "team_name": a_name,
+                    "final_goals": int(final_a),
+                    "reg_goals": int(reg_a if reg_a is not None else final_a),
+                    "p1_goals": int(p1_a),
+                    "p2_goals": int(p2_a),
+                    "p3_goals": int(p3_a),
+                    "ot_goals": int(ot_a),
+                    "sog": 0,
+                    "pp_goals": 0,
+                    "pp_opps": 0,
+                },
+            })
+
+    for raw in fixtures_chunks:
+        for block in re.split(r"~(?=AA÷)", raw):
+            if "AA÷" not in block:
+                continue
+            fs_id = _fs_str(block, "AA")
+            ts = _fs_int(block, "AD")
+            h_name = _fs_str(block, "AE")
+            a_name = _fs_str(block, "AF")
+            ab = _fs_str(block, "AB")
+            ac = _fs_str(block, "AC")
+            er = _fs_str(block, "ER").lower()
+            if not (fs_id and ts and h_name and a_name):
+                continue
+            if any(k in er for k in skip_round_kw):
+                continue
+            if ab != "1" or ac != "1":
+                continue
+            if ts < now_ts - 3600:
+                continue
+            dt = datetime.fromtimestamp(ts, timezone.utc)
+            m_date = dt.strftime("%Y-%m-%d")
+            if m_date < today_utc or m_date > max_fut_utc:
+                continue
+            mid = f"fs_{league_name.lower()}_{fs_id}"
+            if mid in seen_fut:
+                continue
+            seen_fut.add(mid)
+            gtype = "PO" if any(k in er for k in po_round_kw) else "REG"
+            upcoming.append({
+                "match_id": mid,
+                "league": league_name,
+                "country": country,
+                "game_type": gtype,
+                "match_date": m_date,
+                "start_time_utc": dt.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "status": "FUT",
+                "home_team": h_name,
+                "home_name": h_name,
+                "away_team": a_name,
+                "away_name": a_name,
+            })
+
+    upcoming.sort(key=lambda u: (u["start_time_utc"], u["match_id"]))
+    return new_records, upcoming
+
+
+def _extract_initial_fs_feeds(html: str) -> tuple[list[str], list[str]]:
+    res_m = re.search(r"cjs\.initialFeeds\['results'\].*?data:\s*`([^`]+)`", html, re.S)
+    fix_m = re.search(r"cjs\.initialFeeds\['fixtures'\].*?data:\s*`([^`]+)`", html, re.S)
+    return ([res_m.group(1)] if res_m else []), ([fix_m.group(1)] if fix_m else [])
+
+
+def collect_flashscore_http(
+    league_name: str,
+    cfg: dict[str, Any],
+    existing_ids: set[str],
+    days_ahead: int = 3,
+    recent_only: bool = False,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Fast browser-free HTTP sync of recent Flashscore results & upcoming fixtures."""
+    sess = make_session()
+    sess.headers["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+    res_chunks: list[str] = []
+    fix_chunks: list[str] = []
+
+    urls = [f"{FLASHSCORE_BASE}{cfg['path']}results/"]
+    if not recent_only:
+        base_dir = cfg["path"].rsplit("/", 2)[0]
+        for arch in cfg.get("archive_slugs", ()):
+            urls.append(f"{FLASHSCORE_BASE}{base_dir}/{arch}/results/")
+
+    for idx, url in enumerate(urls):
+        try:
+            r = sess.get(url, timeout=12)
+            if r.status_code != 200:
+                continue
+            rc, fc = _extract_initial_fs_feeds(r.text)
+            res_chunks.extend(rc)
+            if idx == 0:
+                fix_chunks.extend(fc)
+        except Exception as exc:
+            print(f"  [!] Flashscore {league_name} HTTP warning ({url}): {exc}")
+
+    return _parse_flashscore_chunks(res_chunks, fix_chunks, league_name, cfg["country"], existing_ids, days_ahead=days_ahead)
+
+
+def backfill_flashscore_playwright(
+    existing_ids: set[str],
+    max_clicks_per_page: int = 12,
+    leagues: list[str] | None = None,
+) -> list[dict[str, Any]]:
+    """
+    One-time local full-season Flashscore backfill using Playwright Show-More pagination.
+    Captures the raw AA/AD feed XHRs cleanly so exact reg/final/period scores are preserved.
+    """
+    from playwright.sync_api import sync_playwright
+
+    target_lgs = leagues or list(EURO_FLASHSCORE_LEAGUES.keys())
+    all_new: list[dict[str, Any]] = []
+    seen_ids = set(existing_ids)
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        context = browser.new_context(
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        )
+        page = context.new_page()
+
+        for lg_name in target_lgs:
+            cfg = EURO_FLASHSCORE_LEAGUES[lg_name]
+            base_dir = cfg["path"].rsplit("/", 2)[0]
+            page_urls = [f"{FLASHSCORE_BASE}{cfg['path']}results/"] + [
+                f"{FLASHSCORE_BASE}{base_dir}/{arch}/results/" for arch in cfg.get("archive_slugs", ())
+            ]
+            res_chunks: list[str] = []
+            fix_chunks: list[str] = []
+            xhr_chunks: list[str] = []
+
+            def _on_resp(resp):
+                try:
+                    if resp.status == 200 and ("flashscore" in resp.url or "x/feed" in resp.url):
+                        ctype = (resp.headers or {}).get("content-type", "")
+                        if "text" in ctype or "octet" in ctype or "plain" in ctype or "json" in ctype or not ctype:
+                            txt = resp.text()
+                            if "AA÷" in txt and "¬AD÷" in txt:
+                                xhr_chunks.append(txt)
+                except Exception:
+                    pass
+
+            page.on("response", _on_resp)
+            for purl in page_urls:
+                try:
+                    page.goto(purl, wait_until="domcontentloaded", timeout=25000)
+                    page.wait_for_timeout(1200)
+                    html = page.content()
+                    if "datadome" in html.lower() or "captcha" in page.title().lower():
+                        print(f"  [!] {lg_name}: anti-bot gate encountered on {purl}; skipping browser pagination.")
+                        break
+                    rc, fc = _extract_initial_fs_feeds(html)
+                    res_chunks.extend(rc)
+                    fix_chunks.extend(fc)
+                    try:
+                        cb = page.locator("button#onetrust-accept-btn-handler")
+                        if cb.count() > 0 and cb.is_visible(timeout=800):
+                            cb.click()
+                    except Exception:
+                        pass
+                    for _ in range(max_clicks_per_page):
+                        btn = page.locator('a.event__more, [data-testid="wcl-buttonLink"]:has-text("Show more")').first
+                        if btn.count() > 0 and btn.is_visible(timeout=1800):
+                            btn.click()
+                            page.wait_for_timeout(900)
+                        else:
+                            break
+                except Exception as exc:
+                    print(f"  [!] Playwright backfill warning on {lg_name} ({purl}): {exc}")
+
+            page.remove_listener("response", _on_resp)
+            recs, _ = _parse_flashscore_chunks(res_chunks + xhr_chunks, [], lg_name, cfg["country"], seen_ids)
+            all_new.extend(recs)
+            seen_ids.update(r["match_id"] for r in recs)
+            print(f"  Backfilled {lg_name}: +{len(recs)} matches (total new={len(all_new)})", flush=True)
+
+        context.close()
+        browser.close()
+
+    return all_new
+
+
+# ---------------------------------------------------------------------------
 # 4. Sportsbook Odds Collector (Credit-Conserving TheOddsAPI Client)
 # ---------------------------------------------------------------------------
 
@@ -1045,8 +1572,10 @@ def sync_all_leagues(
     refresh_mp: bool = False,
     skip_odds: bool = False,
     refresh_odds: bool = False,
+    include_euro: bool = True,
+    backfill_euro: bool = False,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[tuple[str, str, str], dict[str, Any]]]:
-    """Incremental sync across NHL, AHL, PWHL; returns (all_matches, upcoming_fixtures, odds_map)."""
+    """Incremental sync across NHL, AHL, PWHL + Tier A/B Europe; returns (all_matches, upcoming_fixtures, odds_map)."""
     existing = load_matches_store()
     existing_ids = {m["match_id"] for m in existing}
 
@@ -1077,6 +1606,36 @@ def sync_all_leagues(
         existing_ids.update(m["match_id"] for m in new_ht)
         up_all.extend(up_ht)
 
+    if include_euro:
+        if backfill_euro:
+            pw_new = backfill_flashscore_playwright(existing_ids)
+            all_matches.extend(pw_new)
+            existing_ids.update(m["match_id"] for m in pw_new)
+
+        has_liiga = any(m.get("league") == "LIIGA" for m in all_matches)
+        new_liiga, up_liiga = collect_liiga(
+            existing_ids,
+            days_ahead=days_ahead,
+            recent_only=(daily_only and has_liiga),
+        )
+        all_matches.extend(new_liiga)
+        existing_ids.update(m["match_id"] for m in new_liiga)
+        up_all.extend(up_liiga)
+
+        def _sync_fs(lg_cfg: tuple[str, dict[str, Any]]) -> tuple[str, list[dict[str, Any]], list[dict[str, Any]]]:
+            lgn, c = lg_cfg
+            has_lg = any(m.get("league") == lgn for m in all_matches)
+            nr, up = collect_flashscore_http(lgn, c, existing_ids, days_ahead=days_ahead, recent_only=(daily_only and has_lg))
+            return lgn, nr, up
+
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            for lgn, nr, up in pool.map(_sync_fs, EURO_FLASHSCORE_LEAGUES.items()):
+                for rec in nr:
+                    if rec["match_id"] not in existing_ids:
+                        all_matches.append(rec)
+                        existing_ids.add(rec["match_id"])
+                up_all.extend(up)
+
     if new_nhl or len(all_matches) != len(existing):
         save_matches_store(all_matches)
     all_matches = load_matches_store()
@@ -1087,12 +1646,14 @@ def sync_all_leagues(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Sync USA & Canada Ice Hockey match archive & odds")
+    parser = argparse.ArgumentParser(description="Sync NA & European Ice Hockey match archive & odds")
     parser.add_argument("--daily", action="store_true", help="Only query current season if history already exists")
     parser.add_argument("--days-ahead", type=int, default=3, help="Upcoming schedule window in days")
     parser.add_argument("--refresh-mp", action="store_true", help="Force re-download of MoneyPuck CSV")
     parser.add_argument("--skip-odds", action="store_true", help="Skip live OddsAPI call")
     parser.add_argument("--refresh-odds", action="store_true", help="Force fresh OddsAPI fetch")
+    parser.add_argument("--no-euro", action="store_true", help="Skip European Tier A+B leagues")
+    parser.add_argument("--backfill-euro", action="store_true", help="Run full-season Playwright Flashscore backfill for Euro leagues")
     args = parser.parse_args()
 
     matches, upcoming, odds = sync_all_leagues(
@@ -1101,6 +1662,8 @@ def main() -> None:
         refresh_mp=args.refresh_mp,
         skip_odds=args.skip_odds,
         refresh_odds=args.refresh_odds,
+        include_euro=not args.no_euro,
+        backfill_euro=args.backfill_euro,
     )
     by_lg: dict[str, int] = {}
     for m in matches:

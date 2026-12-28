@@ -6,7 +6,8 @@ Models:
        - Venue-neutral team offense/defense + special teams + goalie GSAx + B2B fatigue
        - Elo win-probability blend + overdispersed / EN-adjusted score matrix (0..14 x 0..14)
        - Exact Regulation 60m (3-Way), OT/SO resolution, Pucklines (+/-1.5, +/-2.5),
-         Totals O/U (4.5..7.5), 1st Period O/U (0.5, 1.5, 2.5), and BTTS 2+
+         Totals O/U (4.5..7.5), Individual Team Totals O/U (1.5, 2.5, 3.5; Incl. OT & 60m Reg),
+        1st Period O/U (0.5, 1.5, 2.5), and BTTS 2+
   2. Vectorized Monte Carlo Engine (N = 8,000 trials, CRC32 deterministic seed):
        - Shared Gamma game-tempo factor (captures pace overdispersion in hockey totals)
        - Period-by-period scoring (P1, P2, P3) + late-3P empty-net pull physics
@@ -28,6 +29,31 @@ from hockey.team_profiles import DEFAULT_LEAGUE_BASELINES, HockeyTeamProfile
 MAX_GOALS = 14
 TOTAL_LINES = ("4.5", "5.5", "6.0", "6.5", "7.5")
 P1_LINES = ("0.5", "1.5", "2.5")
+TEAM_TOTAL_LINES = ("1.5", "2.5", "3.5")
+
+
+def _pmf_from_samples(vals: np.ndarray) -> np.ndarray:
+    """Convert non-negative integer goal samples into a normalized 1D PMF."""
+    max_v = max(int(vals.max()), 4)
+    counts = np.bincount(vals.astype(np.int64), minlength=max_v + 1).astype(np.float64)
+    s = counts.sum()
+    return counts / s if s > 0 else counts
+
+
+def _team_total_ou_from_pmfs(pmf_h: np.ndarray, pmf_a: np.ndarray) -> dict[str, dict[str, dict[str, float]]]:
+    """Compute Home/Away Over/Under probabilities across TEAM_TOTAL_LINES from marginal PMFs."""
+    idx_h = np.arange(len(pmf_h))
+    idx_a = np.arange(len(pmf_a))
+    return {
+        side: {
+            lstr: {
+                "over": round(float(pmf[idx > float(lstr)].sum()), 4),
+                "under": round(float(pmf[idx < float(lstr)].sum()), 4),
+            }
+            for lstr in TEAM_TOTAL_LINES
+        }
+        for side, pmf, idx in (("home", pmf_h, idx_h), ("away", pmf_a, idx_a))
+    }
 
 
 def _poisson_pmf_vec(lam: float, k_max: int = MAX_GOALS) -> np.ndarray:
@@ -208,16 +234,21 @@ def _apply_empty_net_and_ot_grid(
     if fin_s > 0:
         fin_mat /= fin_s
 
+    reg_s = float(adj_reg.sum())
+    if reg_s > 0:
+        adj_reg /= reg_s
+
     reg_stats = {
         "p_reg_home": p_reg_home,
         "p_reg_draw": p_reg_draw,
         "p_reg_away": p_reg_away,
     }
-    return fin_mat, reg_stats
+    return fin_mat, adj_reg, reg_stats
 
 
 def _summarize_final_matrix(
     fin_mat: np.ndarray,
+    reg_mat_adj: np.ndarray,
     reg_stats: dict[str, float],
     mu_h_p1: float,
     mu_a_p1: float,
@@ -277,6 +308,11 @@ def _summarize_final_matrix(
         un = float(p1_mat[p1_tot < lv].sum())
         p1_ou[lstr] = {"over": round(ov, 4), "under": round(un, 4)}
 
+    team_totals_ou = {
+        "incl_ot": _team_total_ou_from_pmfs(fin_mat.sum(axis=1), fin_mat.sum(axis=0)),
+        "reg_60m": _team_total_ou_from_pmfs(reg_mat_adj.sum(axis=1), reg_mat_adj.sum(axis=0)),
+    }
+
     return {
         "p_home_win": round(p_home_win, 4),
         "p_away_win": round(p_away_win, 4),
@@ -289,6 +325,7 @@ def _summarize_final_matrix(
         "expected_p1_total": round(mu_h_p1 + mu_a_p1, 3),
         "puckline": {k: round(v, 4) for k, v in puckline.items()},
         "totals_ou": totals_ou,
+        "team_totals_ou": team_totals_ou,
         "p1_ou": p1_ou,
         "btts_2plus": round(btts_2, 4),
     }
@@ -318,14 +355,14 @@ def predict_analytic_hockey(
             reg_mat[i, i] *= (1.0 + tie_boost)
         reg_mat /= reg_mat.sum()
 
-    fin_mat, reg_stats = _apply_empty_net_and_ot_grid(
+    fin_mat, adj_reg, reg_stats = _apply_empty_net_and_ot_grid(
         reg_mat,
         p_ot_home,
         en1_eng=en1_eng,
         en1_tie=en1_tie,
         en2_eng=en2_eng,
     )
-    return _summarize_final_matrix(fin_mat, reg_stats, mu_h_p1, mu_a_p1)
+    return _summarize_final_matrix(fin_mat, adj_reg, reg_stats, mu_h_p1, mu_a_p1)
 
 
 def simulate_hockey_mc(
@@ -438,6 +475,10 @@ def simulate_hockey_mc(
         }
         for lstr in P1_LINES
     }
+    team_totals_ou = {
+        "incl_ot": _team_total_ou_from_pmfs(_pmf_from_samples(fin_h), _pmf_from_samples(fin_a)),
+        "reg_60m": _team_total_ou_from_pmfs(_pmf_from_samples(reg_h), _pmf_from_samples(reg_a)),
+    }
 
     return {
         "p_home_win": round(p_home_win, 4),
@@ -451,6 +492,7 @@ def simulate_hockey_mc(
         "expected_p1_total": round(float(np.mean(p1_tot)), 3),
         "puckline": puckline,
         "totals_ou": totals_ou,
+        "team_totals_ou": team_totals_ou,
         "p1_ou": p1_ou,
         "btts_2plus": round(float(np.mean((fin_h >= 2) & (fin_a >= 2))), 4),
     }
@@ -555,6 +597,25 @@ def predict_hockey_consensus(
         k: _blend(an["puckline"][k], mc["puckline"][k])
         for k in an["puckline"]
     }
+    team_totals_ou = {
+        settle: {
+            side: {
+                lstr: {
+                    "over": _blend(
+                        an["team_totals_ou"][settle][side][lstr]["over"],
+                        mc["team_totals_ou"][settle][side][lstr]["over"],
+                    ),
+                    "under": _blend(
+                        an["team_totals_ou"][settle][side][lstr]["under"],
+                        mc["team_totals_ou"][settle][side][lstr]["under"],
+                    ),
+                }
+                for lstr in TEAM_TOTAL_LINES
+            }
+            for side in ("home", "away")
+        }
+        for settle in ("incl_ot", "reg_60m")
+    }
 
     consensus = {
         "pick": home.team_name if p_home >= p_away else away.team_name,
@@ -578,6 +639,7 @@ def predict_hockey_consensus(
         "expected_p1_total": _blend(an["expected_p1_total"], mc["expected_p1_total"], 2),
         "puckline": puckline,
         "totals_ou": totals_ou,
+        "team_totals_ou": team_totals_ou,
         "p1_ou": p1_ou,
         "btts_2plus": _blend(an["btts_2plus"], mc["btts_2plus"]),
     }

@@ -171,6 +171,7 @@ def _compact_card(
         "expected_p1_total": c["expected_p1_total"],
         "puckline": c["puckline"],
         "totals_ou": c["totals_ou"],
+        "team_totals_ou": c["team_totals_ou"],
         "p1_ou": c["p1_ou"],
         "btts_2plus": c["btts_2plus"],
         "profiles": {
@@ -334,6 +335,19 @@ def build_daily_predictions(
     n_eval = len(eval_rec)
     strong_rec = [c for c in eval_rec if c["alignment"] == "STRONG"]
 
+    tt_o25_65_evals = [
+        (c["actual"][f"{side}_goals"] > 2.5)
+        for c in eval_rec
+        for side in ("home", "away")
+        if c["team_totals_ou"]["incl_ot"][side]["2.5"]["over"] >= 0.65
+    ]
+    tt_u35_70_evals = [
+        (c["actual"][f"{side}_goals"] < 3.5)
+        for c in eval_rec
+        for side in ("home", "away")
+        if c["team_totals_ou"]["incl_ot"][side]["3.5"]["under"] >= 0.70
+    ]
+
     grade_summary = {
         "dates": target_dates,
         "evaluated": n_eval,
@@ -345,6 +359,10 @@ def build_daily_predictions(
         "ou55_accuracy_pct": round(100.0 * sum(1 for c in eval_rec if c["actual"]["ou55_correct"]) / n_eval, 1) if n_eval else None,
         "p1_15_accuracy_pct": round(100.0 * sum(1 for c in eval_rec if c["actual"]["p1_15_correct"]) / n_eval, 1) if n_eval else None,
         "reg60_accuracy_pct": round(100.0 * sum(1 for c in eval_rec if c["actual"]["reg_correct"]) / n_eval, 1) if n_eval else None,
+        "tt_o25_65_n": len(tt_o25_65_evals),
+        "tt_o25_65_accuracy_pct": round(100.0 * sum(1 for hit in tt_o25_65_evals if hit) / len(tt_o25_65_evals), 1) if tt_o25_65_evals else None,
+        "tt_u35_70_n": len(tt_u35_70_evals),
+        "tt_u35_70_accuracy_pct": round(100.0 * sum(1 for hit in tt_u35_70_evals if hit) / len(tt_u35_70_evals), 1) if tt_u35_70_evals else None,
     }
 
     payload = {

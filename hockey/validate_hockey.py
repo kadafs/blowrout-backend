@@ -214,6 +214,62 @@ def _summarize_slice(records: list[dict[str, Any]], label: str) -> dict[str, Any
         "yes_60+": {"n": len(bt_60), "hit": round(sum(r["y_btts2"] for r in bt_60) / len(bt_60), 4)} if bt_60 else {"n": 0},
     }
 
+    # Individual Team Totals (Both Incl. OT and 60m Reg)
+    def _eval_tt_settlement(settle: str) -> dict[str, Any]:
+        evals: list[tuple[float, float, int, float | None, int]] = []
+        for r in records:
+            tt_s = r["tt_ou"][settle]
+            if settle == "incl_ot":
+                hg, ag = r["act_h_fin"], r["act_a_fin"]
+                eh, ea = r["exp_h"], r["exp_a"]
+            else:
+                hg, ag = r["act_h_reg"], r["act_a_reg"]
+                eh, ea = None, None
+            evals.append((tt_s["home"]["2.5"]["over"], tt_s["home"]["3.5"]["under"], hg, eh, r["opp_b2b_for_h"]))
+            evals.append((tt_s["away"]["2.5"]["over"], tt_s["away"]["3.5"]["under"], ag, ea, r["opp_b2b_for_a"]))
+
+        m = len(evals)
+        y_o25 = [1 if g > 2.5 else 0 for _, _, g, _, _ in evals]
+        y_u35 = [1 if g < 3.5 else 0 for _, _, g, _, _ in evals]
+        base_o25 = sum(y_o25) / m
+        base_u35 = sum(y_u35) / m
+        o25_65 = [(g, b2b) for p25, _, g, _, b2b in evals if p25 >= 0.65]
+        o25_70 = [g for p25, _, g, _, _ in evals if p25 >= 0.70]
+        u35_65 = [g for _, p35, g, _, _ in evals if p35 >= 0.65]
+        u35_70 = [g for _, p35, g, _, _ in evals if p35 >= 0.70]
+        b2b_65 = [g for g, b2b in o25_65 if b2b == 1]
+
+        out: dict[str, Any] = {
+            "n_team_games": m,
+            "mean_actual": round(sum(g for _, _, g, _, _ in evals) / m, 3),
+            "over_2_5": {
+                "pred_avg": round(sum(p for p, _, _, _, _ in evals) / m, 4),
+                "actual_rate": round(base_o25, 4),
+                "logloss_model": round(sum(_logloss_bin(p, y) for (p, _, _, _, _), y in zip(evals, y_o25)) / m, 5),
+                "logloss_const": round(sum(_logloss_bin(base_o25, y) for y in y_o25) / m, 5),
+                "conf_65+": {"n": len(o25_65), "hit": round(sum(1 for g, _ in o25_65 if g > 2.5) / len(o25_65), 4)} if o25_65 else {"n": 0},
+                "conf_70+": {"n": len(o25_70), "hit": round(sum(1 for g in o25_70 if g > 2.5) / len(o25_70), 4)} if o25_70 else {"n": 0},
+                "conf_65+_vs_b2b": {"n": len(b2b_65), "hit": round(sum(1 for g in b2b_65 if g > 2.5) / len(b2b_65), 4)} if b2b_65 else {"n": 0},
+            },
+            "under_3_5": {
+                "pred_avg": round(sum(p for _, p, _, _, _ in evals) / m, 4),
+                "actual_rate": round(base_u35, 4),
+                "logloss_model": round(sum(_logloss_bin(p, y) for (_, p, _, _, _), y in zip(evals, y_u35)) / m, 5),
+                "logloss_const": round(sum(_logloss_bin(base_u35, y) for y in y_u35) / m, 5),
+                "conf_65+": {"n": len(u35_65), "hit": round(sum(1 for g in u35_65 if g < 3.5) / len(u35_65), 4)} if u35_65 else {"n": 0},
+                "conf_70+": {"n": len(u35_70), "hit": round(sum(1 for g in u35_70 if g < 3.5) / len(u35_70), 4)} if u35_70 else {"n": 0},
+            },
+        }
+        if settle == "incl_ot":
+            out["mean_pred"] = round(sum(e for _, _, _, e, _ in evals if e is not None) / m, 3)
+            out["mae"] = round(sum(abs(g - e) for _, _, g, e, _ in evals if e is not None) / m, 3)
+        return out
+
+    summary["team_totals"] = {
+        "incl_ot": _eval_tt_settlement("incl_ot"),
+        "reg_60m": _eval_tt_settlement("reg_60m"),
+    }
+
     return summary
 
 
@@ -297,7 +353,16 @@ def run_walkforward(
                 "reg_probs": (c["reg_60m"]["home"], c["reg_60m"]["draw"], c["reg_60m"]["away"]),
                 "exp_total": c["expected_total_goals"],
                 "exp_p1_tot": c["expected_p1_total"],
+                "exp_h": c["expected_home_goals"],
+                "exp_a": c["expected_away_goals"],
+                "act_h_fin": h_app.final_gf,
+                "act_a_fin": a_app.final_gf,
+                "act_h_reg": h_app.reg_gf,
+                "act_a_reg": a_app.reg_gf,
+                "opp_b2b_for_h": 1 if ap.is_b2b else 0,
+                "opp_b2b_for_a": 1 if hp.is_b2b else 0,
                 "totals_ou": c["totals_ou"],
+                "tt_ou": c["team_totals_ou"],
                 "p1_o15": c["p1_ou"]["1.5"]["over"],
                 "p_btts2": c["btts_2plus"],
                 "pl_h_m15": c["puckline"]["home_-1.5"],
@@ -352,6 +417,7 @@ def main() -> None:
             print("  Alignments:", s["alignments"])
             print("  Reg 60m:", s["regulation_60m"])
             print("  Totals:", s["totals"])
+            print("  Team Totals:", s["team_totals"])
             print("  Puckline:", s["puckline"])
             print("  1P O1.5:", s["first_period_ou_1_5"])
             print("  BTTS 2+:", s["btts_2plus"])

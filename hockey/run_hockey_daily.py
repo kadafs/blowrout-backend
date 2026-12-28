@@ -1,0 +1,389 @@
+"""
+Automated Daily USA & Canada Ice Hockey Prediction & Grading Runner (NHL, AHL, PWHL).
+
+Pipeline:
+  1. Incrementally syncs NHL (NHL Web API + MoneyPuck xG), AHL & PWHL (HockeyTech),
+     plus upcoming live bookmaker lines from TheOddsAPI (credit-cached).
+  2. Builds data/hockey/hockey_power_rankings.json (zero-lookahead H-Index ratings).
+  3. Emits data/hockey/hockey_daily_predictions.json containing:
+       - Upcoming fixtures (today..+N days) with consensus Fair ML, Reg 60m (3-Way),
+         Totals O/U (5.5 / 6.5 / 4.5), Pucklines (-1.5 / +1.5), 1P O/U 1.5, BTTS 2+,
+         matched sportsbook odds, EV% edges, and Kelly stakes.
+       - Multi-market zero-lookahead graded recap across recent completed match days.
+"""
+
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import sys
+from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from hockey.export_ratings import build_latest_hockey_profiler, export_power_rankings
+from hockey.fetch_hockey import DATA_DIR, match_odds_to_fixture, sync_all_leagues
+from hockey.poisson_mc_hockey import predict_hockey_consensus
+from hockey.team_profiles import ZeroLookaheadHockeyProfiler, extract_hockey_appearances, group_by_match_date
+
+DAILY_OUT_PATH = DATA_DIR / "hockey_daily_predictions.json"
+
+
+def _ev_calc(prob: float | None, odd: float | None) -> dict[str, Any] | None:
+    if prob is None or odd is None or odd <= 1.01 or prob <= 0.0:
+        return None
+    implied = 1.0 / odd
+    ev_pct = (prob * odd - 1.0) * 100.0
+    b = odd - 1.0
+    kelly_full = max(0.0, (prob * odd - 1.0) / b) if b > 0 else 0.0
+    q_kelly_pct = kelly_full * 0.25 * 100.0
+    tier = "BET" if ev_pct >= 2.5 else ("LEAN" if ev_pct >= 0.5 else "PASS")
+    return {
+        "model_prob": round(prob, 4),
+        "book_odd": round(odd, 3),
+        "implied_prob": round(implied, 4),
+        "ev_pct": round(ev_pct, 2),
+        "q_kelly_pct": round(q_kelly_pct, 2),
+        "tier": tier,
+    }
+
+
+def _evaluate_best_market_edges(
+    consensus: dict[str, Any],
+    home_label: str,
+    away_label: str,
+    odds: dict[str, Any] | None,
+) -> list[dict[str, Any]]:
+    if not odds:
+        return []
+    candidates: list[tuple[str, float | None, float | None]] = [
+        (f"ML {home_label}", consensus["p_home_win"], odds.get("ml_home_odd")),
+        (f"ML {away_label}", consensus["p_away_win"], odds.get("ml_away_odd")),
+        (f"Reg {home_label}", consensus["reg_60m"]["home"], odds.get("reg_home_odd")),
+        ("Reg Draw", consensus["reg_60m"]["draw"], odds.get("reg_draw_odd")),
+        (f"Reg {away_label}", consensus["reg_60m"]["away"], odds.get("reg_away_odd")),
+    ]
+
+    tot_line = odds.get("total_line")
+    if tot_line is not None:
+        lstr = str(tot_line).rstrip("0").rstrip(".") if str(tot_line).endswith(".0") else str(tot_line)
+        ou_map = consensus["totals_ou"].get(str(tot_line)) or consensus["totals_ou"].get(lstr)
+        # Fallback interpolation if book offers a 0.5 line outside stored grid (e.g. 5.0 -> 5.5)
+        if not ou_map and tot_line in (5.0, 6.0):
+            ou_map = consensus["totals_ou"].get(f"{int(tot_line)}.0")
+        if ou_map:
+            candidates.append((f"Total Over {tot_line}", ou_map.get("over_dnp", ou_map["over"]), odds.get("total_over_odd")))
+            candidates.append((f"Total Under {tot_line}", ou_map.get("under_dnp", ou_map["under"]), odds.get("total_under_odd")))
+
+    pl_pt = odds.get("puckline_home")
+    if pl_pt is not None:
+        if abs(pl_pt - (-1.5)) < 1e-6:
+            p_h = consensus["puckline"]["home_-1.5"]
+            p_a = consensus["puckline"]["away_+1.5"]
+            candidates.append((f"{home_label} -1.5", p_h, odds.get("puckline_home_odd")))
+            candidates.append((f"{away_label} +1.5", p_a, odds.get("puckline_away_odd")))
+        elif abs(pl_pt - 1.5) < 1e-6:
+            p_h = consensus["puckline"]["home_+1.5"]
+            p_a = consensus["puckline"]["away_-1.5"]
+            candidates.append((f"{home_label} +1.5", p_h, odds.get("puckline_home_odd")))
+            candidates.append((f"{away_label} -1.5", p_a, odds.get("puckline_away_odd")))
+
+    edges: list[dict[str, Any]] = []
+    for mkt_lbl, prob, odd in candidates:
+        ev = _ev_calc(prob, odd)
+        if ev:
+            edges.append({"market": mkt_lbl, **ev})
+    edges.sort(key=lambda e: -e["ev_pct"])
+    return edges
+
+
+def _profile_snapshot(prof) -> dict[str, Any]:
+    gl = prof.default_goalie
+    return {
+        "matches_played": prof.matches_played,
+        "elo": prof.elo,
+        "pts_pct": round(prof.pts_pct * 100.0, 1),
+        "att_reg": round(prof.att_reg, 2),
+        "def_reg": round(prof.def_reg, 2),
+        "xgf": round(prof.xgf_rate, 2),
+        "xga": round(prof.xga_rate, 2),
+        "shot_share": prof.shot_share,
+        "pp_pct": round(prof.pp_pct * 100.0, 1),
+        "pk_pct": round(prof.pk_pct * 100.0, 1),
+        "is_b2b": prof.is_b2b,
+        "days_rest": prof.days_rest,
+        "goalie": {
+            "name": gl.name,
+            "save_pct": round(gl.save_pct * 100.0, 2),
+            "gsax_per_60": gl.gsax_per_60,
+            "starts": gl.starts,
+        } if gl else None,
+    }
+
+
+def _compact_card(
+    match_id: str,
+    league: str,
+    match_date: str,
+    start_time_utc: str,
+    status: str,
+    home_code: str,
+    home_name: str,
+    away_code: str,
+    away_name: str,
+    hp,
+    ap,
+    pred: dict[str, Any],
+    odds: dict[str, Any] | None = None,
+    actual: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    c = pred["consensus"]
+    an = pred["analytic"]
+    mc = pred["monte_carlo"]
+    edges = _evaluate_best_market_edges(c, home_name, away_name, odds)
+    top_play = edges[0] if (edges and edges[0]["ev_pct"] >= 0.5) else None
+
+    card: dict[str, Any] = {
+        "match_id": match_id,
+        "league": league,
+        "match_date": match_date,
+        "start_time_utc": start_time_utc,
+        "status": status,
+        "home_team": home_code,
+        "home_name": home_name,
+        "away_team": away_code,
+        "away_name": away_name,
+        "pick": c["pick"],
+        "pick_side": c["pick_side"],
+        "alignment": c["alignment"],
+        "p_home_win": c["p_home_win"],
+        "p_away_win": c["p_away_win"],
+        "p_home_analytic": an["p_home_win"],
+        "p_home_mc": mc["p_home_win"],
+        "fair_odds_home": c["fair_odds_home"],
+        "fair_odds_away": c["fair_odds_away"],
+        "reg_60m": c["reg_60m"],
+        "expected_home_goals": c["expected_home_goals"],
+        "expected_away_goals": c["expected_away_goals"],
+        "expected_total_goals": c["expected_total_goals"],
+        "expected_p1_total": c["expected_p1_total"],
+        "puckline": c["puckline"],
+        "totals_ou": c["totals_ou"],
+        "p1_ou": c["p1_ou"],
+        "btts_2plus": c["btts_2plus"],
+        "profiles": {
+            "home": _profile_snapshot(hp),
+            "away": _profile_snapshot(ap),
+        },
+        "market_odds": odds,
+        "ev_edges": edges,
+        "top_play": top_play,
+    }
+    if actual is not None:
+        card["actual"] = actual
+    return card
+
+
+def build_daily_predictions(
+    daily_only: bool = False,
+    days_ahead: int = 3,
+    mc_sims: int = 8000,
+    refresh_mp: bool = False,
+    skip_odds: bool = False,
+    refresh_odds: bool = False,
+    graded_lookback_days: int = 3,
+) -> dict[str, Any]:
+    matches, upcoming_raw, odds_map = sync_all_leagues(
+        daily_only=daily_only,
+        days_ahead=days_ahead,
+        refresh_mp=refresh_mp,
+        skip_odds=skip_odds,
+        refresh_odds=refresh_odds,
+    )
+
+    rankings_payload = export_power_rankings()
+    profiler_now, _, cutoff_now = build_latest_hockey_profiler()
+
+    # Track scheduled dates in upcoming_raw so Day+1 games know if a team played Day+0 (B2B)
+    scheduled_dates_by_team: dict[tuple[str, str], set[str]] = {}
+    for u in upcoming_raw:
+        lg = u["league"]
+        md = u["match_date"]
+        scheduled_dates_by_team.setdefault((lg, u["home_team"]), set()).add(md)
+        scheduled_dates_by_team.setdefault((lg, u["away_team"]), set()).add(md)
+
+    upcoming_cards: list[dict[str, Any]] = []
+    for u in upcoming_raw:
+        lg = u["league"]
+        m_date = u["match_date"]
+        prof_cutoff = max(cutoff_now, m_date)
+        base = profiler_now.league_baseline(lg)
+
+        h_gl_hint = (u.get("home_goalie_hint") or {}).get("starter_goalie_id") or None
+        a_gl_hint = (u.get("away_goalie_hint") or {}).get("starter_goalie_id") or None
+
+        hp = profiler_now.build_profile(lg, u["home_team"], prof_cutoff, assigned_goalie_key=h_gl_hint)
+        ap = profiler_now.build_profile(lg, u["away_team"], prof_cutoff, assigned_goalie_key=a_gl_hint)
+
+        # Also flag B2B if team has a scheduled upcoming game on (match_date - 1 day)
+        prev_day = (datetime.strptime(m_date, "%Y-%m-%d").toordinal() - 1)
+        prev_day_str = datetime.fromordinal(prev_day).strftime("%Y-%m-%d")
+        if not hp.is_b2b and prev_day_str in scheduled_dates_by_team.get((lg, u["home_team"]), set()):
+            hp.is_b2b = True
+            hp.days_rest = 1
+        if not ap.is_b2b and prev_day_str in scheduled_dates_by_team.get((lg, u["away_team"]), set()):
+            ap.is_b2b = True
+            ap.days_rest = 1
+
+        pred = predict_hockey_consensus(hp, ap, match_id=u["match_id"], baseline=base, n_sims=mc_sims)
+
+        odds = match_odds_to_fixture(
+            odds_map,
+            lg,
+            u["home_name"],
+            u["away_name"],
+            u.get("start_time_utc", ""),
+            m_date,
+        )
+        upcoming_cards.append(
+            _compact_card(
+                match_id=u["match_id"],
+                league=lg,
+                match_date=m_date,
+                start_time_utc=u.get("start_time_utc", ""),
+                status=u.get("status", "FUT"),
+                home_code=u["home_team"],
+                home_name=u["home_name"],
+                away_code=u["away_team"],
+                away_name=u["away_name"],
+                hp=hp,
+                ap=ap,
+                pred=pred,
+                odds=odds,
+            )
+        )
+
+    # Zero-lookahead graded recap of the most recent completed game dates
+    ordered = extract_hockey_appearances(matches)
+    batches = group_by_match_date(ordered)
+    target_dates = [d for d, _ in batches[-graded_lookback_days:]] if batches else []
+    target_set = set(target_dates)
+
+    profiler_eval = ZeroLookaheadHockeyProfiler()
+    recent_cards: list[dict[str, Any]] = []
+    for d, batch in batches:
+        if d in target_set:
+            for m, h_app, a_app in batch:
+                lg = m["league"]
+                hp = profiler_eval.build_profile(lg, h_app.team, d, assigned_goalie_key=None)
+                ap = profiler_eval.build_profile(lg, a_app.team, d, assigned_goalie_key=None)
+                base = profiler_eval.league_baseline(lg)
+                pred = predict_hockey_consensus(hp, ap, match_id=m["match_id"], baseline=base, n_sims=mc_sims)
+                c = pred["consensus"]
+
+                fin_h, fin_a = h_app.final_gf, a_app.final_gf
+                reg_h, reg_a = h_app.reg_gf, a_app.reg_gf
+                tot = fin_h + fin_a
+                p1_tot = h_app.p1_gf + a_app.p1_gf
+                winner_side = "home" if fin_h > fin_a else "away"
+                reg_pick = max(("home", "draw", "away"), key=lambda k: c["reg_60m"][k])
+                reg_actual = "home" if reg_h > reg_a else ("draw" if reg_h == reg_a else "away")
+
+                o55_pick_over = c["totals_ou"]["5.5"]["over"] >= 0.5
+                p1_pick_over = c["p1_ou"]["1.5"]["over"] >= 0.5
+                dog_pl_side = "home_+1.5" if c["puckline"]["home_+1.5"] >= c["puckline"]["away_+1.5"] else "away_+1.5"
+                dog_pl_hit = (fin_h + 1.5 > fin_a) if dog_pl_side == "home_+1.5" else (fin_a + 1.5 > fin_h)
+
+                recent_cards.append(
+                    _compact_card(
+                        match_id=m["match_id"],
+                        league=lg,
+                        match_date=d,
+                        start_time_utc=m.get("start_time_utc", ""),
+                        status="FINAL",
+                        home_code=h_app.team,
+                        home_name=(m.get("home") or {}).get("team_name", h_app.team),
+                        away_code=a_app.team,
+                        away_name=(m.get("away") or {}).get("team_name", a_app.team),
+                        hp=hp,
+                        ap=ap,
+                        pred=pred,
+                        actual={
+                            "home_goals": fin_h,
+                            "away_goals": fin_a,
+                            "reg_home": reg_h,
+                            "reg_away": reg_a,
+                            "p1_total": p1_tot,
+                            "total_goals": tot,
+                            "outcome_type": m.get("outcome_type", "REG"),
+                            "winner_side": winner_side,
+                            "ml_correct": c["pick_side"] == winner_side,
+                            "reg_correct": reg_pick == reg_actual,
+                            "ou55_correct": (tot > 5.5) if o55_pick_over else (tot < 5.5),
+                            "p1_15_correct": (p1_tot > 1.5) if p1_pick_over else (p1_tot < 1.5),
+                            "dog_pl15_hit": dog_pl_hit,
+                        },
+                    )
+                )
+        profiler_eval.ingest_day_batch(batch)
+
+    recent_cards.sort(key=lambda c: (c["match_date"], c.get("start_time_utc", "")), reverse=True)
+    eval_rec = [c for c in recent_cards if min(c["profiles"]["home"]["matches_played"], c["profiles"]["away"]["matches_played"]) >= 5]
+    n_eval = len(eval_rec)
+    strong_rec = [c for c in eval_rec if c["alignment"] == "STRONG"]
+
+    grade_summary = {
+        "dates": target_dates,
+        "evaluated": n_eval,
+        "ml_correct": sum(1 for c in eval_rec if c["actual"]["ml_correct"]),
+        "ml_accuracy_pct": round(100.0 * sum(1 for c in eval_rec if c["actual"]["ml_correct"]) / n_eval, 1) if n_eval else None,
+        "strong_n": len(strong_rec),
+        "strong_correct": sum(1 for c in strong_rec if c["actual"]["ml_correct"]),
+        "strong_accuracy_pct": round(100.0 * sum(1 for c in strong_rec if c["actual"]["ml_correct"]) / len(strong_rec), 1) if strong_rec else None,
+        "ou55_accuracy_pct": round(100.0 * sum(1 for c in eval_rec if c["actual"]["ou55_correct"]) / n_eval, 1) if n_eval else None,
+        "p1_15_accuracy_pct": round(100.0 * sum(1 for c in eval_rec if c["actual"]["p1_15_correct"]) / n_eval, 1) if n_eval else None,
+        "reg60_accuracy_pct": round(100.0 * sum(1 for c in eval_rec if c["actual"]["reg_correct"]) / n_eval, 1) if n_eval else None,
+    }
+
+    payload = {
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "total_matches_indexed": len(matches),
+        "latest_match_date": rankings_payload.get("latest_match_date"),
+        "upcoming_count": len(upcoming_cards),
+        "recent_count": len(recent_cards),
+        "grade_summary": grade_summary,
+        "upcoming_matches": upcoming_cards,
+        "recent_matches": recent_cards,
+    }
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    DAILY_OUT_PATH.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    return payload
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run daily USA & Canada Ice Hockey Engine")
+    parser.add_argument("--daily", action="store_true", help="Incremental daily mode (current season only if archived)")
+    parser.add_argument("--days-ahead", type=int, default=3, help="Days ahead to predict")
+    parser.add_argument("--mc-sims", type=int, default=8000, help="Monte Carlo iterations per match")
+    parser.add_argument("--refresh-mp", action="store_true", help="Force refresh MoneyPuck CSV")
+    parser.add_argument("--skip-odds", action="store_true", help="Skip OddsAPI fetch")
+    parser.add_argument("--refresh-odds", action="store_true", help="Force OddsAPI fetch")
+    args = parser.parse_args()
+
+    out = build_daily_predictions(
+        daily_only=args.daily,
+        days_ahead=args.days_ahead,
+        mc_sims=args.mc_sims,
+        refresh_mp=args.refresh_mp,
+        skip_odds=args.skip_odds,
+        refresh_odds=args.refresh_odds,
+    )
+    gs = out["grade_summary"]
+    print(f"Upcoming ({out['upcoming_count']} fixtures) -> {DAILY_OUT_PATH.name}")
+    print(f"Recent graded ({gs['evaluated']} eval over {gs['dates']}): ML={gs['ml_accuracy_pct']}% | STRONG={gs['strong_accuracy_pct']}% ({gs['strong_correct']}/{gs['strong_n']}) | O/U 5.5={gs['ou55_accuracy_pct']}% | 1P 1.5={gs['p1_15_accuracy_pct']}%")
+
+
+if __name__ == "__main__":
+    main()

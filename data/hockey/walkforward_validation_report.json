@@ -1,0 +1,976 @@
+{
+  "runtime_sec": 71.58,
+  "min_prior": 8,
+  "mc_sims": 3000,
+  "params": {
+    "half_life_days": 45.0,
+    "shrink_k": 12.0,
+    "xg_weight": 0.65,
+    "sog_weight": 0.5,
+    "goalie_weight": 0.55,
+    "tie_boost": 0.16,
+    "en1_eng": 0.18,
+    "en1_tie": 0.12,
+    "en2_eng": 0.2
+  },
+  "all_leagues": {
+    "label": "All USA/CA Leagues (min_prior>=8)",
+    "n": 4979,
+    "base_home_win_rate": 0.5328,
+    "const_logloss": 0.69099,
+    "winner_metrics": {
+      "elo_baseline": {
+        "logloss": 0.68573,
+        "brier": 0.24613,
+        "accuracy": 0.5565
+      },
+      "analytic": {
+        "logloss": 0.67827,
+        "brier": 0.24271,
+        "accuracy": 0.57
+      },
+      "monte_carlo": {
+        "logloss": 0.67855,
+        "brier": 0.24284,
+        "accuracy": 0.5674
+      },
+      "consensus": {
+        "logloss": 0.67837,
+        "brier": 0.24275,
+        "accuracy": 0.5694
+      }
+    },
+    "calibration_bands": [
+      {
+        "band": "50-55%",
+        "n": 1866,
+        "pred_fav_prob": 0.5245,
+        "actual_hit": 0.5322
+      },
+      {
+        "band": "55-60%",
+        "n": 1527,
+        "pred_fav_prob": 0.5736,
+        "actual_hit": 0.5422
+      },
+      {
+        "band": "60-65%",
+        "n": 1022,
+        "pred_fav_prob": 0.622,
+        "actual_hit": 0.6184
+      },
+      {
+        "band": "65-70%",
+        "n": 424,
+        "pred_fav_prob": 0.6706,
+        "actual_hit": 0.6439
+      },
+      {
+        "band": "70%+",
+        "n": 140,
+        "pred_fav_prob": 0.7297,
+        "actual_hit": 0.7786
+      }
+    ],
+    "alignments": {
+      "STRONG": {
+        "n": 1085,
+        "accuracy": 0.6433
+      },
+      "LEAN": {
+        "n": 1686,
+        "accuracy": 0.5741
+      },
+      "TOSSUP": {
+        "n": 2081,
+        "accuracy": 0.5296
+      },
+      "DISCORDANT": {
+        "n": 127,
+        "accuracy": 0.5276
+      }
+    },
+    "regulation_60m": {
+      "actual_shares_h_d_a": [
+        0.4163,
+        0.2288,
+        0.3549
+      ],
+      "pred_avg_h_d_a": [
+        0.4272,
+        0.2207,
+        0.3521
+      ],
+      "logloss_model": 1.05492,
+      "logloss_const": 1.06991,
+      "draw_pred_avg": 0.2207,
+      "draw_actual": 0.2288
+    },
+    "totals": {
+      "mean_pred": 6.08,
+      "mean_actual": 6.111,
+      "bias_pred_minus_act": -0.031,
+      "mae": 1.853,
+      "ou": {
+        "5.5": {
+          "pred_over_avg": 0.5393,
+          "actual_over_rate": 0.5493,
+          "logloss_model": 0.68489,
+          "logloss_const": 0.68828,
+          "over_55+": {
+            "n": 2340,
+            "hit": 0.5786
+          },
+          "over_60+": {
+            "n": 690,
+            "hit": 0.613
+          },
+          "under_55+": {
+            "n": 323,
+            "hit": 0.5759
+          },
+          "under_60+": {
+            "n": 131,
+            "hit": 0.6718
+          }
+        },
+        "6.5": {
+          "pred_over_avg": 0.429,
+          "actual_over_rate": 0.4411,
+          "logloss_model": 0.68342,
+          "logloss_const": 0.68618,
+          "over_55+": {
+            "n": 68,
+            "hit": 0.5735
+          },
+          "over_60+": {
+            "n": 1,
+            "hit": 0.0
+          },
+          "under_55+": {
+            "n": 3072,
+            "hit": 0.5788
+          },
+          "under_60+": {
+            "n": 1341,
+            "hit": 0.5966
+          }
+        }
+      }
+    },
+    "puckline": {
+      "fav_-1.5_all": {
+        "n": 4979,
+        "avg_prob": 0.343,
+        "hit_rate": 0.3501
+      },
+      "dog_+1.5_all": {
+        "n": 4979,
+        "avg_prob": 0.657,
+        "hit_rate": 0.6499
+      },
+      "dog_+1.5_65+": {
+        "n": 3091,
+        "avg_prob": 0.6897,
+        "hit_rate": 0.6839
+      },
+      "fav_-1.5_40+": {
+        "n": 697,
+        "hit_rate": 0.4462
+      }
+    },
+    "first_period_ou_1_5": {
+      "mean_pred": 1.728,
+      "mean_actual": 1.745,
+      "pred_over_prob": 0.5145,
+      "actual_over_rate": 0.5314,
+      "logloss_model": 0.69059,
+      "logloss_const": 0.69117,
+      "over_55+": {
+        "n": 673,
+        "hit": 0.5765
+      },
+      "under_50+": {
+        "n": 1484,
+        "hit": 0.4825
+      }
+    },
+    "btts_2plus": {
+      "pred_avg": 0.6172,
+      "actual_rate": 0.6178,
+      "logloss_model": 0.66212,
+      "logloss_const": 0.66513,
+      "yes_60+": {
+        "n": 3478,
+        "hit": 0.6305
+      }
+    }
+  },
+  "by_league": {
+    "NHL": {
+      "label": "NHL Out-of-Sample",
+      "n": 3275,
+      "base_home_win_rate": 0.5402,
+      "const_logloss": 0.68992,
+      "winner_metrics": {
+        "elo_baseline": {
+          "logloss": 0.68368,
+          "brier": 0.24522,
+          "accuracy": 0.5542
+        },
+        "analytic": {
+          "logloss": 0.67595,
+          "brier": 0.2416,
+          "accuracy": 0.5734
+        },
+        "monte_carlo": {
+          "logloss": 0.676,
+          "brier": 0.24162,
+          "accuracy": 0.5716
+        },
+        "consensus": {
+          "logloss": 0.67593,
+          "brier": 0.24159,
+          "accuracy": 0.5725
+        }
+      },
+      "calibration_bands": [
+        {
+          "band": "50-55%",
+          "n": 1218,
+          "pred_fav_prob": 0.5243,
+          "actual_hit": 0.5361
+        },
+        {
+          "band": "55-60%",
+          "n": 970,
+          "pred_fav_prob": 0.5739,
+          "actual_hit": 0.532
+        },
+        {
+          "band": "60-65%",
+          "n": 673,
+          "pred_fav_prob": 0.622,
+          "actual_hit": 0.6211
+        },
+        {
+          "band": "65-70%",
+          "n": 301,
+          "pred_fav_prob": 0.6708,
+          "actual_hit": 0.6678
+        },
+        {
+          "band": "70%+",
+          "n": 113,
+          "pred_fav_prob": 0.7302,
+          "actual_hit": 0.7699
+        }
+      ],
+      "alignments": {
+        "STRONG": {
+          "n": 756,
+          "accuracy": 0.6561
+        },
+        "LEAN": {
+          "n": 1080,
+          "accuracy": 0.5676
+        },
+        "TOSSUP": {
+          "n": 1349,
+          "accuracy": 0.5345
+        },
+        "DISCORDANT": {
+          "n": 90,
+          "accuracy": 0.5
+        }
+      },
+      "regulation_60m": {
+        "actual_shares_h_d_a": [
+          0.4198,
+          0.2296,
+          0.3505
+        ],
+        "pred_avg_h_d_a": [
+          0.4327,
+          0.2188,
+          0.3486
+        ],
+        "logloss_model": 1.05315,
+        "logloss_const": 1.06968,
+        "draw_pred_avg": 0.2188,
+        "draw_actual": 0.2296
+      },
+      "totals": {
+        "mean_pred": 6.165,
+        "mean_actual": 6.181,
+        "bias_pred_minus_act": -0.016,
+        "mae": 1.85,
+        "ou": {
+          "5.5": {
+            "pred_over_avg": 0.5538,
+            "actual_over_rate": 0.5609,
+            "logloss_model": 0.68526,
+            "logloss_const": 0.68571,
+            "over_55+": {
+              "n": 1791,
+              "hit": 0.5768
+            },
+            "over_60+": {
+              "n": 556,
+              "hit": 0.6079
+            },
+            "under_55+": {
+              "n": 91,
+              "hit": 0.4505
+            },
+            "under_60+": {
+              "n": 3,
+              "hit": 0.3333
+            }
+          },
+          "6.5": {
+            "pred_over_avg": 0.4428,
+            "actual_over_rate": 0.4501,
+            "logloss_model": 0.68659,
+            "logloss_const": 0.68815,
+            "over_55+": {
+              "n": 52,
+              "hit": 0.5577
+            },
+            "over_60+": {
+              "n": 1,
+              "hit": 0.0
+            },
+            "under_55+": {
+              "n": 1797,
+              "hit": 0.5715
+            },
+            "under_60+": {
+              "n": 627,
+              "hit": 0.6029
+            }
+          }
+        }
+      },
+      "puckline": {
+        "fav_-1.5_all": {
+          "n": 3275,
+          "avg_prob": 0.3449,
+          "hit_rate": 0.3508
+        },
+        "dog_+1.5_all": {
+          "n": 3275,
+          "avg_prob": 0.6551,
+          "hit_rate": 0.6492
+        },
+        "dog_+1.5_65+": {
+          "n": 1998,
+          "avg_prob": 0.6895,
+          "hit_rate": 0.6907
+        },
+        "fav_-1.5_40+": {
+          "n": 495,
+          "hit_rate": 0.4707
+        }
+      },
+      "first_period_ou_1_5": {
+        "mean_pred": 1.739,
+        "mean_actual": 1.761,
+        "pred_over_prob": 0.518,
+        "actual_over_rate": 0.542,
+        "logloss_model": 0.68988,
+        "logloss_const": 0.68962,
+        "over_55+": {
+          "n": 434,
+          "hit": 0.5968
+        },
+        "under_50+": {
+          "n": 868,
+          "hit": 0.4827
+        }
+      },
+      "btts_2plus": {
+        "pred_avg": 0.6285,
+        "actual_rate": 0.6293,
+        "logloss_model": 0.65793,
+        "logloss_const": 0.65932,
+        "yes_60+": {
+          "n": 2521,
+          "hit": 0.6386
+        }
+      }
+    },
+    "AHL": {
+      "label": "AHL Out-of-Sample",
+      "n": 1590,
+      "base_home_win_rate": 0.5132,
+      "const_logloss": 0.6928,
+      "winner_metrics": {
+        "elo_baseline": {
+          "logloss": 0.69153,
+          "brier": 0.24875,
+          "accuracy": 0.5585
+        },
+        "analytic": {
+          "logloss": 0.68426,
+          "brier": 0.24558,
+          "accuracy": 0.5616
+        },
+        "monte_carlo": {
+          "logloss": 0.68481,
+          "brier": 0.24583,
+          "accuracy": 0.5579
+        },
+        "consensus": {
+          "logloss": 0.68449,
+          "brier": 0.24568,
+          "accuracy": 0.5623
+        }
+      },
+      "calibration_bands": [
+        {
+          "band": "50-55%",
+          "n": 620,
+          "pred_fav_prob": 0.5249,
+          "actual_hit": 0.5258
+        },
+        {
+          "band": "55-60%",
+          "n": 527,
+          "pred_fav_prob": 0.5732,
+          "actual_hit": 0.5655
+        },
+        {
+          "band": "60-65%",
+          "n": 318,
+          "pred_fav_prob": 0.6218,
+          "actual_hit": 0.6038
+        },
+        {
+          "band": "65-70%",
+          "n": 105,
+          "pred_fav_prob": 0.671,
+          "actual_hit": 0.5905
+        },
+        {
+          "band": "70%+",
+          "n": 20,
+          "pred_fav_prob": 0.729,
+          "actual_hit": 0.8
+        }
+      ],
+      "alignments": {
+        "STRONG": {
+          "n": 286,
+          "accuracy": 0.6049
+        },
+        "LEAN": {
+          "n": 570,
+          "accuracy": 0.5877
+        },
+        "TOSSUP": {
+          "n": 700,
+          "accuracy": 0.5214
+        },
+        "DISCORDANT": {
+          "n": 34,
+          "accuracy": 0.6176
+        }
+      },
+      "regulation_60m": {
+        "actual_shares_h_d_a": [
+          0.4038,
+          0.2239,
+          0.3723
+        ],
+        "pred_avg_h_d_a": [
+          0.4119,
+          0.2226,
+          0.3656
+        ],
+        "logloss_model": 1.05984,
+        "logloss_const": 1.06911,
+        "draw_pred_avg": 0.2226,
+        "draw_actual": 0.2239
+      },
+      "totals": {
+        "mean_pred": 6.011,
+        "mean_actual": 6.072,
+        "bias_pred_minus_act": -0.061,
+        "mae": 1.872,
+        "ou": {
+          "5.5": {
+            "pred_over_avg": 0.5278,
+            "actual_over_rate": 0.544,
+            "logloss_model": 0.69085,
+            "logloss_const": 0.68927,
+            "over_55+": {
+              "n": 549,
+              "hit": 0.5847
+            },
+            "over_60+": {
+              "n": 134,
+              "hit": 0.6343
+            },
+            "under_55+": {
+              "n": 118,
+              "hit": 0.5424
+            },
+            "under_60+": {
+              "n": 15,
+              "hit": 0.4
+            }
+          },
+          "6.5": {
+            "pred_over_avg": 0.4174,
+            "actual_over_rate": 0.439,
+            "logloss_model": 0.68955,
+            "logloss_const": 0.68569,
+            "over_55+": {
+              "n": 16,
+              "hit": 0.625
+            },
+            "over_60+": {
+              "n": 0
+            },
+            "under_55+": {
+              "n": 1161,
+              "hit": 0.5693
+            },
+            "under_60+": {
+              "n": 600,
+              "hit": 0.5533
+            }
+          }
+        }
+      },
+      "puckline": {
+        "fav_-1.5_all": {
+          "n": 1590,
+          "avg_prob": 0.3384,
+          "hit_rate": 0.3503
+        },
+        "dog_+1.5_all": {
+          "n": 1590,
+          "avg_prob": 0.6616,
+          "hit_rate": 0.6497
+        },
+        "dog_+1.5_65+": {
+          "n": 1036,
+          "avg_prob": 0.6897,
+          "hit_rate": 0.667
+        },
+        "fav_-1.5_40+": {
+          "n": 175,
+          "hit_rate": 0.3714
+        }
+      },
+      "first_period_ou_1_5": {
+        "mean_pred": 1.733,
+        "mean_actual": 1.742,
+        "pred_over_prob": 0.5162,
+        "actual_over_rate": 0.5201,
+        "logloss_model": 0.69437,
+        "logloss_const": 0.69234,
+        "over_55+": {
+          "n": 239,
+          "hit": 0.5397
+        },
+        "under_50+": {
+          "n": 502,
+          "hit": 0.4522
+        }
+      },
+      "btts_2plus": {
+        "pred_avg": 0.6098,
+        "actual_rate": 0.6101,
+        "logloss_model": 0.67082,
+        "logloss_const": 0.66872,
+        "yes_60+": {
+          "n": 957,
+          "hit": 0.6092
+        }
+      }
+    },
+    "PWHL": {
+      "label": "PWHL Out-of-Sample",
+      "n": 114,
+      "base_home_win_rate": 0.5965,
+      "const_logloss": 0.67441,
+      "winner_metrics": {
+        "elo_baseline": {
+          "logloss": 0.66379,
+          "brier": 0.23577,
+          "accuracy": 0.5965
+        },
+        "analytic": {
+          "logloss": 0.66138,
+          "brier": 0.2346,
+          "accuracy": 0.5877
+        },
+        "monte_carlo": {
+          "logloss": 0.66448,
+          "brier": 0.23609,
+          "accuracy": 0.5789
+        },
+        "consensus": {
+          "logloss": 0.66289,
+          "brier": 0.23533,
+          "accuracy": 0.5789
+        }
+      },
+      "calibration_bands": [
+        {
+          "band": "50-55%",
+          "n": 28,
+          "pred_fav_prob": 0.527,
+          "actual_hit": 0.5
+        },
+        {
+          "band": "55-60%",
+          "n": 30,
+          "pred_fav_prob": 0.5728,
+          "actual_hit": 0.4667
+        },
+        {
+          "band": "60-65%",
+          "n": 31,
+          "pred_fav_prob": 0.6245,
+          "actual_hit": 0.7097
+        },
+        {
+          "band": "65-70%",
+          "n": 18,
+          "pred_fav_prob": 0.6655,
+          "actual_hit": 0.5556
+        },
+        {
+          "band": "70%+",
+          "n": 7,
+          "pred_fav_prob": 0.7242,
+          "actual_hit": 0.8571
+        }
+      ],
+      "alignments": {
+        "STRONG": {
+          "n": 43,
+          "accuracy": 0.6744
+        },
+        "LEAN": {
+          "n": 36,
+          "accuracy": 0.5556
+        },
+        "TOSSUP": {
+          "n": 32,
+          "accuracy": 0.5
+        },
+        "DISCORDANT": {
+          "n": 3,
+          "accuracy": 0.3333
+        }
+      },
+      "regulation_60m": {
+        "actual_shares_h_d_a": [
+          0.4912,
+          0.2719,
+          0.2368
+        ],
+        "pred_avg_h_d_a": [
+          0.4838,
+          0.2492,
+          0.267
+        ],
+        "logloss_model": 1.03715,
+        "logloss_const": 1.04444,
+        "draw_pred_avg": 0.2492,
+        "draw_actual": 0.2719
+      },
+      "totals": {
+        "mean_pred": 4.612,
+        "mean_actual": 4.632,
+        "bias_pred_minus_act": -0.02,
+        "mae": 1.669,
+        "ou": {
+          "5.5": {
+            "pred_over_avg": 0.2808,
+            "actual_over_rate": 0.2895,
+            "logloss_model": 0.59086,
+            "logloss_const": 0.60168,
+            "over_55+": {
+              "n": 0
+            },
+            "over_60+": {
+              "n": 0
+            },
+            "under_55+": {
+              "n": 114,
+              "hit": 0.7105
+            },
+            "under_60+": {
+              "n": 113,
+              "hit": 0.7168
+            }
+          },
+          "6.5": {
+            "pred_over_avg": 0.1944,
+            "actual_over_rate": 0.2105,
+            "logloss_model": 0.50711,
+            "logloss_const": 0.51465,
+            "over_55+": {
+              "n": 0
+            },
+            "over_60+": {
+              "n": 0
+            },
+            "under_55+": {
+              "n": 114,
+              "hit": 0.7895
+            },
+            "under_60+": {
+              "n": 114,
+              "hit": 0.7895
+            }
+          }
+        }
+      },
+      "puckline": {
+        "fav_-1.5_all": {
+          "n": 114,
+          "avg_prob": 0.353,
+          "hit_rate": 0.3246
+        },
+        "dog_+1.5_all": {
+          "n": 114,
+          "avg_prob": 0.647,
+          "hit_rate": 0.6754
+        },
+        "dog_+1.5_65+": {
+          "n": 57,
+          "avg_prob": 0.698,
+          "hit_rate": 0.7544
+        },
+        "fav_-1.5_40+": {
+          "n": 27,
+          "hit_rate": 0.4815
+        }
+      },
+      "first_period_ou_1_5": {
+        "mean_pred": 1.345,
+        "mean_actual": 1.307,
+        "pred_over_prob": 0.3889,
+        "actual_over_rate": 0.386,
+        "logloss_model": 0.65827,
+        "logloss_const": 0.66691,
+        "over_55+": {
+          "n": 0
+        },
+        "under_50+": {
+          "n": 114,
+          "hit": 0.614
+        }
+      },
+      "btts_2plus": {
+        "pred_avg": 0.3945,
+        "actual_rate": 0.3947,
+        "logloss_model": 0.66117,
+        "logloss_const": 0.67082,
+        "yes_60+": {
+          "n": 0
+        }
+      }
+    }
+  },
+  "season_2026_27_oos": {
+    "label": "2026-27 Strictly Out-of-Sample",
+    "n": 1111,
+    "base_home_win_rate": 0.5131,
+    "const_logloss": 0.69281,
+    "winner_metrics": {
+      "elo_baseline": {
+        "logloss": 0.68695,
+        "brier": 0.24671,
+        "accuracy": 0.5572
+      },
+      "analytic": {
+        "logloss": 0.67478,
+        "brier": 0.24098,
+        "accuracy": 0.586
+      },
+      "monte_carlo": {
+        "logloss": 0.67513,
+        "brier": 0.24114,
+        "accuracy": 0.5833
+      },
+      "consensus": {
+        "logloss": 0.67491,
+        "brier": 0.24104,
+        "accuracy": 0.586
+      }
+    },
+    "calibration_bands": [
+      {
+        "band": "50-55%",
+        "n": 428,
+        "pred_fav_prob": 0.5243,
+        "actual_hit": 0.5491
+      },
+      {
+        "band": "55-60%",
+        "n": 348,
+        "pred_fav_prob": 0.5733,
+        "actual_hit": 0.5776
+      },
+      {
+        "band": "60-65%",
+        "n": 209,
+        "pred_fav_prob": 0.6222,
+        "actual_hit": 0.5981
+      },
+      {
+        "band": "65-70%",
+        "n": 93,
+        "pred_fav_prob": 0.6726,
+        "actual_hit": 0.6882
+      },
+      {
+        "band": "70%+",
+        "n": 33,
+        "pred_fav_prob": 0.735,
+        "actual_hit": 0.7879
+      }
+    ],
+    "alignments": {
+      "STRONG": {
+        "n": 235,
+        "accuracy": 0.6638
+      },
+      "LEAN": {
+        "n": 371,
+        "accuracy": 0.5687
+      },
+      "TOSSUP": {
+        "n": 478,
+        "accuracy": 0.5628
+      },
+      "DISCORDANT": {
+        "n": 27,
+        "accuracy": 0.5556
+      }
+    },
+    "regulation_60m": {
+      "actual_shares_h_d_a": [
+        0.3978,
+        0.2187,
+        0.3834
+      ],
+      "pred_avg_h_d_a": [
+        0.4224,
+        0.2195,
+        0.3581
+      ],
+      "logloss_model": 1.04583,
+      "logloss_const": 1.06669,
+      "draw_pred_avg": 0.2195,
+      "draw_actual": 0.2187
+    },
+    "totals": {
+      "mean_pred": 6.137,
+      "mean_actual": 6.154,
+      "bias_pred_minus_act": -0.016,
+      "mae": 1.856,
+      "ou": {
+        "5.5": {
+          "pred_over_avg": 0.5488,
+          "actual_over_rate": 0.5599,
+          "logloss_model": 0.68304,
+          "logloss_const": 0.68596,
+          "over_55+": {
+            "n": 596,
+            "hit": 0.5923
+          },
+          "over_60+": {
+            "n": 197,
+            "hit": 0.6345
+          },
+          "under_55+": {
+            "n": 61,
+            "hit": 0.5902
+          },
+          "under_60+": {
+            "n": 20,
+            "hit": 0.55
+          }
+        },
+        "6.5": {
+          "pred_over_avg": 0.4383,
+          "actual_over_rate": 0.4437,
+          "logloss_model": 0.68204,
+          "logloss_const": 0.6868,
+          "over_55+": {
+            "n": 16,
+            "hit": 0.375
+          },
+          "over_60+": {
+            "n": 1,
+            "hit": 0.0
+          },
+          "under_55+": {
+            "n": 608,
+            "hit": 0.5921
+          },
+          "under_60+": {
+            "n": 250,
+            "hit": 0.596
+          }
+        }
+      }
+    },
+    "puckline": {
+      "fav_-1.5_all": {
+        "n": 1111,
+        "avg_prob": 0.3443,
+        "hit_rate": 0.3618
+      },
+      "dog_+1.5_all": {
+        "n": 1111,
+        "avg_prob": 0.6557,
+        "hit_rate": 0.6382
+      },
+      "dog_+1.5_65+": {
+        "n": 695,
+        "avg_prob": 0.6892,
+        "hit_rate": 0.6604
+      },
+      "fav_-1.5_40+": {
+        "n": 164,
+        "hit_rate": 0.439
+      }
+    },
+    "first_period_ou_1_5": {
+      "mean_pred": 1.745,
+      "mean_actual": 1.77,
+      "pred_over_prob": 0.5197,
+      "actual_over_rate": 0.5419,
+      "logloss_model": 0.69215,
+      "logloss_const": 0.68964,
+      "over_55+": {
+        "n": 189,
+        "hit": 0.6032
+      },
+      "under_50+": {
+        "n": 266,
+        "hit": 0.4323
+      }
+    },
+    "btts_2plus": {
+      "pred_avg": 0.6245,
+      "actual_rate": 0.6346,
+      "logloss_model": 0.65406,
+      "logloss_const": 0.65648,
+      "yes_60+": {
+        "n": 840,
+        "hit": 0.6476
+      }
+    }
+  }
+}

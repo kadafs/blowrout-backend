@@ -1,0 +1,1113 @@
+"""
+Historical & Live Data Collector for USA & Canada Ice Hockey (NHL, AHL, PWHL).
+
+Sources:
+  - NHL: Official NHL Web API (api-web.nhle.com) + MoneyPuck game-by-game 5v5/PP/PK xG CSV
+  - AHL & PWHL: Official HockeyTech APIs (lscluster.hockeytech.com)
+  - Sportsbook Odds: TheOddsAPI (icehockey_nhl, icehockey_ahl, icehockey_pwhl) with daily cache
+"""
+
+from __future__ import annotations
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timedelta, timezone
+import gzip
+import io
+import json
+import os
+from pathlib import Path
+import re
+import statistics
+import sys
+import time
+from typing import Any
+import unicodedata
+
+from dotenv import load_dotenv
+import pandas as pd
+import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = BASE_DIR / "data" / "hockey"
+JSONL_PATH = DATA_DIR / "hockey_matches.jsonl.gz"
+MONEYPUCK_CACHE_PATH = DATA_DIR / "moneypuck_all_teams_2024plus.csv.gz"
+ODDS_CACHE_PATH = DATA_DIR / "odds_cache.json"
+
+NHL_WEB_BASE = "https://api-web.nhle.com/v1"
+MONEYPUCK_ALL_TEAMS_URL = "https://moneypuck.com/moneypuck/playerData/careers/gameByGame/all_teams.csv"
+HT_BASE = "https://lscluster.hockeytech.com/feed/index.php"
+ODDS_API_BASE = "https://api.the-odds-api.com/v4"
+
+HOCKEYTECH_LEAGUES: dict[str, dict[str, Any]] = {
+    "AHL": {
+        "client_code": "ahl",
+        "key": "50c2cd9b5e18e390",
+        "country": "USA/Canada",
+        "max_seasons": 2,
+    },
+    "PWHL": {
+        "client_code": "pwhl",
+        "key": "446521baf8c38984",
+        "country": "USA/Canada",
+        "max_seasons": 2,
+    },
+}
+
+ODDS_SPORT_CONFIG: list[tuple[str, str, str]] = [
+    ("NHL", "icehockey_nhl", "h2h,spreads,totals"),
+    ("AHL", "icehockey_ahl", "h2h,spreads,totals"),
+    ("PWHL", "icehockey_pwhl", "h2h,totals"),
+]
+
+PREFERRED_BOOKS = [
+    "pinnacle",
+    "onexbet",
+    "marathonbet",
+    "betonlineag",
+    "draftkings",
+    "fanduel",
+    "williamhill",
+    "coolbet",
+    "unibet_fr",
+    "betclic_fr",
+]
+
+TEAM_ALIASES = {
+    "utah hockey club": "utah mammoth",
+    "utah hc": "utah mammoth",
+    "st louis blues": "st. louis blues",
+    "montreal canadiens": "montreal canadiens",
+    "montreal victoire": "montreal victoire",
+    "w b scranton penguins": "wilkes barre scranton penguins",
+    "wb scranton penguins": "wilkes barre scranton penguins",
+}
+
+
+def normalize_team_name(name: str) -> str:
+    """Accent-fold, normalize punctuation, and resolve known franchise renames."""
+    s = unicodedata.normalize("NFKD", str(name or ""))
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    s = s.lower().strip()
+    s = re.sub(r"[^a-z0-9\s]", " ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return TEAM_ALIASES.get(s, s)
+
+
+def make_session() -> requests.Session:
+    s = requests.Session()
+    retries = Retry(
+        total=4,
+        backoff_factor=0.6,
+        status_forcelist=(429, 500, 502, 503, 504),
+        allowed_methods=("GET",),
+    )
+    adapter = HTTPAdapter(max_retries=retries, pool_connections=20, pool_maxsize=20)
+    s.mount("https://", adapter)
+    s.mount("http://", adapter)
+    s.headers.update({"User-Agent": "Mozilla/5.0 (compatible; BlowroutHockey/1.0)"})
+    return s
+
+
+def load_matches_store(path: Path = JSONL_PATH) -> list[dict[str, Any]]:
+    """Load canonical matches from hockey_matches.jsonl.gz sorted chronologically."""
+    if not path.exists():
+        return []
+    recs: list[dict[str, Any]] = []
+    with gzip.open(path, "rt", encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if line:
+                recs.append(json.loads(line))
+    recs.sort(key=lambda m: (m.get("match_date", ""), m.get("start_time_utc", ""), m.get("match_id", "")))
+    return recs
+
+
+def save_matches_store(matches: list[dict[str, Any]], path: Path = JSONL_PATH) -> None:
+    """Deduplicate by match_id and save chronologically sorted matches cleanly."""
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    by_id: dict[str, dict[str, Any]] = {}
+    for m in matches:
+        mid = str(m.get("match_id") or "")
+        if mid:
+            by_id[mid] = m
+    ordered = sorted(
+        by_id.values(),
+        key=lambda m: (m.get("match_date", ""), m.get("start_time_utc", ""), m.get("match_id", "")),
+    )
+    tmp_path = path.with_suffix(".tmp.gz")
+    with gzip.open(tmp_path, "wt", encoding="utf-8") as fh:
+        for m in ordered:
+            fh.write(json.dumps(m, separators=(",", ":"), ensure_ascii=False) + "\n")
+    tmp_path.replace(path)
+
+
+def _parse_toi_sec(toi_str: Any) -> int:
+    if toi_str is None:
+        return 0
+    if isinstance(toi_str, (int, float)):
+        return int(toi_str)
+    parts = str(toi_str).strip().split(":")
+    if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+        return int(parts[0]) * 60 + int(parts[1])
+    return 0
+
+
+def _parse_save_shots(val: Any) -> tuple[int, int]:
+    """Parse '29/31' -> (saves=29, shots_against=31)."""
+    if not val or "/" not in str(val):
+        return 0, 0
+    a, b = str(val).split("/", 1)
+    try:
+        return int(a), int(b)
+    except ValueError:
+        return 0, 0
+
+
+# ---------------------------------------------------------------------------
+# 1. MoneyPuck Game-by-Game NHL xG Cache
+# ---------------------------------------------------------------------------
+
+def load_moneypuck_xg_map(refresh: bool = False, max_age_hours: float = 12.0) -> dict[tuple[int, str], dict[str, float]]:
+    """
+    Download/cache MoneyPuck 2024+ team game-by-game xG & possession stats.
+    Returns dict keyed by (nhl_game_id: int, team_abbrev: str).
+    """
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    need_download = refresh or not MONEYPUCK_CACHE_PATH.exists()
+    if not need_download and MONEYPUCK_CACHE_PATH.exists():
+        age_hr = (time.time() - MONEYPUCK_CACHE_PATH.stat().st_mtime) / 3600.0
+        if age_hr > max_age_hours:
+            need_download = True
+
+    usecols = [
+        "team",
+        "season",
+        "gameId",
+        "situation",
+        "iceTime",
+        "xGoalsFor",
+        "xGoalsAgainst",
+        "flurryAdjustedxGoalsFor",
+        "flurryAdjustedxGoalsAgainst",
+        "scoreVenueAdjustedxGoalsFor",
+        "scoreVenueAdjustedxGoalsAgainst",
+        "shotsOnGoalFor",
+        "shotsOnGoalAgainst",
+        "highDangerShotsFor",
+        "highDangerShotsAgainst",
+        "corsiPercentage",
+        "fenwickPercentage",
+        "penaltiesFor",
+        "penaltiesAgainst",
+        "goalsFor",
+        "goalsAgainst",
+    ]
+
+    df: pd.DataFrame | None = None
+    if need_download:
+        try:
+            sess = make_session()
+            print("  Downloading MoneyPuck all_teams.csv (2024+ filter)...")
+            r = sess.get(MONEYPUCK_ALL_TEAMS_URL, timeout=45)
+            if r.status_code == 200:
+                raw_df = pd.read_csv(io.StringIO(r.text), usecols=usecols)
+                df = raw_df[raw_df["season"] >= 2024].copy()
+                df.to_csv(MONEYPUCK_CACHE_PATH, index=False, compression="gzip")
+                print(f"  Cached {len(df):,} MoneyPuck rows -> {MONEYPUCK_CACHE_PATH.name}")
+        except Exception as exc:
+            print(f"  [!] MoneyPuck download warning: {exc}")
+
+    if df is None and MONEYPUCK_CACHE_PATH.exists():
+        df = pd.read_csv(MONEYPUCK_CACHE_PATH)
+    if df is None or df.empty:
+        return {}
+
+    xg_map: dict[tuple[int, str], dict[str, float]] = {}
+    for row in df.itertuples(index=False):
+        gid = int(row.gameId)
+        tm = str(row.team).upper()
+        sit = str(row.situation)
+        entry = xg_map.setdefault((gid, tm), {})
+        if sit == "all":
+            entry["ice_time_sec"] = float(row.iceTime or 0.0)
+            entry["xg"] = float(row.xGoalsFor or 0.0)
+            entry["xga"] = float(row.xGoalsAgainst or 0.0)
+            entry["xg_flurry"] = float(row.flurryAdjustedxGoalsFor or 0.0)
+            entry["xga_flurry"] = float(row.flurryAdjustedxGoalsAgainst or 0.0)
+            entry["xg_sv_adj"] = float(row.scoreVenueAdjustedxGoalsFor or 0.0)
+            entry["xga_sv_adj"] = float(row.scoreVenueAdjustedxGoalsAgainst or 0.0)
+            entry["mp_sog"] = float(row.shotsOnGoalFor or 0.0)
+            entry["mp_soga"] = float(row.shotsOnGoalAgainst or 0.0)
+            entry["hd_shots"] = float(row.highDangerShotsFor or 0.0)
+            entry["hd_shots_against"] = float(row.highDangerShotsAgainst or 0.0)
+            entry["corsi_pct"] = float(row.corsiPercentage or 0.5) * 100.0
+            entry["fenwick_pct"] = float(row.fenwickPercentage or 0.5) * 100.0
+            entry["penalties_taken"] = float(row.penaltiesFor or 0.0)
+            entry["penalties_drawn"] = float(row.penaltiesAgainst or 0.0)
+        elif sit == "5on5":
+            entry["xg_5on5"] = float(row.xGoalsFor or 0.0)
+            entry["xga_5on5"] = float(row.xGoalsAgainst or 0.0)
+            entry["it_5on5"] = float(row.iceTime or 0.0)
+        elif sit == "5on4":
+            entry["xg_5on4"] = float(row.xGoalsFor or 0.0)
+            entry["it_5on4"] = float(row.iceTime or 0.0)
+        elif sit == "4on5":
+            entry["xga_4on5"] = float(row.xGoalsAgainst or 0.0)
+            entry["it_4on5"] = float(row.iceTime or 0.0)
+    return xg_map
+
+
+# ---------------------------------------------------------------------------
+# 2. Official NHL API Collector
+# ---------------------------------------------------------------------------
+
+def _fetch_nhl_standings_map(sess: requests.Session) -> tuple[dict[str, str], dict[str, dict[str, Any]]]:
+    r = sess.get(f"{NHL_WEB_BASE}/standings/now", timeout=15)
+    r.raise_for_status()
+    ab_to_name: dict[str, str] = {}
+    standings_info: dict[str, dict[str, Any]] = {}
+    for row in r.json().get("standings", []):
+        ab = (row.get("teamAbbrev") or {}).get("default")
+        nm = (row.get("teamName") or {}).get("default")
+        if ab and nm:
+            ab_to_name[ab] = nm
+            standings_info[ab] = {
+                "team": ab,
+                "team_name": nm,
+                "gp": row.get("gamesPlayed", 0),
+                "pts": row.get("points", 0),
+                "point_pct": row.get("pointPctg", 0.5),
+                "rw": row.get("regulationWins", 0),
+                "gf": row.get("goalFor", 0),
+                "ga": row.get("goalAgainst", 0),
+            }
+    return ab_to_name, standings_info
+
+
+def _fetch_nhl_single_game_detail(
+    sess: requests.Session,
+    gid: int,
+    shell: dict[str, Any],
+    ab_to_name: dict[str, str],
+    xg_map: dict[tuple[int, str], dict[str, float]],
+) -> dict[str, Any] | None:
+    try:
+        rl = sess.get(f"{NHL_WEB_BASE}/gamecenter/{gid}/landing", timeout=12)
+        rb = sess.get(f"{NHL_WEB_BASE}/gamecenter/{gid}/boxscore", timeout=12)
+        if rl.status_code != 200 or rb.status_code != 200:
+            return None
+        land = rl.json()
+        box = rb.json()
+    except Exception:
+        return None
+
+    h_obj = land.get("homeTeam") or {}
+    a_obj = land.get("awayTeam") or {}
+    h_ab = h_obj.get("abbrev") or shell["home_ab"]
+    a_ab = a_obj.get("abbrev") or shell["away_ab"]
+    h_name = ab_to_name.get(h_ab) or (
+        f"{(h_obj.get('placeName') or {}).get('default', '')} {(h_obj.get('commonName') or {}).get('default', '')}".strip()
+        or h_ab
+    )
+    a_name = ab_to_name.get(a_ab) or (
+        f"{(a_obj.get('placeName') or {}).get('default', '')} {(a_obj.get('commonName') or {}).get('default', '')}".strip()
+        or a_ab
+    )
+
+    p_home = {1: 0, 2: 0, 3: 0, "OT": 0}
+    p_away = {1: 0, 2: 0, 3: 0, "OT": 0}
+    # Count regulation + OT power-play goals from landing scoring feed
+    pp_goals_h = 0
+    pp_goals_a = 0
+    for per in (land.get("summary") or {}).get("scoring", []):
+        pd_ = per.get("periodDescriptor") or {}
+        ptype = pd_.get("periodType", "REG")
+        pnum = pd_.get("number", 0)
+        for gl in per.get("goals", []):
+            tab = (gl.get("teamAbbrev") or {}).get("default")
+            strength = str(gl.get("strength") or "").lower()
+            if tab == h_ab:
+                if ptype == "REG" and pnum in (1, 2, 3):
+                    p_home[pnum] += 1
+                elif ptype == "OT":
+                    p_home["OT"] += 1
+                if strength == "pp" and ptype in ("REG", "OT"):
+                    pp_goals_h += 1
+            elif tab == a_ab:
+                if ptype == "REG" and pnum in (1, 2, 3):
+                    p_away[pnum] += 1
+                elif ptype == "OT":
+                    p_away["OT"] += 1
+                if strength == "pp" and ptype in ("REG", "OT"):
+                    pp_goals_a += 1
+
+    outcome = (box.get("gameOutcome") or {}).get("lastPeriodType") or shell.get("outcome_type") or "REG"
+    reg_h = p_home[1] + p_home[2] + p_home[3]
+    reg_a = p_away[1] + p_away[2] + p_away[3]
+    final_h = h_obj.get("score")
+    final_a = a_obj.get("score")
+    if final_h is None or final_a is None:
+        return None
+
+    # Goalies from boxscore playerByGameStats
+    def _extract_starter(side_key: str) -> dict[str, Any]:
+        goalies = ((box.get("playerByGameStats") or {}).get(side_key) or {}).get("goalies") or []
+        if not goalies:
+            return {}
+        starter = next((g for g in goalies if g.get("starter")), None)
+        if not starter:
+            starter = max(goalies, key=lambda g: _parse_toi_sec(g.get("toi")))
+        sv, sa = _parse_save_shots(starter.get("saveShotsAgainst"))
+        ga = starter.get("goalsAgainst")
+        if ga is None and sa >= sv:
+            ga = sa - sv
+        return {
+            "starter_goalie_id": str(starter.get("playerId") or ""),
+            "starter_goalie_name": ((starter.get("name") or {}).get("default") or "").strip(),
+            "starter_sa": int(sa),
+            "starter_ga": int(ga or 0),
+            "starter_toi_sec": _parse_toi_sec(starter.get("toi")),
+        }
+
+    h_gl = _extract_starter("homeTeam")
+    a_gl = _extract_starter("awayTeam")
+    h_mp = xg_map.get((gid, h_ab), {})
+    a_mp = xg_map.get((gid, a_ab), {})
+
+    season_int = int(shell["season"][:4])
+    season_fmt = f"{season_int}-{str(season_int + 1)[-2:]}"
+
+    return {
+        "match_id": f"nhl_{gid}",
+        "source_id": str(gid),
+        "league": "NHL",
+        "country": "USA/Canada",
+        "season": season_fmt,
+        "game_type": "PO" if shell["game_type"] == 3 else "REG",
+        "match_date": shell["match_date"],
+        "start_time_utc": shell["start_time_utc"],
+        "status": "FINAL",
+        "outcome_type": outcome,
+        "home": {
+            "team": h_ab,
+            "team_name": h_name,
+            "final_goals": int(final_h),
+            "reg_goals": int(reg_h),
+            "p1_goals": int(p_home[1]),
+            "p2_goals": int(p_home[2]),
+            "p3_goals": int(p_home[3]),
+            "ot_goals": int(p_home["OT"]),
+            "sog": int(h_obj.get("sog") or h_mp.get("mp_sog") or 0),
+            "pp_goals": pp_goals_h,
+            "pp_opps": int(round(h_mp.get("penalties_drawn") or 0)),
+            **h_mp,
+            **h_gl,
+        },
+        "away": {
+            "team": a_ab,
+            "team_name": a_name,
+            "final_goals": int(final_a),
+            "reg_goals": int(reg_a),
+            "p1_goals": int(p_away[1]),
+            "p2_goals": int(p_away[2]),
+            "p3_goals": int(p_away[3]),
+            "ot_goals": int(p_away["OT"]),
+            "sog": int(a_obj.get("sog") or a_mp.get("mp_sog") or 0),
+            "pp_goals": pp_goals_a,
+            "pp_opps": int(round(a_mp.get("penalties_drawn") or 0)),
+            **a_mp,
+            **a_gl,
+        },
+    }
+
+
+def _extract_upcoming_nhl_starter_hint(land: dict[str, Any], side_key: str) -> dict[str, Any]:
+    """Extract projected/leader goalie from NHL landing matchup block if published."""
+    comp = (land.get("matchup") or {}).get("goalieComparison") or {}
+    side = comp.get(side_key) or {}
+    leaders = side.get("leaders") or []
+    if not leaders:
+        return {}
+    # Prefer goalie with most gamesPlayed or highest savePctg among active leaders
+    best = max(leaders, key=lambda l: (l.get("gamesPlayed", 0), l.get("savePctg", 0.0)))
+    nm = (best.get("name") or {}).get("default")
+    if not nm and (best.get("firstName") or best.get("lastName")):
+        nm = f"{(best.get('firstName') or {}).get('default', '')[:1]}. {(best.get('lastName') or {}).get('default', '')}".strip(". ")
+    return {
+        "starter_goalie_id": str(best.get("playerId") or ""),
+        "starter_goalie_name": nm or "",
+        "nhl_api_save_pct": best.get("savePctg"),
+        "nhl_api_gaa": best.get("gaa"),
+    }
+
+
+def collect_nhl(
+    existing_ids: set[str],
+    seasons: list[str] | None = None,
+    days_ahead: int = 3,
+    refresh_mp: bool = False,
+    store_ref: list[dict[str, Any]] | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, str]]:
+    """Sync NHL completed games incrementally + return upcoming NHL fixtures."""
+    if seasons is None:
+        seasons = ["20242025", "20252026", "20262027"]
+
+    sess = make_session()
+    ab_to_name, _ = _fetch_nhl_standings_map(sess)
+    xg_map = load_moneypuck_xg_map(refresh=refresh_mp)
+
+    today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    max_fut_utc = (datetime.now(timezone.utc) + timedelta(days=days_ahead)).strftime("%Y-%m-%d")
+
+    shells: dict[int, dict[str, Any]] = {}
+    for abbrev in sorted(ab_to_name.keys()):
+        for seas in seasons:
+            try:
+                r = sess.get(f"{NHL_WEB_BASE}/club-schedule-season/{abbrev}/{seas}", timeout=12)
+                if r.status_code != 200:
+                    continue
+                for g in r.json().get("games", []):
+                    gt = g.get("gameType")
+                    if gt not in (2, 3):
+                        continue
+                    gid = int(g["id"])
+                    if gid in shells:
+                        continue
+                    shells[gid] = {
+                        "gid": gid,
+                        "season": seas,
+                        "game_type": gt,
+                        "match_date": g.get("gameDate", ""),
+                        "start_time_utc": g.get("startTimeUTC", ""),
+                        "game_state": g.get("gameState", ""),
+                        "home_ab": (g.get("homeTeam") or {}).get("abbrev", ""),
+                        "away_ab": (g.get("awayTeam") or {}).get("abbrev", ""),
+                        "outcome_type": (g.get("gameOutcome") or {}).get("lastPeriodType", "REG"),
+                    }
+            except Exception:
+                continue
+
+    missing_finals = [
+        sh for gid, sh in shells.items()
+        if sh["game_state"] in ("OFF", "FINAL") and f"nhl_{gid}" not in existing_ids
+    ]
+    missing_finals.sort(key=lambda s: (s["match_date"], s["gid"]))
+
+    new_records: list[dict[str, Any]] = []
+    if missing_finals:
+        print(f"  NHL: fetching {len(missing_finals)} newly completed game details...", flush=True)
+        with ThreadPoolExecutor(max_workers=16) as pool:
+            futs = {
+                pool.submit(_fetch_nhl_single_game_detail, sess, sh["gid"], sh, ab_to_name, xg_map): sh["gid"]
+                for sh in missing_finals
+            }
+            done_n = 0
+            for fut in as_completed(futs):
+                rec = fut.result()
+                if rec:
+                    new_records.append(rec)
+                done_n += 1
+                if done_n % 400 == 0:
+                    print(f"    ...NHL cached {done_n}/{len(missing_finals)}", flush=True)
+                    if store_ref is not None and new_records:
+                        save_matches_store(store_ref + new_records)
+
+    # Upcoming NHL games in window
+    upcoming: list[dict[str, Any]] = []
+    fut_shells = [
+        sh for sh in shells.values()
+        if sh["game_state"] in ("FUT", "PRE", "CRIT")
+        and today_utc <= sh["match_date"] <= max_fut_utc
+    ]
+    fut_shells.sort(key=lambda s: (s["start_time_utc"], s["gid"]))
+
+    for sh in fut_shells:
+        gid = sh["gid"]
+        h_hint, a_hint = {}, {}
+        try:
+            rl = sess.get(f"{NHL_WEB_BASE}/gamecenter/{gid}/landing", timeout=10)
+            if rl.status_code == 200:
+                lj = rl.json()
+                h_hint = _extract_upcoming_nhl_starter_hint(lj, "homeTeam")
+                a_hint = _extract_upcoming_nhl_starter_hint(lj, "awayTeam")
+        except Exception:
+            pass
+        h_ab, a_ab = sh["home_ab"], sh["away_ab"]
+        upcoming.append({
+            "match_id": f"nhl_{gid}",
+            "league": "NHL",
+            "country": "USA/Canada",
+            "game_type": "PO" if sh["game_type"] == 3 else "REG",
+            "match_date": sh["match_date"],
+            "start_time_utc": sh["start_time_utc"],
+            "status": sh["game_state"],
+            "home_team": h_ab,
+            "home_name": ab_to_name.get(h_ab, h_ab),
+            "away_team": a_ab,
+            "away_name": ab_to_name.get(a_ab, a_ab),
+            "home_goalie_hint": h_hint,
+            "away_goalie_hint": a_hint,
+        })
+
+    return new_records, upcoming, ab_to_name
+
+
+# ---------------------------------------------------------------------------
+# 3. HockeyTech Collector (AHL & PWHL)
+# ---------------------------------------------------------------------------
+
+def _safe_ht_int(v: Any) -> int:
+    try:
+        return int(v or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _fetch_ht_game_detail(
+    sess: requests.Session,
+    league_name: str,
+    client_code: str,
+    api_key: str,
+    season_label: str,
+    game_type: str,
+    row: dict[str, Any],
+    team_id_to_info: dict[str, dict[str, str]],
+) -> dict[str, Any] | None:
+    gid = row.get("game_id") or row.get("id")
+    if not gid:
+        return None
+    try:
+        url = (
+            f"{HT_BASE}?feed=gc&tab=gamesummary&game_id={gid}&fmt=json"
+            f"&key={api_key}&client_code={client_code}"
+        )
+        r = sess.get(url, timeout=12)
+        if r.status_code != 200:
+            return None
+        gsum = (r.json().get("GC") or {}).get("Gamesummary") or {}
+    except Exception:
+        return None
+
+    meta = gsum.get("meta") or {}
+    h_meta = gsum.get("home") or {}
+    v_meta = gsum.get("visitor") or {}
+    hid = str(h_meta.get("id") or row.get("home_team") or "")
+    aid = str(v_meta.get("id") or row.get("visiting_team") or "")
+    h_info = team_id_to_info.get(hid, {})
+    a_info = team_id_to_info.get(aid, {})
+
+    h_name = h_meta.get("name") or h_info.get("name") or row.get("home_team_name") or hid
+    a_name = v_meta.get("name") or a_info.get("name") or row.get("visiting_team_name") or aid
+    h_code = h_meta.get("code") or h_info.get("code") or h_name
+    a_code = v_meta.get("code") or a_info.get("code") or a_name
+
+    gbp = gsum.get("goalsByPeriod") or {}
+    hg_per = gbp.get("home") or {}
+    vg_per = gbp.get("visitor") or {}
+    p1_h, p2_h, p3_h = _safe_ht_int(hg_per.get("1")), _safe_ht_int(hg_per.get("2")), _safe_ht_int(hg_per.get("3"))
+    p1_a, p2_a, p3_a = _safe_ht_int(vg_per.get("1")), _safe_ht_int(vg_per.get("2")), _safe_ht_int(vg_per.get("3"))
+    ot_h, ot_a = _safe_ht_int(hg_per.get("4")), _safe_ht_int(vg_per.get("4"))
+
+    reg_h = p1_h + p2_h + p3_h
+    reg_a = p1_a + p2_a + p3_a
+    tot_goals = gsum.get("totalGoals") or {}
+    final_h = _safe_ht_int(tot_goals.get("home") if tot_goals.get("home") is not None else meta.get("home_goal_count"))
+    final_a = _safe_ht_int(tot_goals.get("visitor") if tot_goals.get("visitor") is not None else meta.get("visiting_goal_count"))
+
+    is_so = str(meta.get("shootout")) == "1" or "SO" in str(row.get("game_status", ""))
+    is_ot = str(row.get("overtime")) == "1" or ot_h > 0 or ot_a > 0 or "OT" in str(row.get("game_status", ""))
+    outcome_type = "SO" if is_so else ("OT" if is_ot else "REG")
+
+    tot_shots = gsum.get("totalShots") or {}
+    pp_goals = gsum.get("powerPlayGoals") or {}
+    pp_cnt = gsum.get("powerPlayCount") or {}
+
+    def _ht_starter(lineup_key: str) -> dict[str, Any]:
+        goalies = ((gsum.get(lineup_key) or {}).get("goalies") or []) if isinstance(gsum.get(lineup_key), dict) else []
+        if not goalies:
+            return {}
+        starter = next((g for g in goalies if str(g.get("start")) == "1"), None)
+        if not starter:
+            starter = max(goalies, key=lambda g: _safe_ht_int(g.get("seconds")))
+        fn = str(starter.get("first_name") or "").strip()
+        ln = str(starter.get("last_name") or "").strip()
+        gname = f"{fn[:1]}. {ln}".strip(". ") if fn else ln
+        return {
+            "starter_goalie_id": str(starter.get("player_id") or starter.get("person_id") or ""),
+            "starter_goalie_name": gname,
+            "starter_sa": _safe_ht_int(starter.get("shots_against")),
+            "starter_ga": _safe_ht_int(starter.get("goals_against")),
+            "starter_toi_sec": _safe_ht_int(starter.get("seconds")),
+        }
+
+    m_date = str(meta.get("date_played") or row.get("date_played") or "")[:10]
+    iso_start = str(gsum.get("game_date_iso_8601") or row.get("GameDateISO8601") or "")
+    start_utc = iso_start
+    if iso_start:
+        try:
+            dt = datetime.fromisoformat(iso_start)
+            start_utc = dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        except Exception:
+            pass
+
+    return {
+        "match_id": f"{client_code}_{gid}",
+        "source_id": str(gid),
+        "league": league_name,
+        "country": "USA/Canada",
+        "season": season_label,
+        "game_type": game_type,
+        "match_date": m_date,
+        "start_time_utc": start_utc,
+        "status": "FINAL",
+        "outcome_type": outcome_type,
+        "home": {
+            "team": h_name,
+            "team_code": h_code,
+            "team_name": h_name,
+            "final_goals": final_h,
+            "reg_goals": reg_h,
+            "p1_goals": p1_h,
+            "p2_goals": p2_h,
+            "p3_goals": p3_h,
+            "ot_goals": ot_h,
+            "sog": _safe_ht_int(tot_shots.get("home")),
+            "pp_goals": _safe_ht_int(pp_goals.get("home")),
+            "pp_opps": _safe_ht_int(pp_cnt.get("home")),
+            **_ht_starter("home_team_lineup"),
+        },
+        "away": {
+            "team": a_name,
+            "team_code": a_code,
+            "team_name": a_name,
+            "final_goals": final_a,
+            "reg_goals": reg_a,
+            "p1_goals": p1_a,
+            "p2_goals": p2_a,
+            "p3_goals": p3_a,
+            "ot_goals": ot_a,
+            "sog": _safe_ht_int(tot_shots.get("visitor")),
+            "pp_goals": _safe_ht_int(pp_goals.get("visitor")),
+            "pp_opps": _safe_ht_int(pp_cnt.get("visitor")),
+            **_ht_starter("visitor_team_lineup"),
+        },
+    }
+
+
+def collect_hockeytech_league(
+    league_name: str,
+    cfg: dict[str, Any],
+    existing_ids: set[str],
+    days_ahead: int = 3,
+    recent_only: bool = False,
+    store_ref: list[dict[str, Any]] | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Sync completed & upcoming games for a HockeyTech league (AHL or PWHL)."""
+    sess = make_session()
+    code = cfg["client_code"]
+    api_key = cfg["key"]
+
+    r_seas = sess.get(f"{HT_BASE}?feed=modulekit&view=seasons&fmt=json&key={api_key}&client_code={code}", timeout=12)
+    r_seas.raise_for_status()
+    all_seasons = (r_seas.json().get("SiteKit") or {}).get("Seasons") or []
+    # Filter regular + playoff seasons (exclude preseason / all-star exhibitions)
+    valid_seasons = [
+        s for s in all_seasons
+        if "pre" not in str(s.get("season_name", "")).lower()
+        and "all-star" not in str(s.get("season_name", "")).lower()
+    ]
+    reg_seasons = [s for s in valid_seasons if "regular" in str(s.get("season_name", "")).lower()]
+    po_seasons = [s for s in valid_seasons if "playoff" in str(s.get("season_name", "")).lower()]
+    selected = reg_seasons[: (1 if recent_only else cfg["max_seasons"])] + po_seasons[: (0 if recent_only else 1)]
+
+    today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    max_fut_utc = (datetime.now(timezone.utc) + timedelta(days=days_ahead)).strftime("%Y-%m-%d")
+
+    to_fetch: list[tuple[str, str, dict[str, Any], dict[str, dict[str, str]]]] = []
+    upcoming: list[dict[str, Any]] = []
+    seen_sched_ids: set[str] = set()
+
+    for s_obj in selected:
+        sid = str(s_obj["season_id"])
+        sname = str(s_obj["season_name"])
+        gtype = "PO" if "playoff" in sname.lower() else "REG"
+
+        rt = sess.get(
+            f"{HT_BASE}?feed=modulekit&view=teamsbyseason&season_id={sid}&fmt=json&key={api_key}&client_code={code}",
+            timeout=12,
+        )
+        team_map: dict[str, dict[str, str]] = {}
+        if rt.status_code == 200:
+            for tm in ((rt.json().get("SiteKit") or {}).get("Teamsbyseason") or []):
+                tid = str(tm.get("id") or "")
+                if tid:
+                    team_map[tid] = {"name": tm.get("name", ""), "code": tm.get("code", "")}
+
+        rs = sess.get(
+            f"{HT_BASE}?feed=modulekit&view=schedule&season_id={sid}&fmt=json&key={api_key}&client_code={code}",
+            timeout=15,
+        )
+        if rs.status_code != 200:
+            continue
+        sched = (rs.json().get("SiteKit") or {}).get("Schedule") or []
+        for row in sched:
+            gid = str(row.get("game_id") or row.get("id") or "")
+            if not gid or gid in seen_sched_ids:
+                continue
+            seen_sched_ids.add(gid)
+            mid = f"{code}_{gid}"
+            if str(row.get("final")) == "1":
+                if mid not in existing_ids:
+                    to_fetch.append((sname, gtype, row, team_map))
+            else:
+                m_date = str(row.get("date_played") or "")[:10]
+                if not m_date or m_date < today_utc or m_date > max_fut_utc:
+                    continue
+                if str(row.get("status")) in ("2", "3", "4"):  # live/postponed/final check
+                    continue
+                hid = str(row.get("home_team") or "")
+                aid = str(row.get("visiting_team") or "")
+                h_name = row.get("home_team_name") or (team_map.get(hid) or {}).get("name") or hid
+                a_name = row.get("visiting_team_name") or (team_map.get(aid) or {}).get("name") or aid
+                iso_start = str(row.get("GameDateISO8601") or "")
+                start_utc = iso_start
+                if iso_start:
+                    try:
+                        start_utc = datetime.fromisoformat(iso_start).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                    except Exception:
+                        pass
+                upcoming.append({
+                    "match_id": mid,
+                    "league": league_name,
+                    "country": cfg["country"],
+                    "game_type": gtype,
+                    "match_date": m_date,
+                    "start_time_utc": start_utc,
+                    "status": "FUT",
+                    "home_team": h_name,
+                    "home_name": h_name,
+                    "away_team": a_name,
+                    "away_name": a_name,
+                })
+
+    new_records: list[dict[str, Any]] = []
+    if to_fetch:
+        print(f"  {league_name}: fetching {len(to_fetch)} newly completed boxscores...", flush=True)
+        with ThreadPoolExecutor(max_workers=16) as pool:
+            futs = [
+                pool.submit(_fetch_ht_game_detail, sess, league_name, code, api_key, sn, gt, rw, tm)
+                for sn, gt, rw, tm in to_fetch
+            ]
+            done_ht = 0
+            for fut in as_completed(futs):
+                rec = fut.result()
+                if rec:
+                    new_records.append(rec)
+                done_ht += 1
+                if done_ht % 400 == 0:
+                    print(f"    ...{league_name} cached {done_ht}/{len(to_fetch)}", flush=True)
+                    if store_ref is not None and new_records:
+                        save_matches_store(store_ref + new_records)
+
+    upcoming.sort(key=lambda u: (u["start_time_utc"], u["match_id"]))
+    return new_records, upcoming
+
+
+# ---------------------------------------------------------------------------
+# 4. Sportsbook Odds Collector (Credit-Conserving TheOddsAPI Client)
+# ---------------------------------------------------------------------------
+
+def _extract_book_consensus(event: dict[str, Any]) -> dict[str, Any]:
+    books = event.get("bookmakers") or []
+    home_team = event.get("home_team", "")
+    away_team = event.get("away_team", "")
+
+    def _prio(b: dict[str, Any]) -> int:
+        k = b.get("key", "")
+        return PREFERRED_BOOKS.index(k) if k in PREFERRED_BOOKS else 999
+
+    books_sorted = sorted(books, key=_prio)
+    h2h_2way: list[tuple[str, float, float]] = []
+    h2h_3way: list[tuple[str, float, float, float]] = []
+    spreads_by_pts: dict[float, list[tuple[float, float]]] = {}
+    totals_by_pts: dict[float, list[tuple[float, float]]] = {}
+
+    for b in books_sorted:
+        bkey = b.get("key", "")
+        for m in b.get("markets", []):
+            mk = m.get("key")
+            outs = m.get("outcomes") or []
+            if mk == "h2h":
+                oh = next((o.get("price") for o in outs if o.get("name") == home_team), None)
+                oa = next((o.get("price") for o in outs if o.get("name") == away_team), None)
+                od = next((o.get("price") for o in outs if str(o.get("name", "")).lower() in ("draw", "tie")), None)
+                if len(outs) == 2 and oh and oa:
+                    h2h_2way.append((bkey, float(oh), float(oa)))
+                elif len(outs) == 3 and oh and oa and od:
+                    h2h_3way.append((bkey, float(oh), float(od), float(oa)))
+            elif mk == "spreads":
+                ho = next((o for o in outs if o.get("name") == home_team and o.get("point") is not None), None)
+                ao = next((o for o in outs if o.get("name") == away_team and o.get("point") is not None), None)
+                if ho and ao:
+                    pt = float(ho["point"])
+                    spreads_by_pts.setdefault(pt, []).append((float(ho["price"]), float(ao["price"])))
+            elif mk == "totals":
+                oo = next((o for o in outs if o.get("name") == "Over" and o.get("point") is not None), None)
+                ou = next((o for o in outs if o.get("name") == "Under" and o.get("point") is not None), None)
+                if oo and ou:
+                    pt = float(oo["point"])
+                    totals_by_pts.setdefault(pt, []).append((float(oo["price"]), float(ou["price"])))
+
+    res: dict[str, Any] = {
+        "bookmaker": h2h_2way[0][0] if h2h_2way else (h2h_3way[0][0] if h2h_3way else None),
+        "ml_home_odd": None,
+        "ml_away_odd": None,
+        "ml_bookmaker": None,
+        "reg_home_odd": None,
+        "reg_draw_odd": None,
+        "reg_away_odd": None,
+        "reg_bookmaker": None,
+        "total_line": None,
+        "total_over_odd": None,
+        "total_under_odd": None,
+        "puckline_home": None,
+        "puckline_home_odd": None,
+        "puckline_away_odd": None,
+    }
+
+    if h2h_2way:
+        pin = next((x for x in h2h_2way if x[0] == "pinnacle"), None)
+        res["ml_bookmaker"] = pin[0] if pin else h2h_2way[0][0]
+        res["ml_home_odd"] = round(pin[1] if pin else statistics.median(x[1] for x in h2h_2way), 3)
+        res["ml_away_odd"] = round(pin[2] if pin else statistics.median(x[2] for x in h2h_2way), 3)
+
+    if h2h_3way:
+        res["reg_bookmaker"] = h2h_3way[0][0]
+        res["reg_home_odd"] = round(statistics.median(x[1] for x in h2h_3way), 3)
+        res["reg_draw_odd"] = round(statistics.median(x[2] for x in h2h_3way), 3)
+        res["reg_away_odd"] = round(statistics.median(x[3] for x in h2h_3way), 3)
+
+    if totals_by_pts:
+        # Pick line closest to even odds across books
+        best_tot_pt = min(
+            totals_by_pts.keys(),
+            key=lambda pt: (
+                -len(totals_by_pts[pt]),
+                abs(statistics.median(x[0] for x in totals_by_pts[pt]) - statistics.median(x[1] for x in totals_by_pts[pt])),
+            ),
+        )
+        pairs = totals_by_pts[best_tot_pt]
+        res["total_line"] = best_tot_pt
+        res["total_over_odd"] = round(statistics.median(p[0] for p in pairs), 3)
+        res["total_under_odd"] = round(statistics.median(p[1] for p in pairs), 3)
+
+    if spreads_by_pts:
+        # Prefer -1.5 / +1.5 standard puckline if offered
+        pref_pt = -1.5 if -1.5 in spreads_by_pts else (1.5 if 1.5 in spreads_by_pts else min(spreads_by_pts.keys(), key=abs))
+        pairs = spreads_by_pts[pref_pt]
+        res["puckline_home"] = pref_pt
+        res["puckline_home_odd"] = round(statistics.median(p[0] for p in pairs), 3)
+        res["puckline_away_odd"] = round(statistics.median(p[1] for p in pairs), 3)
+
+    return res
+
+
+def _build_odds_index(events: list[dict[str, Any]]) -> dict[tuple[str, str, str], list[dict[str, Any]]]:
+    idx: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    for item in events:
+        key = (item["league"], item["norm_home"], item["norm_away"])
+        idx.setdefault(key, []).append(item["odds"])
+    return idx
+
+
+def match_odds_to_fixture(
+    odds_index: dict[tuple[str, str, str], list[dict[str, Any]]],
+    league: str,
+    home_name: str,
+    away_name: str,
+    start_time_utc: str,
+    match_date: str,
+) -> dict[str, Any] | None:
+    """Match an OddsAPI event only when commence_time is within 18h of the fixture tip/puck drop."""
+    cands = odds_index.get((league, normalize_team_name(home_name), normalize_team_name(away_name)))
+    if not cands:
+        return None
+    target_ts = None
+    if start_time_utc:
+        try:
+            target_ts = datetime.fromisoformat(start_time_utc.replace("Z", "+00:00")).timestamp()
+        except Exception:
+            target_ts = None
+
+    for o in cands:
+        ct = o.get("commence_time")
+        if target_ts is not None and ct:
+            try:
+                ots = datetime.fromisoformat(str(ct).replace("Z", "+00:00")).timestamp()
+                if abs(ots - target_ts) <= 18 * 3600:
+                    return o
+            except Exception:
+                pass
+        elif ct and match_date and str(ct)[:10] == match_date:
+            return o
+    return None
+
+
+def fetch_upcoming_odds(
+    refresh: bool = False,
+    skip_odds: bool = False,
+    max_age_hours: float = 3.0,
+) -> dict[tuple[str, str, str], list[dict[str, Any]]]:
+    """
+    Fetch upcoming NHL/AHL/PWHL odds from TheOddsAPI with disk cache to conserve monthly quota.
+    Keys returned: (league, norm_home_name, norm_away_name) -> list of timestamped odds dicts.
+    """
+    load_dotenv(BASE_DIR / ".env")
+    api_key = os.getenv("ODDS_API_KEY", "").strip()
+
+    if not refresh and ODDS_CACHE_PATH.exists():
+        age_hr = (time.time() - ODDS_CACHE_PATH.stat().st_mtime) / 3600.0
+        if skip_odds or age_hr <= max_age_hours:
+            cached = json.loads(ODDS_CACHE_PATH.read_text(encoding="utf-8"))
+            return _build_odds_index(cached.get("events", []))
+
+    if skip_odds or not api_key:
+        return {}
+
+    sess = make_session()
+    cached_events: list[dict[str, Any]] = []
+
+    for league_name, sport_key, markets in ODDS_SPORT_CONFIG:
+        try:
+            # 0-credit check to see if active odds events exist
+            r_ev = sess.get(f"{ODDS_API_BASE}/sports/{sport_key}/events", params={"apiKey": api_key}, timeout=10)
+            if r_ev.status_code != 200 or not r_ev.json():
+                continue
+
+            req_markets = markets
+            ro = sess.get(
+                f"{ODDS_API_BASE}/sports/{sport_key}/odds",
+                params={
+                    "apiKey": api_key,
+                    "regions": "eu",
+                    "markets": req_markets,
+                    "oddsFormat": "decimal",
+                },
+                timeout=12,
+            )
+            if ro.status_code == 422 and "spreads" in req_markets:
+                ro = sess.get(
+                    f"{ODDS_API_BASE}/sports/{sport_key}/odds",
+                    params={
+                        "apiKey": api_key,
+                        "regions": "eu",
+                        "markets": "h2h,totals",
+                        "oddsFormat": "decimal",
+                    },
+                    timeout=12,
+                )
+            if ro.status_code != 200:
+                print(f"  [!] OddsAPI {sport_key} HTTP {ro.status_code}")
+                continue
+            rem = ro.headers.get("x-requests-remaining", "?")
+            evs = ro.json() or []
+            print(f"  OddsAPI {league_name}: {len(evs)} events fetched (rem={rem})")
+            for ev in evs:
+                nh = normalize_team_name(ev.get("home_team", ""))
+                na = normalize_team_name(ev.get("away_team", ""))
+                parsed = _extract_book_consensus(ev)
+                parsed["commence_time"] = ev.get("commence_time")
+                cached_events.append({
+                    "league": league_name,
+                    "norm_home": nh,
+                    "norm_away": na,
+                    "home_team": ev.get("home_team"),
+                    "away_team": ev.get("away_team"),
+                    "odds": parsed,
+                })
+        except Exception as exc:
+            print(f"  [!] OddsAPI {league_name} warning: {exc}")
+
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    ODDS_CACHE_PATH.write_text(
+        json.dumps({"fetched_at_utc": datetime.now(timezone.utc).isoformat(), "events": cached_events}, indent=2),
+        encoding="utf-8",
+    )
+    return _build_odds_index(cached_events)
+
+
+def sync_all_leagues(
+    daily_only: bool = False,
+    days_ahead: int = 3,
+    refresh_mp: bool = False,
+    skip_odds: bool = False,
+    refresh_odds: bool = False,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[tuple[str, str, str], dict[str, Any]]]:
+    """Incremental sync across NHL, AHL, PWHL; returns (all_matches, upcoming_fixtures, odds_map)."""
+    existing = load_matches_store()
+    existing_ids = {m["match_id"] for m in existing}
+
+    nhl_seasons = ["20262027"] if daily_only and any(m.get("league") == "NHL" for m in existing) else None
+    new_nhl, up_nhl, _ = collect_nhl(
+        existing_ids,
+        seasons=nhl_seasons,
+        days_ahead=days_ahead,
+        refresh_mp=refresh_mp,
+        store_ref=existing,
+    )
+
+    all_matches = existing + new_nhl
+    existing_ids.update(m["match_id"] for m in new_nhl)
+
+    up_all = list(up_nhl)
+    for lg_name, cfg in HOCKEYTECH_LEAGUES.items():
+        has_hist = any(m.get("league") == lg_name for m in existing)
+        new_ht, up_ht = collect_hockeytech_league(
+            lg_name,
+            cfg,
+            existing_ids,
+            days_ahead=days_ahead,
+            recent_only=(daily_only and has_hist),
+            store_ref=all_matches,
+        )
+        all_matches.extend(new_ht)
+        existing_ids.update(m["match_id"] for m in new_ht)
+        up_all.extend(up_ht)
+
+    if new_nhl or len(all_matches) != len(existing):
+        save_matches_store(all_matches)
+    all_matches = load_matches_store()
+
+    odds_map = fetch_upcoming_odds(refresh=refresh_odds, skip_odds=skip_odds)
+    up_all.sort(key=lambda u: (u.get("start_time_utc", ""), u.get("league", ""), u.get("match_id", "")))
+    return all_matches, up_all, odds_map
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Sync USA & Canada Ice Hockey match archive & odds")
+    parser.add_argument("--daily", action="store_true", help="Only query current season if history already exists")
+    parser.add_argument("--days-ahead", type=int, default=3, help="Upcoming schedule window in days")
+    parser.add_argument("--refresh-mp", action="store_true", help="Force re-download of MoneyPuck CSV")
+    parser.add_argument("--skip-odds", action="store_true", help="Skip live OddsAPI call")
+    parser.add_argument("--refresh-odds", action="store_true", help="Force fresh OddsAPI fetch")
+    args = parser.parse_args()
+
+    matches, upcoming, odds = sync_all_leagues(
+        daily_only=args.daily,
+        days_ahead=args.days_ahead,
+        refresh_mp=args.refresh_mp,
+        skip_odds=args.skip_odds,
+        refresh_odds=args.refresh_odds,
+    )
+    by_lg: dict[str, int] = {}
+    for m in matches:
+        by_lg[m["league"]] = by_lg.get(m["league"], 0) + 1
+    print(f"Hockey Archive synced: {len(matches):,} completed games -> {by_lg}")
+    print(f"Upcoming fixtures ({args.days_ahead}d): {len(upcoming)} | Odds matched keys: {len(odds)}")
+
+
+if __name__ == "__main__":
+    main()

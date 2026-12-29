@@ -351,6 +351,23 @@ def build_daily_predictions(
         for side in ("home", "away")
         if c["team_totals_ou"]["incl_ot"][side]["3.5"]["under"] >= 0.70
     ]
+    tt_reg_o25_65_evals = [
+        (c["actual"][f"reg_{side}"] > 2.5)
+        for c in eval_rec
+        for side in ("home", "away")
+        if c["team_totals_ou"]["reg_60m"][side]["2.5"]["over"] >= 0.65
+    ]
+    tt_reg_u35_70_evals = [
+        (c["actual"][f"reg_{side}"] < 3.5)
+        for c in eval_rec
+        for side in ("home", "away")
+        if c["team_totals_ou"]["reg_60m"][side]["3.5"]["under"] >= 0.70
+    ]
+    btts2_60_evals = [
+        (c["actual"]["home_goals"] >= 2 and c["actual"]["away_goals"] >= 2)
+        for c in eval_rec
+        if c["btts_2plus"] >= 0.60
+    ]
 
     grade_summary = {
         "dates": target_dates,
@@ -363,10 +380,16 @@ def build_daily_predictions(
         "ou55_accuracy_pct": round(100.0 * sum(1 for c in eval_rec if c["actual"]["ou55_correct"]) / n_eval, 1) if n_eval else None,
         "p1_15_accuracy_pct": round(100.0 * sum(1 for c in eval_rec if c["actual"]["p1_15_correct"]) / n_eval, 1) if n_eval else None,
         "reg60_accuracy_pct": round(100.0 * sum(1 for c in eval_rec if c["actual"]["reg_correct"]) / n_eval, 1) if n_eval else None,
+        "btts2_60_n": len(btts2_60_evals),
+        "btts2_60_accuracy_pct": round(100.0 * sum(1 for hit in btts2_60_evals if hit) / len(btts2_60_evals), 1) if btts2_60_evals else None,
         "tt_o25_65_n": len(tt_o25_65_evals),
         "tt_o25_65_accuracy_pct": round(100.0 * sum(1 for hit in tt_o25_65_evals if hit) / len(tt_o25_65_evals), 1) if tt_o25_65_evals else None,
         "tt_u35_70_n": len(tt_u35_70_evals),
         "tt_u35_70_accuracy_pct": round(100.0 * sum(1 for hit in tt_u35_70_evals if hit) / len(tt_u35_70_evals), 1) if tt_u35_70_evals else None,
+        "tt_reg_o25_65_n": len(tt_reg_o25_65_evals),
+        "tt_reg_o25_65_accuracy_pct": round(100.0 * sum(1 for hit in tt_reg_o25_65_evals if hit) / len(tt_reg_o25_65_evals), 1) if tt_reg_o25_65_evals else None,
+        "tt_reg_u35_70_n": len(tt_reg_u35_70_evals),
+        "tt_reg_u35_70_accuracy_pct": round(100.0 * sum(1 for hit in tt_reg_u35_70_evals if hit) / len(tt_reg_u35_70_evals), 1) if tt_reg_u35_70_evals else None,
     }
 
     payload = {

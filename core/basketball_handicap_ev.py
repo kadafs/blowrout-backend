@@ -10,11 +10,11 @@ core/basketball_quarter_mc.py:
   1. Market-Anchored Student-t (centered at market_total & -market_spread)
      -> isolates pure tail/alt-line shape & B-Index variance mispricings (ALT_TAIL).
   2. Independent Option 2 MC (centered at mc_xpts_h, mc_xpts_a)
-     -> flags convergent agreement (CONVERGENT) and moderate main-line value (INDEP_MOD)
+     -> flags convergent agreement (CONVERGENT) when both distributions agree on >= +4% EV
         while warning when |mc_spread - (-market_spread)| >= 8.0 pts (injury/cup gap).
 
 Only true market underdogs receiving points (settle_line > 0 on the underdog side
-implied by main_spread) are emitted as playable +EV recommendations.
+implied by main_spread) with CONVERGENT or ALT_TAIL backing are emitted as playable +EV plays.
 """
 
 from __future__ import annotations
@@ -164,7 +164,7 @@ def evaluate_handicap_ev(
     alt_candidates: list[dict[str, Any]] = []
     main_candidates: list[dict[str, Any]] = []
 
-    _TAG_RANK = {"CONVERGENT": 3, "ALT_TAIL": 2, "INDEP_MOD": 1, "PASS": 0}
+    _TAG_RANK = {"CONVERGENT": 2, "ALT_TAIL": 1, "PASS": 0}
 
     for off in spread_offers:
         ln = float(off["line"])
@@ -242,9 +242,6 @@ def evaluate_handicap_ev(
             elif is_alt and em >= 5.0 and (ei is None or ei >= 0.0):
                 tag = "ALT_TAIL"
                 score_ev = em
-            elif (not is_alt) and (ei is not None) and (3.0 <= ei < 18.0) and (not consensus_warning):
-                tag = "INDEP_MOD"
-                score_ev = ei
 
             if tag == "PASS":
                 continue

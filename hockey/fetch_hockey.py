@@ -719,6 +719,9 @@ def _fetch_ht_game_detail(
         except Exception:
             pass
 
+    game_status_l = str(row.get("game_status", "")).lower()
+    is_official_ht = str(row.get("final")) == "1" and "unofficial" not in game_status_l
+
     return {
         "match_id": f"{client_code}_{gid}",
         "source_id": str(gid),
@@ -728,7 +731,7 @@ def _fetch_ht_game_detail(
         "game_type": game_type,
         "match_date": m_date,
         "start_time_utc": start_utc,
-        "status": "FINAL",
+        "status": "FINAL" if is_official_ht else "UNOFFICIAL_FINAL",
         "outcome_type": outcome_type,
         "home": {
             "team": h_name,
@@ -825,7 +828,10 @@ def collect_hockeytech_league(
                 continue
             seen_sched_ids.add(gid)
             mid = f"{code}_{gid}"
-            if str(row.get("final")) == "1":
+            game_status_l = str(row.get("game_status", "")).lower()
+            is_official_final = str(row.get("final")) == "1"
+            is_unofficial_final = (str(row.get("status")) in ("3", "4")) and ("final" in game_status_l)
+            if is_official_final or is_unofficial_final:
                 if mid not in existing_ids:
                     to_fetch.append((sname, gtype, row, team_map))
             else:
@@ -1577,7 +1583,8 @@ def sync_all_leagues(
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[tuple[str, str, str], dict[str, Any]]]:
     """Incremental sync across NHL, AHL, PWHL + Tier A/B Europe; returns (all_matches, upcoming_fixtures, odds_map)."""
     existing = load_matches_store()
-    existing_ids = {m["match_id"] for m in existing}
+    # Allow re-fetching temporary UNOFFICIAL_FINAL HockeyTech records until upgraded to official FINAL
+    existing_ids = {m["match_id"] for m in existing if m.get("status") != "UNOFFICIAL_FINAL"}
 
     nhl_seasons = ["20262027"] if daily_only and any(m.get("league") == "NHL" for m in existing) else None
     new_nhl, up_nhl, _ = collect_nhl(

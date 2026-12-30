@@ -298,8 +298,9 @@ def build_daily_predictions(
 
                 o55_pick_over = c["totals_ou"]["5.5"]["over"] >= 0.5
                 p1_pick_over = c["p1_ou"]["1.5"]["over"] >= 0.5
-                dog_pl_side = "home_+1.5" if c["puckline"]["home_+1.5"] >= c["puckline"]["away_+1.5"] else "away_+1.5"
-                dog_pl_hit = (fin_h + 1.5 > fin_a) if dog_pl_side == "home_+1.5" else (fin_a + 1.5 > fin_h)
+                # Grade the true ML underdog +1.5 puckline (not max(+1.5), which selects the favorite)
+                dog_pl_side = "away_+1.5" if c["p_home_win"] >= 0.5 else "home_+1.5"
+                dog_pl_hit = (fin_a + 1.5 > fin_h) if dog_pl_side == "away_+1.5" else (fin_h + 1.5 > fin_a)
 
                 recent_cards.append(
                     _compact_card(

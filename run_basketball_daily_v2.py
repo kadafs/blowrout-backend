@@ -2048,6 +2048,7 @@ def main():
 
                 # ROUTE 5: FIBA CORE -> Audited >= 60% Bands Only
                 else:
+                    _lr_fields = _league_rank_fields(league_rankings.get(lid))
                     smart_edge = evaluate_fiba_smart_edge(
                         market_total=market,
                         model_total=model_total,
@@ -2059,6 +2060,9 @@ def main():
                         buffer_tier=buf_tier_val,
                         confidence_band=conf_band_val,
                         segment_label=seg_label,
+                        league_tier=_lr_fields.get("league_tier"),
+                        graded_h=graded_h,
+                        graded_a=graded_a,
                     )
 
                 # Build record

@@ -40,6 +40,11 @@ if not DASHBOARD_DIR.parent.parent.exists() and (ROOT_DIR.parent / "sports-analy
 sys.path.append(str(ROOT_DIR))
 from run_basketball_daily_v2 import classify_basketball_segment
 from core.basketball_fiba_edge import evaluate_fiba_smart_edge
+from core.basketball_filter_stats import (
+    compute_filter_win_rates,
+    load_filter_references,
+    resolve_league_tier,
+)
 
 def compute_segment_stats(games, seg_name):
     total = len(games)
@@ -106,6 +111,7 @@ def compute_segment_stats(games, seg_name):
     }
 
 def build_signal_stats(save_to_dashboard: bool = True) -> dict:
+    filter_refs = load_filter_references(DATA_DIR, DASHBOARD_DIR)
     date_map = {}
     for f in sorted(DATA_DIR.glob("universal_predictions_2026-*.json")):
         d = f.stem.replace("universal_predictions_", "").replace("_v2", "")
@@ -224,6 +230,9 @@ def build_signal_stats(save_to_dashboard: bool = True) -> dict:
                     buffer_tier=bt,
                     confidence_band=cb,
                     segment_label=seg_label,
+                    league_tier=resolve_league_tier(p, filter_refs),
+                    graded_h=int(p.get("graded_h") or 0),
+                    graded_a=int(p.get("graded_a") or 0),
                 )
                 if se_eval:
                     se_sig = se_eval["signal"]
@@ -532,6 +541,8 @@ def build_signal_stats(save_to_dashboard: bool = True) -> dict:
                 if d["league"] and d["league"] != lkey:
                     league_warnings[d["league"]] = warn_obj
 
+    filter_win_rates = compute_filter_win_rates(DATA_DIR, DASHBOARD_DIR, refs=filter_refs)
+
     payload = {
         "updated_at": datetime.now().isoformat(),
         "scope": "MULTI_SEGMENT_CALIBRATED",
@@ -549,6 +560,7 @@ def build_signal_stats(save_to_dashboard: bool = True) -> dict:
         "drag_down": drag_down_stats,
         "smart_edge": smart_edge_stats,
         "league_warnings": league_warnings,
+        "filter_win_rates": filter_win_rates,
         "segments": {
             "FIBA_CORE": fiba_stats,
             "NBA_MEN": nba_stats,

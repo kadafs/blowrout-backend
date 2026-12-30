@@ -207,13 +207,11 @@ def build_signal_stats(save_to_dashboard: bool = True) -> dict:
                       "[MARGINAL]" if bs_val > 0 else "[AVOID]")
             is_strong_buf = bt in ("[ELITE BUFFER]", "[STRONG BUFFER]") or (bs is not None and bs >= 28)
 
-            # Segment-specific Smart Edge evaluation:
+            # Segment-specific Smart Edge evaluation (>= 60% WR segments/bands only)
             se_sig = None
             se_tier = "STANDARD"
             se_trigger = ""
 
-            # Check if game object was already stamped with valid trigger (re-evaluate FIBA_CORE dynamically to enforce verified 5-band rules)
-            se = p.get("smart_edge")
             if seg_code == "FIBA_CORE":
                 se_eval = evaluate_fiba_smart_edge(
                     market_total=mkt,
@@ -231,37 +229,6 @@ def build_signal_stats(save_to_dashboard: bool = True) -> dict:
                     se_sig = se_eval["signal"]
                     se_tier = se_eval["tier"]
                     se_trigger = se_eval["trigger"]
-            elif isinstance(se, dict) and se.get("trigger") and se.get("segment") == seg_code:
-                se_sig = se.get("signal")
-                se_tier = se.get("tier", "STANDARD")
-                se_trigger = se.get("trigger", "")
-            else:
-                # Dynamic multi-engine evaluation per segment:
-                if seg_code == "NBA_MEN":
-                    is_smart_over = is_strong_buf and cb in ("[LOW]", "[AVOID]")
-                    if is_smart_over or (adv_e is not None and adv_e >= 3.0 and srs_e is not None and srs_e >= 3.0):
-                        se_sig = "OVER"
-                        se_tier = "ELITE"
-                        se_trigger = "NBA_PACE_OVER"
-
-                elif seg_code == "NCAA_MEN":
-                    is_adv_o_srs_u = (adv_e is not None and srs_e is not None and adv_e > 0 and srs_e < 0)
-                    is_discordant = is_adv_o_srs_u and cb != "[MODERATE]" and ((div is not None and div >= 3.1) or cb == "[SOLID]")
-                    is_smart_over = is_strong_buf and cb in ("[LOW]", "[AVOID]")
-                    if is_discordant:
-                        se_sig = "UNDER"
-                        se_tier = "ULTRA"
-                        se_trigger = "NCAA_DISCORDANT_UNDER"
-                    elif agreement == "CONFIRMED_UNDER" and cb != "[LOW]" and not is_smart_over:
-                        se_sig = "UNDER"
-                        se_tier = "ELITE"
-                        se_trigger = "NCAA_COLLEGE_UNDER"
-
-                elif seg_code == "NBA_GLEAGUE":
-                    if mkt is not None and mkt >= 228.0 and (srs_e is None or srs_e <= 0 or adv_e is None or adv_e <= 0):
-                        se_sig = "UNDER"
-                        se_tier = "ELITE"
-                        se_trigger = "GLEAGUE_INFLATED_UNDER"
 
             all_graded.append({
                 "date": date_str,

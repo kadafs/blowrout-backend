@@ -2036,105 +2036,17 @@ def main():
                 )
 
                 # Smart Edge Multi-Engine Adaptive Evaluation:
-                # Segment-specific routing prevents cross-league statistical pollution
+                # Only segments clearing >= 60.0% historical win rate emit Smart Edge plays
                 buf_score_val = conf_res.get("hit_rate_score", 0)
                 buf_tier_val = "[ELITE BUFFER]" if buf_score_val >= 40 else ("[STRONG BUFFER]" if buf_score_val >= 28 else ("[NEUTRAL]" if buf_score_val >= 16 else ("[MARGINAL]" if buf_score_val > 0 else "[AVOID]")))
                 conf_band_val = conf_res["band"]["label"].strip()
                 smart_edge = None
 
-                is_adv_o_srs_u = (adv_edge is not None and srs_edge is not None and adv_edge > 0 and srs_edge < 0)
-                is_discordant_srs_under = (
-                    is_adv_o_srs_u
-                    and (conf_band_val != "[MODERATE]")
-                    and (
-                        (model_divergence is not None and model_divergence >= 3.1)
-                        or (conf_band_val == "[SOLID]")
-                    )
-                )
-
-                is_smart_over = (
-                    buf_tier_val in ("[ELITE BUFFER]", "[STRONG BUFFER]")
-                    and conf_band_val in ("[LOW]", "[AVOID]")
-                )
-
-                # ROUTE 1: WOMEN & ASIA -> Parked from Smart Edge
-                if seg_code in ("WOMEN", "ASIA"):
+                # ROUTES 1-4 (WOMEN, ASIA, NBA_MEN, NCAA_MEN, NBA_GLEAGUE): Parked (< 60% Smart Edge WR)
+                if seg_code != "FIBA_CORE":
                     smart_edge = None
 
-                # ROUTE 2: NBA MEN -> 48-Min Pace Over (Unders strictly disabled due to 40% failure)
-                elif seg_code == "NBA_MEN":
-                    if is_smart_over or (adv_edge is not None and adv_edge >= 3.0 and srs_edge is not None and srs_edge >= 3.0):
-                        smart_edge = {
-                            "signal": "OVER",
-                            "tier": "ELITE",
-                            "recommendation": "BET FULL-TIME OVER",
-                            "win_rate": "66.7% WR",
-                            "tag": "📈 Smart Over",
-                            "trigger": "NBA_PACE_OVER",
-                            "trigger_label": "48-Min High-Pace Scoring Lead",
-                            "segment": seg_code,
-                            "segment_label": seg_label,
-                            "buffer_tier": buf_tier_val,
-                            "confidence_band": conf_band_val,
-                            "model_agreement": model_agreement,
-                            "model_divergence": model_divergence,
-                        }
-
-                # ROUTE 3: NCAA MEN -> College High-Line Under Discipline (Overs strictly disabled due to 38.9% failure)
-                elif seg_code == "NCAA_MEN":
-                    if is_discordant_srs_under:
-                        smart_edge = {
-                            "signal": "UNDER",
-                            "tier": "ULTRA",
-                            "recommendation": "BET FULL-TIME UNDER",
-                            "win_rate": "80%+ WR",
-                            "tag": "📈 Smart Under",
-                            "trigger": "NCAA_DISCORDANT_UNDER",
-                            "trigger_label": "NCAA Discordant SRS Under",
-                            "segment": seg_code,
-                            "segment_label": seg_label,
-                            "buffer_tier": buf_tier_val,
-                            "confidence_band": conf_band_val,
-                            "model_agreement": model_agreement,
-                            "model_divergence": model_divergence,
-                        }
-                    elif model_agreement == "CONFIRMED_UNDER" and (conf_band_val != "[LOW]") and not is_smart_over:
-                        smart_edge = {
-                            "signal": "UNDER",
-                            "tier": "ELITE",
-                            "recommendation": "BET FULL-TIME UNDER",
-                            "win_rate": "65.7% WR",
-                            "tag": "📉 Smart Under",
-                            "trigger": "NCAA_COLLEGE_UNDER",
-                            "trigger_label": "College High-Line Under Discipline",
-                            "segment": seg_code,
-                            "segment_label": seg_label,
-                            "buffer_tier": buf_tier_val,
-                            "confidence_band": conf_band_val,
-                            "model_agreement": model_agreement,
-                            "model_divergence": model_divergence,
-                        }
-
-                # ROUTE 4: NBA G-LEAGUE -> Fade Inflated 230+ Lines (73.7% Under WR)
-                elif seg_code == "NBA_GLEAGUE":
-                    if market is not None and market >= 228.0 and (srs_edge is None or srs_edge <= 0 or adv_edge is None or adv_edge <= 0):
-                        smart_edge = {
-                            "signal": "UNDER",
-                            "tier": "ELITE",
-                            "recommendation": "BET FULL-TIME UNDER",
-                            "win_rate": "73.7% WR",
-                            "tag": "📉 Smart Under",
-                            "trigger": "GLEAGUE_INFLATED_UNDER",
-                            "trigger_label": "Developmental Inflated Line Fade",
-                            "segment": seg_code,
-                            "segment_label": seg_label,
-                            "buffer_tier": buf_tier_val,
-                            "confidence_band": conf_band_val,
-                            "model_agreement": model_agreement,
-                            "model_divergence": model_divergence,
-                        }
-
-                # ROUTE 5: FIBA CORE -> Audited 5-Band Profit Portfolio
+                # ROUTE 5: FIBA CORE -> Audited >= 60% Bands Only
                 else:
                     smart_edge = evaluate_fiba_smart_edge(
                         market_total=market,

@@ -340,30 +340,25 @@ def build_daily_predictions(
     n_eval = len(eval_rec)
     strong_rec = [c for c in eval_rec if c["alignment"] == "STRONG"]
 
-    tt_o25_65_evals = [
-        (c["actual"][f"{side}_goals"] > 2.5)
-        for c in eval_rec
-        for side in ("home", "away")
-        if c["team_totals_ou"]["incl_ot"][side]["2.5"]["over"] >= 0.65
-    ]
-    tt_u35_70_evals = [
-        (c["actual"][f"{side}_goals"] < 3.5)
-        for c in eval_rec
-        for side in ("home", "away")
-        if c["team_totals_ou"]["incl_ot"][side]["3.5"]["under"] >= 0.70
-    ]
-    tt_reg_o25_65_evals = [
-        (c["actual"][f"reg_{side}"] > 2.5)
-        for c in eval_rec
-        for side in ("home", "away")
-        if c["team_totals_ou"]["reg_60m"][side]["2.5"]["over"] >= 0.65
-    ]
-    tt_reg_u35_70_evals = [
-        (c["actual"][f"reg_{side}"] < 3.5)
-        for c in eval_rec
-        for side in ("home", "away")
-        if c["team_totals_ou"]["reg_60m"][side]["3.5"]["under"] >= 0.70
-    ]
+    def _tt_eval(settle, line, direction, threshold):
+        hits = [
+            (
+                c["actual"][f"{side}_goals" if settle == "incl_ot" else f"reg_{side}"] > float(line)
+                if direction == "over"
+                else c["actual"][f"{side}_goals" if settle == "incl_ot" else f"reg_{side}"] < float(line)
+            )
+            for c in eval_rec
+            for side in ("home", "away")
+            if c["team_totals_ou"][settle][side][line][direction] >= threshold
+        ]
+        return len(hits), (round(100.0 * sum(1 for h in hits if h) / len(hits), 1) if hits else None)
+
+    tt_o25_65_n, tt_o25_65_pct = _tt_eval("incl_ot", "2.5", "over", 0.65)
+    tt_u25_60_n, tt_u25_60_pct = _tt_eval("incl_ot", "2.5", "under", 0.60)
+    tt_u35_70_n, tt_u35_70_pct = _tt_eval("incl_ot", "3.5", "under", 0.70)
+    tt_reg_o25_65_n, tt_reg_o25_65_pct = _tt_eval("reg_60m", "2.5", "over", 0.65)
+    tt_reg_u25_60_n, tt_reg_u25_60_pct = _tt_eval("reg_60m", "2.5", "under", 0.60)
+    tt_reg_u35_70_n, tt_reg_u35_70_pct = _tt_eval("reg_60m", "3.5", "under", 0.70)
     btts2_60_evals = [
         (c["actual"]["home_goals"] >= 2 and c["actual"]["away_goals"] >= 2)
         for c in eval_rec
@@ -383,14 +378,18 @@ def build_daily_predictions(
         "reg60_accuracy_pct": round(100.0 * sum(1 for c in eval_rec if c["actual"]["reg_correct"]) / n_eval, 1) if n_eval else None,
         "btts2_60_n": len(btts2_60_evals),
         "btts2_60_accuracy_pct": round(100.0 * sum(1 for hit in btts2_60_evals if hit) / len(btts2_60_evals), 1) if btts2_60_evals else None,
-        "tt_o25_65_n": len(tt_o25_65_evals),
-        "tt_o25_65_accuracy_pct": round(100.0 * sum(1 for hit in tt_o25_65_evals if hit) / len(tt_o25_65_evals), 1) if tt_o25_65_evals else None,
-        "tt_u35_70_n": len(tt_u35_70_evals),
-        "tt_u35_70_accuracy_pct": round(100.0 * sum(1 for hit in tt_u35_70_evals if hit) / len(tt_u35_70_evals), 1) if tt_u35_70_evals else None,
-        "tt_reg_o25_65_n": len(tt_reg_o25_65_evals),
-        "tt_reg_o25_65_accuracy_pct": round(100.0 * sum(1 for hit in tt_reg_o25_65_evals if hit) / len(tt_reg_o25_65_evals), 1) if tt_reg_o25_65_evals else None,
-        "tt_reg_u35_70_n": len(tt_reg_u35_70_evals),
-        "tt_reg_u35_70_accuracy_pct": round(100.0 * sum(1 for hit in tt_reg_u35_70_evals if hit) / len(tt_reg_u35_70_evals), 1) if tt_reg_u35_70_evals else None,
+        "tt_o25_65_n": tt_o25_65_n,
+        "tt_o25_65_accuracy_pct": tt_o25_65_pct,
+        "tt_u25_60_n": tt_u25_60_n,
+        "tt_u25_60_accuracy_pct": tt_u25_60_pct,
+        "tt_u35_70_n": tt_u35_70_n,
+        "tt_u35_70_accuracy_pct": tt_u35_70_pct,
+        "tt_reg_o25_65_n": tt_reg_o25_65_n,
+        "tt_reg_o25_65_accuracy_pct": tt_reg_o25_65_pct,
+        "tt_reg_u25_60_n": tt_reg_u25_60_n,
+        "tt_reg_u25_60_accuracy_pct": tt_reg_u25_60_pct,
+        "tt_reg_u35_70_n": tt_reg_u35_70_n,
+        "tt_reg_u35_70_accuracy_pct": tt_reg_u35_70_pct,
     }
 
     payload = {

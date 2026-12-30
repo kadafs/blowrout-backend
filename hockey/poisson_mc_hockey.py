@@ -27,7 +27,7 @@ from hockey.team_profiles import DEFAULT_LEAGUE_BASELINES, HockeyTeamProfile
 
 
 MAX_GOALS = 14
-TOTAL_LINES = ("4.5", "5.5", "6.0", "6.5", "7.5")
+TOTAL_LINES = ("3.5", "4.5", "5.5", "6.0", "6.5", "7.5")
 P1_LINES = ("0.5", "1.5", "2.5")
 TEAM_TOTAL_LINES = ("1.5", "2.5", "3.5")
 

@@ -353,14 +353,21 @@ def build_daily_predictions(
         ]
         return len(hits), (round(100.0 * sum(1 for h in hits if h) / len(hits), 1) if hits else None)
 
+    tt_o15_85_n, tt_o15_85_pct = _tt_eval("incl_ot", "1.5", "over", 0.85)
     tt_o25_65_n, tt_o25_65_pct = _tt_eval("incl_ot", "2.5", "over", 0.65)
     tt_u25_60_n, tt_u25_60_pct = _tt_eval("incl_ot", "2.5", "under", 0.60)
     tt_u35_70_n, tt_u35_70_pct = _tt_eval("incl_ot", "3.5", "under", 0.70)
     tt_u35_80_n, tt_u35_80_pct = _tt_eval("incl_ot", "3.5", "under", 0.80)
+    tt_reg_o15_85_n, tt_reg_o15_85_pct = _tt_eval("reg_60m", "1.5", "over", 0.85)
     tt_reg_o25_65_n, tt_reg_o25_65_pct = _tt_eval("reg_60m", "2.5", "over", 0.65)
     tt_reg_u25_60_n, tt_reg_u25_60_pct = _tt_eval("reg_60m", "2.5", "under", 0.60)
     tt_reg_u35_70_n, tt_reg_u35_70_pct = _tt_eval("reg_60m", "3.5", "under", 0.70)
     tt_reg_u35_80_n, tt_reg_u35_80_pct = _tt_eval("reg_60m", "3.5", "under", 0.80)
+    o35_85_evals = [
+        (c["actual"]["total_goals"] > 3.5)
+        for c in eval_rec
+        if c["totals_ou"]["3.5"]["over"] >= 0.85
+    ]
     o45_78_evals = [
         (c["actual"]["total_goals"] > 4.5)
         for c in eval_rec
@@ -392,12 +399,16 @@ def build_daily_predictions(
         "ou55_accuracy_pct": round(100.0 * sum(1 for c in eval_rec if c["actual"]["ou55_correct"]) / n_eval, 1) if n_eval else None,
         "p1_15_accuracy_pct": round(100.0 * sum(1 for c in eval_rec if c["actual"]["p1_15_correct"]) / n_eval, 1) if n_eval else None,
         "reg60_accuracy_pct": round(100.0 * sum(1 for c in eval_rec if c["actual"]["reg_correct"]) / n_eval, 1) if n_eval else None,
+        "o35_85_n": len(o35_85_evals),
+        "o35_85_accuracy_pct": round(100.0 * sum(1 for hit in o35_85_evals if hit) / len(o35_85_evals), 1) if o35_85_evals else None,
         "o45_78_n": len(o45_78_evals),
         "o45_78_accuracy_pct": round(100.0 * sum(1 for hit in o45_78_evals if hit) / len(o45_78_evals), 1) if o45_78_evals else None,
         "dc_76_n": len(dc_76_evals),
         "dc_76_accuracy_pct": round(100.0 * sum(1 for hit in dc_76_evals if hit) / len(dc_76_evals), 1) if dc_76_evals else None,
         "btts2_60_n": len(btts2_60_evals),
         "btts2_60_accuracy_pct": round(100.0 * sum(1 for hit in btts2_60_evals if hit) / len(btts2_60_evals), 1) if btts2_60_evals else None,
+        "tt_o15_85_n": tt_o15_85_n,
+        "tt_o15_85_accuracy_pct": tt_o15_85_pct,
         "tt_o25_65_n": tt_o25_65_n,
         "tt_o25_65_accuracy_pct": tt_o25_65_pct,
         "tt_u25_60_n": tt_u25_60_n,
@@ -406,6 +417,8 @@ def build_daily_predictions(
         "tt_u35_70_accuracy_pct": tt_u35_70_pct,
         "tt_u35_80_n": tt_u35_80_n,
         "tt_u35_80_accuracy_pct": tt_u35_80_pct,
+        "tt_reg_o15_85_n": tt_reg_o15_85_n,
+        "tt_reg_o15_85_accuracy_pct": tt_reg_o15_85_pct,
         "tt_reg_o25_65_n": tt_reg_o25_65_n,
         "tt_reg_o25_65_accuracy_pct": tt_reg_o25_65_pct,
         "tt_reg_u25_60_n": tt_reg_u25_60_n,

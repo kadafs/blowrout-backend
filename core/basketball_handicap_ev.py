@@ -1,7 +1,7 @@
 """
 core/basketball_handicap_ev.py
 ==============================
-Clean, Outlier-Guarded Asian Handicap +EV Scanner (4%–8% Consensus Sweet Spot).
+Clean, Outlier-Guarded Asian Handicap +EV Scanner (4%–7% Consensus Sweet Spot).
 
 Pairs API-Basketball consensus half-point (.5) spread offers with two Student-t (df=12)
 antithetic Monte Carlo distributions using the exact same league covariance matrices,
@@ -13,8 +13,8 @@ core/basketball_quarter_mc.py:
      -> suppresses games with |mc_spread - (-market_spread)| >= 8.0 pts (injury/cup gap).
 
 Evaluates both Favorite (-) and Underdog (+) clean offers (>=4 books, 1.45..3.50 odds,
-outlier-guarded) strictly inside the verified 4.0% <= ev_mkt < 8.0% sweet spot
-(>=8% market EV signals are suppressed because extreme consensus gaps reflect stale/news lines).
+outlier-guarded) strictly inside 4.0% <= ev_mkt < 7.0%, excluding NCAA_MEN and
+Near-Main alt lines (1.0 <= |line - main_spread| <= 2.5).
 """
 
 from __future__ import annotations
@@ -188,7 +188,8 @@ def evaluate_handicap_ev(
         ev_ind_h = ((p_ind_h * ho - 1.0) * 100.0) if p_ind_h is not None else None
         ev_ind_a = ((p_ind_a * ao - 1.0) * 100.0) if p_ind_a is not None else None
 
-        is_alt = abs(ln - main_spread) >= 1.0
+        alt_dist = abs(ln - main_spread)
+        is_alt = alt_dist >= 1.0
 
         offer_row = {
             "line": ln,
@@ -216,7 +217,11 @@ def evaluate_handicap_ev(
         }
         evaluated_offers.append(offer_row)
 
-        # Evaluate clean consensus-backed +EV spread offers inside the verified 4%–8% EV_mkt sweet spot
+        # Evaluate tightened SWEET_SPOT offers: excl. NCAA_MEN, Near-Main [1.0, 2.5], & 4.0 <= ev_mkt < 7.0
+        if segment == "NCAA_MEN":
+            continue
+        if 1.0 <= alt_dist <= 2.5:
+            continue
         for side, settle_ln, odd, book, pm, em, pi, ei, med_o, pin_o, stale_f in (
             ("HOME", ln, ho, off.get("home_book"), p_mkt_h, ev_mkt_h, p_ind_h, ev_ind_h, med_h, pin_h, off.get("home_stale_filtered", False)),
             ("AWAY", round(-ln, 1), ao, off.get("away_book"), p_mkt_a, ev_mkt_a, p_ind_a, ev_ind_a, med_a, pin_a, off.get("away_stale_filtered", False)),
@@ -233,11 +238,12 @@ def evaluate_handicap_ev(
             if med_o is not None and odd > float(med_o) * 1.12:
                 continue
 
-            if not (4.0 <= em < 8.0):
+            em_rounded = round(em, 1)
+            if not (4.0 <= em_rounded < 7.0):
                 continue
 
             tag = "SWEET_SPOT"
-            score_ev = em
+            score_ev = em_rounded
 
             team = home_team if side == "HOME" else away_team
             cand = {

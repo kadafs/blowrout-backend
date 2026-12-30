@@ -259,14 +259,21 @@ def _extract_period_halves(p: dict[str, Any]) -> tuple[float, float, float, floa
     return None
 
 
-def _pick_handicap_sweet_spot(p: dict[str, Any]) -> tuple[str, float, float] | None:
-    """Replicate canonical SWEET_SPOT selection over offers (`basketball_handicap_ev.py`)."""
+def _pick_handicap_sweet_spot(p: dict[str, Any], segment: str | None = None) -> tuple[str, float, float] | None:
+    """Replicate tightened SWEET_SPOT selection over offers (`basketball_handicap_ev.py`)."""
     hev = p.get("handicap_ev")
     mc = p.get("mc_sim")
     if not isinstance(hev, dict) or not mc:
         return None
     if hev.get("consensus_warning"):
         return None
+    if segment is None:
+        segment, _ = classify_basketball_segment(
+            p.get("country"), p.get("league"), p.get("home_team"), p.get("away_team")
+        )
+    if segment == "NCAA_MEN":
+        return None
+    main_sp = hev.get("main_spread")
     offers = hev.get("offers") or []
     cands: list[tuple[float, str, float, float]] = []
     for o in offers:
@@ -276,6 +283,8 @@ def _pick_handicap_sweet_spot(p: dict[str, Any]) -> tuple[str, float, float] | N
             ln = float(o["line"])
         except Exception:
             continue
+        if main_sp is not None and 1.0 <= abs(ln - float(main_sp)) <= 2.5:
+            continue
         for side, settle_ln, odd_r, em_r, pin_r, med_r in (
             ("HOME", ln, o.get("home_odd"), o.get("home_ev_mkt"), o.get("pin_home_odd"), o.get("median_home_odd")),
             ("AWAY", round(-ln, 1), o.get("away_odd"), o.get("away_ev_mkt"), o.get("pin_away_odd"), o.get("median_away_odd")),
@@ -284,7 +293,7 @@ def _pick_handicap_sweet_spot(p: dict[str, Any]) -> tuple[str, float, float] | N
                 continue
             odd = float(odd_r)
             em = float(em_r)
-            if not (1.45 <= odd <= 3.50 and 4.0 <= em < 8.0):
+            if not (1.45 <= odd <= 3.50 and 4.0 <= em < 7.0):
                 continue
             ref_o = pin_r if pin_r is not None else med_r
             if ref_o is not None and odd > float(ref_o) * 1.10:
@@ -389,8 +398,8 @@ def compute_filter_win_rates(
                     won = (h1_h > h1_a and h2_h > h2_a) if p_wb_h >= p_wb_a else (h1_a > h1_h and h2_a > h2_h)
                     _record_stat(stats, "mc_ge_70", won, ro=False, fiba=is_fiba, dec=is_dec)
 
-            # 2. Handicap +EV (4%-8% Consensus Sweet Spot)
-            hev_pick = _pick_handicap_sweet_spot(p)
+            # 2. Handicap +EV (4%-7% Consensus Sweet Spot, excl. NCAA_MEN & Near-Main [1.0, 2.5])
+            hev_pick = _pick_handicap_sweet_spot(p, segment=seg)
             if hev_pick is not None:
                 hside, sln, odd = hev_pick
                 margin_diff = (hs - as_ + sln) if hside == "HOME" else (as_ - hs + sln)

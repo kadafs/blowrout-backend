@@ -38,6 +38,7 @@ from core.confidence_score import compute_confidence
 from core.basketball_mc_box_estimator import estimate_mc_game_profile
 from core.basketball_quarter_mc import simulate_basketball_game_mc
 from core.basketball_handicap_ev import evaluate_handicap_ev
+from core.basketball_fiba_edge import evaluate_fiba_smart_edge
 from run_confidence_report import load_leaderboard, get_team_stats
 from core.sdi_lookup import load_sdi_index, get_sdi_record
 from utils.season_boxscore import get_matchup_season_boxscore
@@ -1983,6 +1984,57 @@ def main():
                     srs_a=sA.get("srs_rating") if sA else None,
                 )
 
+                # Monte Carlo + Handicap EV computed prior to Smart Edge so FIBA_CORE has full MC/3PR context
+                _h_csg = sH.get("current_season_games", sH.get("played", sH.get("games_played", 0))) if sH else 0
+                _a_csg = sA.get("current_season_games", sA.get("played", sA.get("games_played", 0))) if sA else 0
+                _xh_val = round(res.get("xpts_h", 0), 1)
+                _xa_val = round(res.get("xpts_a", 0), 1)
+                _mc_profile = (
+                    estimate_mc_game_profile(
+                        league_id=lid,
+                        date_str=date_str,
+                        home_team=home,
+                        away_team=away,
+                        segment=seg_code,
+                        adv_xpts_h=_xh_val,
+                        adv_xpts_a=_xa_val,
+                        sdi_h=sdi_h.get("avg_sdi") if sdi_h else None,
+                        sdi_a=sdi_a.get("avg_sdi") if sdi_a else None,
+                    )
+                    if (_xh_val > 10 and _xa_val > 10)
+                    else None
+                )
+                _mc_sim = (
+                    simulate_basketball_game_mc(
+                        xpts_h=_mc_profile["mc_xpts_h"],
+                        xpts_a=_mc_profile["mc_xpts_a"],
+                        segment=seg_code,
+                        market_total=market,
+                        game_id=gid,
+                        home=home,
+                        away=away,
+                        n_sims=8000,
+                        margin_vol_mult=_mc_profile["margin_vol_mult"],
+                        total_vol_mult=_mc_profile["total_vol_mult"],
+                        mc_inputs=_mc_profile,
+                    )
+                    if (_mc_profile and _mc_profile["mc_xpts_h"] > 10 and _mc_profile["mc_xpts_a"] > 10)
+                    else None
+                )
+                _handicap_ev = (
+                    evaluate_handicap_ev(
+                        odds_info=odds_info,
+                        mc_sim=_mc_sim,
+                        segment=seg_code,
+                        game_id=gid,
+                        home_team=home,
+                        away_team=away,
+                        n_sims=8000,
+                    )
+                    if odds_info.get("has_spread_odds")
+                    else None
+                )
+
                 # Smart Edge Multi-Engine Adaptive Evaluation:
                 # Segment-specific routing prevents cross-league statistical pollution
                 buf_score_val = conf_res.get("hit_rate_score", 0)
@@ -2082,117 +2134,22 @@ def main():
                             "model_divergence": model_divergence,
                         }
 
-                # ROUTE 5: FIBA CORE -> Proven 4-Engine Multi-Model System
+                # ROUTE 5: FIBA CORE -> Audited 5-Band Profit Portfolio
                 else:
-                    is_dual_consensus_under = (
-                        model_agreement == "CONFIRMED_UNDER"
-                        and (conf_band_val != "[LOW]")
-                        and not is_smart_over
-                        and (
-                            conf_band_val in ("[SOLID]", "[MODERATE]")
-                            or (model_divergence is not None and 5.0 <= model_divergence <= 10.0)
-                        )
+                    smart_edge = evaluate_fiba_smart_edge(
+                        market_total=market,
+                        model_total=model_total,
+                        adv_edge=adv_edge,
+                        srs_edge=srs_edge,
+                        model_agreement=model_agreement,
+                        model_divergence=model_divergence,
+                        mc_sim=_mc_sim,
+                        buffer_tier=buf_tier_val,
+                        confidence_band=conf_band_val,
+                        segment_label=seg_label,
                     )
-
-                    if is_discordant_srs_under:
-                        smart_edge = {
-                            "signal": "UNDER",
-                            "tier": "ULTRA",
-                            "recommendation": "BET FULL-TIME UNDER",
-                            "win_rate": "87.5% WR",
-                            "tag": "📉 Smart Under",
-                            "trigger": "DISCORDANT_SRS_UNDER",
-                            "trigger_label": "Discordant SRS Dominance (ADV Over / SRS Under)",
-                            "segment": seg_code,
-                            "segment_label": seg_label,
-                            "buffer_tier": buf_tier_val,
-                            "confidence_band": conf_band_val,
-                            "model_agreement": model_agreement,
-                            "model_divergence": model_divergence,
-                        }
-                    elif is_smart_over:
-                        smart_edge = {
-                            "signal": "OVER",
-                            "tier": "STANDARD",
-                            "recommendation": "BET FULL-TIME OVER",
-                            "win_rate": "61% – 70%",
-                            "tag": "📈 Smart Over",
-                            "trigger": "BUFFER_SCORING_LEAD",
-                            "trigger_label": "Scoring Ceiling Rebound (Low/Avoid Conf)",
-                            "segment": seg_code,
-                            "segment_label": seg_label,
-                            "buffer_tier": buf_tier_val,
-                            "confidence_band": conf_band_val,
-                            "model_agreement": model_agreement,
-                            "model_divergence": model_divergence,
-                        }
-                    elif is_dual_consensus_under:
-                        smart_edge = {
-                            "signal": "UNDER",
-                            "tier": "ELITE",
-                            "recommendation": "BET FULL-TIME UNDER",
-                            "win_rate": "76% WR",
-                            "tag": "📉 Smart Under",
-                            "trigger": "DUAL_CONSENSUS_UNDER",
-                            "trigger_label": "Dual Model Consensus (CONFIRMED_UNDER)",
-                            "segment": seg_code,
-                            "segment_label": seg_label,
-                            "buffer_tier": buf_tier_val,
-                            "confidence_band": conf_band_val,
-                            "model_agreement": model_agreement,
-                            "model_divergence": model_divergence,
-                        }
 
                 # Build record
-                _h_csg = sH.get("current_season_games", sH.get("played", sH.get("games_played", 0))) if sH else 0
-                _a_csg = sA.get("current_season_games", sA.get("played", sA.get("games_played", 0))) if sA else 0
-                _xh_val = round(res.get("xpts_h", 0), 1)
-                _xa_val = round(res.get("xpts_a", 0), 1)
-                _mc_profile = (
-                    estimate_mc_game_profile(
-                        league_id=lid,
-                        date_str=date_str,
-                        home_team=home,
-                        away_team=away,
-                        segment=seg_code,
-                        adv_xpts_h=_xh_val,
-                        adv_xpts_a=_xa_val,
-                        sdi_h=sdi_h.get("avg_sdi") if sdi_h else None,
-                        sdi_a=sdi_a.get("avg_sdi") if sdi_a else None,
-                    )
-                    if (_xh_val > 10 and _xa_val > 10)
-                    else None
-                )
-                _mc_sim = (
-                    simulate_basketball_game_mc(
-                        xpts_h=_mc_profile["mc_xpts_h"],
-                        xpts_a=_mc_profile["mc_xpts_a"],
-                        segment=seg_code,
-                        market_total=market,
-                        game_id=gid,
-                        home=home,
-                        away=away,
-                        n_sims=8000,
-                        margin_vol_mult=_mc_profile["margin_vol_mult"],
-                        total_vol_mult=_mc_profile["total_vol_mult"],
-                        mc_inputs=_mc_profile,
-                    )
-                    if (_mc_profile and _mc_profile["mc_xpts_h"] > 10 and _mc_profile["mc_xpts_a"] > 10)
-                    else None
-                )
-                _handicap_ev = (
-                    evaluate_handicap_ev(
-                        odds_info=odds_info,
-                        mc_sim=_mc_sim,
-                        segment=seg_code,
-                        game_id=gid,
-                        home_team=home,
-                        away_team=away,
-                        n_sims=8000,
-                    )
-                    if odds_info.get("has_spread_odds")
-                    else None
-                )
                 all_predictions.append({
                     "is_mismatch":  mismatch_info["is_mismatch"],
                     "mismatch_info": mismatch_info,

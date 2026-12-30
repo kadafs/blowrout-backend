@@ -39,6 +39,7 @@ if not DASHBOARD_DIR.parent.parent.exists() and (ROOT_DIR.parent / "sports-analy
 
 sys.path.append(str(ROOT_DIR))
 from run_basketball_daily_v2 import classify_basketball_segment
+from core.basketball_fiba_edge import evaluate_fiba_smart_edge
 
 def compute_segment_stats(games, seg_name):
     total = len(games)
@@ -211,9 +212,26 @@ def build_signal_stats(save_to_dashboard: bool = True) -> dict:
             se_tier = "STANDARD"
             se_trigger = ""
 
-            # Check if game object was already stamped with valid trigger and matching segment
+            # Check if game object was already stamped with valid trigger (re-evaluate FIBA_CORE dynamically to enforce verified 5-band rules)
             se = p.get("smart_edge")
-            if isinstance(se, dict) and se.get("trigger") and se.get("segment") == seg_code:
+            if seg_code == "FIBA_CORE":
+                se_eval = evaluate_fiba_smart_edge(
+                    market_total=mkt,
+                    model_total=mt,
+                    adv_edge=adv_e,
+                    srs_edge=srs_e,
+                    model_agreement=agreement,
+                    model_divergence=div,
+                    mc_sim=p.get("mc_sim"),
+                    buffer_tier=bt,
+                    confidence_band=cb,
+                    segment_label=seg_label,
+                )
+                if se_eval:
+                    se_sig = se_eval["signal"]
+                    se_tier = se_eval["tier"]
+                    se_trigger = se_eval["trigger"]
+            elif isinstance(se, dict) and se.get("trigger") and se.get("segment") == seg_code:
                 se_sig = se.get("signal")
                 se_tier = se.get("tier", "STANDARD")
                 se_trigger = se.get("trigger", "")
@@ -244,25 +262,6 @@ def build_signal_stats(save_to_dashboard: bool = True) -> dict:
                         se_sig = "UNDER"
                         se_tier = "ELITE"
                         se_trigger = "GLEAGUE_INFLATED_UNDER"
-
-                elif seg_code == "FIBA_CORE":
-                    is_adv_o_srs_u = (adv_e is not None and srs_e is not None and adv_e > 0 and srs_e < 0)
-                    is_discordant = is_adv_o_srs_u and cb != "[MODERATE]" and ((div is not None and div >= 3.1) or cb == "[SOLID]")
-                    is_smart_over = is_strong_buf and cb in ("[LOW]", "[AVOID]")
-                    is_dual_u = agreement == "CONFIRMED_UNDER" and cb != "[LOW]" and not is_smart_over and (cb in ("[SOLID]", "[MODERATE]") or (div is not None and 5.0 <= div <= 10.0))
-
-                    if is_discordant:
-                        se_sig = "UNDER"
-                        se_tier = "ULTRA"
-                        se_trigger = "DISCORDANT_SRS_UNDER"
-                    elif is_smart_over:
-                        se_sig = "OVER"
-                        se_tier = "STANDARD"
-                        se_trigger = "BUFFER_SCORING_LEAD"
-                    elif is_dual_u:
-                        se_sig = "UNDER"
-                        se_tier = "ELITE"
-                        se_trigger = "DUAL_CONSENSUS_UNDER"
 
             all_graded.append({
                 "date": date_str,

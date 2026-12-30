@@ -1,20 +1,20 @@
 """
 core/basketball_handicap_ev.py
 ==============================
-Clean, Outlier-Guarded Asian Handicap +EV Scanner (Underdogs Only).
+Clean, Outlier-Guarded Asian Handicap +EV Scanner (4%–8% Consensus Sweet Spot).
 
 Pairs API-Basketball consensus half-point (.5) spread offers with two Student-t (df=12)
 antithetic Monte Carlo distributions using the exact same league covariance matrices,
 B-Index variance scaling (TOV%, Pace, 3PR, Vol, SDI%), and 1H>=18 blowout trim as
 core/basketball_quarter_mc.py:
   1. Market-Anchored Student-t (centered at market_total & -market_spread)
-     -> isolates pure tail/alt-line shape & B-Index variance mispricings (ALT_TAIL).
+     -> isolates pure tail/alt-line shape & B-Index variance mispricings.
   2. Independent Option 2 MC (centered at mc_xpts_h, mc_xpts_a)
-     -> flags convergent agreement (CONVERGENT) when both distributions agree on >= +4% EV
-        while warning when |mc_spread - (-market_spread)| >= 8.0 pts (injury/cup gap).
+     -> suppresses games with |mc_spread - (-market_spread)| >= 8.0 pts (injury/cup gap).
 
-Only true market underdogs receiving points (settle_line > 0 on the underdog side
-implied by main_spread) with CONVERGENT or ALT_TAIL backing are emitted as playable +EV plays.
+Evaluates both Favorite (-) and Underdog (+) clean offers (>=4 books, 1.45..3.50 odds,
+outlier-guarded) strictly inside the verified 4.0% <= ev_mkt < 8.0% sweet spot
+(>=8% market EV signals are suppressed because extreme consensus gaps reflect stale/news lines).
 """
 
 from __future__ import annotations
@@ -164,7 +164,7 @@ def evaluate_handicap_ev(
     alt_candidates: list[dict[str, Any]] = []
     main_candidates: list[dict[str, Any]] = []
 
-    _TAG_RANK = {"CONVERGENT": 2, "ALT_TAIL": 1, "PASS": 0}
+    _TAG_RANK = {"SWEET_SPOT": 3, "CONVERGENT": 2, "ALT_TAIL": 1, "PASS": 0}
 
     for off in spread_offers:
         ln = float(off["line"])
@@ -216,17 +216,16 @@ def evaluate_handicap_ev(
         }
         evaluated_offers.append(offer_row)
 
-        # Evaluate only true market underdogs receiving points as potential clean +EV plays
+        # Evaluate clean consensus-backed +EV spread offers inside the verified 4%–8% EV_mkt sweet spot
         for side, settle_ln, odd, book, pm, em, pi, ei, med_o, pin_o, stale_f in (
             ("HOME", ln, ho, off.get("home_book"), p_mkt_h, ev_mkt_h, p_ind_h, ev_ind_h, med_h, pin_h, off.get("home_stale_filtered", False)),
             ("AWAY", round(-ln, 1), ao, off.get("away_book"), p_mkt_a, ev_mkt_a, p_ind_a, ev_ind_a, med_a, pin_a, off.get("away_stale_filtered", False)),
         ):
-            is_match_underdog = (side == "HOME" and main_spread > 0.0) or (side == "AWAY" and main_spread < 0.0)
-            if not is_match_underdog or settle_ln <= 0.0:
+            if consensus_warning:
                 continue
-            if book_count < 3:
+            if book_count < 4:
                 continue
-            if not (1.55 <= odd <= 2.40):
+            if not (1.45 <= odd <= 3.50):
                 continue
             ref_o = pin_o if pin_o is not None else med_o
             if ref_o is not None and odd > float(ref_o) * 1.10:
@@ -234,17 +233,11 @@ def evaluate_handicap_ev(
             if med_o is not None and odd > float(med_o) * 1.12:
                 continue
 
-            tag = "PASS"
-            score_ev = em
-            if ei is not None and em >= 4.0 and ei >= 4.0:
-                tag = "CONVERGENT"
-                score_ev = em
-            elif is_alt and em >= 5.0 and (ei is None or ei >= 0.0):
-                tag = "ALT_TAIL"
-                score_ev = em
-
-            if tag == "PASS":
+            if not (4.0 <= em < 8.0):
                 continue
+
+            tag = "SWEET_SPOT"
+            score_ev = em
 
             team = home_team if side == "HOME" else away_team
             cand = {
@@ -269,14 +262,14 @@ def evaluate_handicap_ev(
                 "tag": tag,
             }
             playable_candidates.append(cand)
-            if is_alt and em >= 5.0:
+            if is_alt:
                 alt_candidates.append(cand)
-            if not is_alt:
+            else:
                 main_candidates.append(cand)
 
-    playable_candidates.sort(key=lambda c: (_TAG_RANK.get(c["tag"], 0), c["ev_pct"]), reverse=True)
+    playable_candidates.sort(key=lambda c: (_TAG_RANK.get(c["tag"], 0), c["ev_mkt_pct"]), reverse=True)
     alt_candidates.sort(key=lambda c: c["ev_mkt_pct"], reverse=True)
-    main_candidates.sort(key=lambda c: (c["ev_ind_pct"] if c["ev_ind_pct"] is not None else -999), reverse=True)
+    main_candidates.sort(key=lambda c: c["ev_mkt_pct"], reverse=True)
 
     best_play = playable_candidates[0] if playable_candidates else None
     if best_play is None:

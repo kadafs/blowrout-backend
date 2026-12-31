@@ -36,6 +36,14 @@ Paste your sportsbook lines into data/manual_odds/YYYY-MM-DD_d2.txt and run:
 powershell
 python scripts/inject_manual_odds.py --date YYYY-MM-DD
 
+### NCAA WOMEN MANUAL ODDS (D1 & D2)
+
+Paste sportsbook Over/Under or Handicap/Spread blocks into data/manual_odds/YYYY-MM-DD_women.txt and run:
+powershell
+python scripts/inject_manual_odds.py --date YYYY-MM-DD --women
+# Or inject both _d2.txt and _women.txt in one run:
+python scripts/inject_manual_odds.py --date YYYY-MM-DD --all
+
 # 1. Update the raw stats from Proballers 
 python scrape_proballers.py --file configs/proballers_leagues.txt --cutoff_date 2026-03-01 
 python scrape_proballers.py --daily today --cutoff_date 2026-02-02 

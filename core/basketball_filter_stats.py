@@ -260,6 +260,31 @@ def _extract_period_halves(p: dict[str, Any]) -> tuple[float, float, float, floa
     return None
 
 
+def _is_ncaa_d1_men(p: dict[str, Any], seg: str | None = None) -> bool:
+    if seg != "NCAA_MEN":
+        return False
+    lg = str(p.get("league") or "").upper()
+    gid = str(p.get("game_id") or "")
+    try:
+        lid = int(p["league_id"]) if p.get("league_id") is not None else None
+    except Exception:
+        lid = None
+    if "DIVISION II" in lg or "D2" in lg or "DIVISION III" in lg:
+        return False
+    if gid.startswith("ncaa_d2_") or lid in (9116, 9423):
+        return False
+    return gid.startswith("ncaa_d1_") or (lid is not None and (lid == 116 or 11600 <= lid <= 11699)) or ("NCAA" in lg)
+
+
+def get_mc_htft_floor(p: dict[str, Any], seg: str) -> float:
+    """Return HT/FT minimum probability floor: 70% for NCAA D1 Men & Women, 75% elsewhere."""
+    if seg == "WOMEN":
+        return 70.0
+    if _is_ncaa_d1_men(p, seg):
+        return 70.0
+    return 75.0
+
+
 def _pick_handicap_sweet_spot(p: dict[str, Any], segment: str | None = None) -> tuple[str, float, float] | None:
     """Replicate tightened SWEET_SPOT selection over offers (`basketball_handicap_ev.py`)."""
     hev = p.get("handicap_ev")
@@ -380,7 +405,7 @@ def compute_filter_win_rates(
             ga = int(p.get("graded_a") or 0)
             min_g = min(gh, ga)
 
-            # 1. MC >= 70% derivative filter (HT/FT >= 75% & 2/2 Halves >= 70%)
+            # 1. MC >= 70% derivative filter (HT/FT >= 70% for NCAA D1 Men & Women, >= 75% elsewhere; 2/2 Halves >= 70%)
             mc = p.get("mc_sim") if isinstance(p.get("mc_sim"), dict) else None
             halves = _extract_period_halves(p) if mc else None
             if mc and halves is not None and lt != "TIER_F" and not early:
@@ -388,7 +413,8 @@ def compute_filter_win_rates(
                 ht = mc.get("ht_ft_double") or {}
                 p_ht_h = float(ht.get("home_ht_ft_pct") or 0.0)
                 p_ht_a = float(ht.get("away_ht_ft_pct") or 0.0)
-                if max(p_ht_h, p_ht_a) >= 75.0:
+                htft_lo = get_mc_htft_floor(p, seg)
+                if max(p_ht_h, p_ht_a) >= htft_lo:
                     won = (h1_h > h1_a and hs > as_) if p_ht_h >= p_ht_a else (h1_a > h1_h and as_ > hs)
                     _record_stat(stats, "mc_ge_70", won, ro=False, fiba=is_fiba, dec=is_dec)
 

@@ -1,14 +1,14 @@
 {
-  "updated_at": "2026-12-31T16:43:26.720397",
+  "updated_at": "2026-12-31T22:01:05.864789",
   "scope": "MULTI_SEGMENT_CALIBRATED",
   "scope_description": "Empirically audited basketball performance benchmarks partitioned by league archetype",
-  "total_graded_games": 18885,
+  "total_graded_games": 18969,
   "baseline": {
-    "moneyline_pct": 67.9,
+    "moneyline_pct": 68.0,
     "under_model_pct": 55.4,
     "avg_signed_delta": -2.1,
     "under_market_pct": 50.1,
-    "avg_market_delta": 0.2
+    "avg_market_delta": 0.1
   },
   "clash": {
     "sample": 756,
@@ -66,11 +66,11 @@
     }
   },
   "drag_down": {
-    "sample": 958,
-    "mkt_sample": 830,
+    "sample": 959,
+    "mkt_sample": 831,
     "under_mkt_pct": 53.3,
     "over_mkt_pct": 45.4,
-    "avg_market_delta": -1.5,
+    "avg_market_delta": -1.6,
     "under_model_pct": 59.2,
     "over_model_pct": 40.8,
     "avg_score_delta": -3.8,
@@ -375,7 +375,7 @@
     }
   },
   "filter_win_rates": {
-    "updated_at": "2026-12-31T16:43:26.712143",
+    "updated_at": "2026-12-31T22:01:05.859466",
     "filters": {
       "tier_s": {
         "all": {
@@ -419,20 +419,20 @@
       },
       "mape_6_5": {
         "all": {
-          "wins": 48,
-          "losses": 12,
+          "wins": 49,
+          "losses": 13,
           "pushes": 0,
-          "total": 60,
-          "wr": 80.0
+          "total": 62,
+          "wr": 79.0
         },
         "ro": {
-          "wins": 48,
-          "losses": 12,
+          "wins": 49,
+          "losses": 13,
           "pushes": 0,
-          "total": 60,
-          "wr": 80.0,
-          "net_units": 29.6,
-          "roi": 49.3
+          "total": 62,
+          "wr": 79.0,
+          "net_units": 29.52,
+          "roi": 47.6
         },
         "fiba_ro": {
           "wins": 30,
@@ -444,35 +444,35 @@
           "roi": 53.6
         },
         "dec_ro": {
-          "wins": 37,
-          "losses": 9,
+          "wins": 38,
+          "losses": 10,
           "pushes": 0,
-          "total": 46,
-          "wr": 80.4,
-          "net_units": 23.23,
-          "roi": 50.5
+          "total": 48,
+          "wr": 79.2,
+          "net_units": 23.15,
+          "roi": 48.2
         },
-        "display_wr": 80.0,
-        "display_roi": 49.3,
+        "display_wr": 79.0,
+        "display_roi": 47.6,
         "display_scope": "RO",
-        "display_record": "48-12"
+        "display_record": "49-13"
       },
       "mape_5_0": {
         "all": {
-          "wins": 16,
+          "wins": 15,
           "losses": 4,
           "pushes": 0,
-          "total": 20,
-          "wr": 80.0
+          "total": 19,
+          "wr": 78.9
         },
         "ro": {
-          "wins": 16,
+          "wins": 15,
           "losses": 4,
           "pushes": 0,
-          "total": 20,
-          "wr": 80.0,
-          "net_units": 10.39,
-          "roi": 52.0
+          "total": 19,
+          "wr": 78.9,
+          "net_units": 9.45,
+          "roi": 49.7
         },
         "fiba_ro": {
           "wins": 2,
@@ -489,13 +489,13 @@
           "pushes": 0,
           "total": 18,
           "wr": 77.8,
-          "net_units": 8.56,
-          "roi": 47.6
+          "net_units": 8.55,
+          "roi": 47.5
         },
-        "display_wr": 80.0,
-        "display_roi": 52.0,
+        "display_wr": 78.9,
+        "display_roi": 49.7,
         "display_scope": "RO",
-        "display_record": "16-4"
+        "display_record": "15-4"
       },
       "mbet_play_under": {
         "all": {
@@ -539,20 +539,20 @@
       },
       "edge_15": {
         "all": {
-          "wins": 173,
+          "wins": 174,
           "losses": 66,
           "pushes": 0,
-          "total": 239,
-          "wr": 72.4
+          "total": 240,
+          "wr": 72.5
         },
         "ro": {
-          "wins": 44,
+          "wins": 45,
           "losses": 17,
           "pushes": 0,
-          "total": 61,
-          "wr": 72.1,
-          "net_units": 20.91,
-          "roi": 34.3
+          "total": 62,
+          "wr": 72.6,
+          "net_units": 21.81,
+          "roi": 35.2
         },
         "fiba_ro": {
           "wins": 31,
@@ -564,34 +564,34 @@
           "roi": 28.2
         },
         "dec_ro": {
-          "wins": 11,
+          "wins": 12,
           "losses": 0,
           "pushes": 0,
-          "total": 11,
+          "total": 12,
           "wr": 100.0,
-          "net_units": 9.56,
-          "roi": 86.9
+          "net_units": 10.46,
+          "roi": 87.2
         },
-        "display_wr": 72.1,
-        "display_roi": 34.3,
+        "display_wr": 72.6,
+        "display_roi": 35.2,
         "display_scope": "RO",
-        "display_record": "44-17"
+        "display_record": "45-17"
       },
       "edge_close_3": {
         "all": {
-          "wins": 2498,
-          "losses": 2471,
+          "wins": 2506,
+          "losses": 2480,
           "pushes": 0,
-          "total": 4969,
+          "total": 4986,
           "wr": 50.3
         },
         "ro": {
-          "wins": 1876,
-          "losses": 1889,
+          "wins": 1879,
+          "losses": 1892,
           "pushes": 0,
-          "total": 3765,
+          "total": 3771,
           "wr": 49.8,
-          "net_units": -247.63,
+          "net_units": -247.91,
           "roi": -6.6
         },
         "fiba_ro": {
@@ -604,18 +604,18 @@
           "roi": -8.6
         },
         "dec_ro": {
-          "wins": 1131,
-          "losses": 1096,
+          "wins": 1134,
+          "losses": 1099,
           "pushes": 0,
-          "total": 2227,
+          "total": 2233,
           "wr": 50.8,
-          "net_units": -108.54,
+          "net_units": -108.82,
           "roi": -4.9
         },
         "display_wr": 49.8,
         "display_roi": -6.6,
         "display_scope": "RO",
-        "display_record": "1876-1889"
+        "display_record": "1879-1892"
       },
       "mc_edge_gt_12": {
         "all": {
@@ -659,43 +659,43 @@
       },
       "mc_close_3": {
         "all": {
-          "wins": 576,
-          "losses": 545,
+          "wins": 584,
+          "losses": 552,
           "pushes": 0,
-          "total": 1121,
+          "total": 1136,
           "wr": 51.4
         },
         "ro": {
-          "wins": 563,
-          "losses": 531,
+          "wins": 567,
+          "losses": 533,
           "pushes": 0,
-          "total": 1094,
+          "total": 1100,
           "wr": 51.5,
-          "net_units": -38.57,
-          "roi": -3.5
+          "net_units": -36.96,
+          "roi": -3.4
         },
         "fiba_ro": {
-          "wins": 315,
-          "losses": 294,
+          "wins": 317,
+          "losses": 295,
           "pushes": 0,
-          "total": 609,
-          "wr": 51.7,
-          "net_units": -18.82,
-          "roi": -3.1
+          "total": 612,
+          "wr": 51.8,
+          "net_units": -18.06,
+          "roi": -3.0
         },
         "dec_ro": {
-          "wins": 563,
-          "losses": 531,
+          "wins": 567,
+          "losses": 533,
           "pushes": 0,
-          "total": 1094,
+          "total": 1100,
           "wr": 51.5,
-          "net_units": -38.57,
-          "roi": -3.5
+          "net_units": -36.96,
+          "roi": -3.4
         },
         "display_wr": 51.5,
-        "display_roi": -3.5,
+        "display_roi": -3.4,
         "display_scope": "RO",
-        "display_record": "563-531"
+        "display_record": "567-533"
       },
       "fiba_all_verified": {
         "all": {
@@ -1059,11 +1059,11 @@
       },
       "mc_ge_70": {
         "all": {
-          "wins": 871,
-          "losses": 173,
+          "wins": 890,
+          "losses": 182,
           "pushes": 0,
-          "total": 1044,
-          "wr": 83.4
+          "total": 1072,
+          "wr": 83.0
         },
         "ro": {
           "wins": 0,
@@ -1092,27 +1092,27 @@
           "net_units": 0.0,
           "roi": 0.0
         },
-        "display_wr": 83.4,
+        "display_wr": 83.0,
         "display_roi": null,
         "display_scope": "ALL",
-        "display_record": "871-173"
+        "display_record": "890-182"
       },
       "hcp_ev": {
         "all": {
           "wins": 44,
-          "losses": 36,
+          "losses": 37,
           "pushes": 0,
-          "total": 80,
-          "wr": 55.0
+          "total": 81,
+          "wr": 54.3
         },
         "ro": {
           "wins": 44,
-          "losses": 36,
+          "losses": 37,
           "pushes": 0,
-          "total": 80,
-          "wr": 55.0,
-          "net_units": 16.3,
-          "roi": 20.4
+          "total": 81,
+          "wr": 54.3,
+          "net_units": 15.3,
+          "roi": 18.9
         },
         "fiba_ro": {
           "wins": 30,
@@ -1125,25 +1125,25 @@
         },
         "dec_ro": {
           "wins": 44,
-          "losses": 36,
+          "losses": 37,
           "pushes": 0,
-          "total": 80,
-          "wr": 55.0,
-          "net_units": 16.3,
-          "roi": 20.4
+          "total": 81,
+          "wr": 54.3,
+          "net_units": 15.3,
+          "roi": 18.9
         },
-        "display_wr": 55.0,
-        "display_roi": 20.4,
+        "display_wr": 54.3,
+        "display_roi": 18.9,
         "display_scope": "RO",
-        "display_record": "44-36"
+        "display_record": "44-37"
       }
     }
   },
   "segments": {
     "FIBA_CORE": {
       "name": "FIBA Core (40m)",
-      "sample": 8380,
-      "market_sample": 7566,
+      "sample": 8386,
+      "market_sample": 7571,
       "under": {
         "sample": 76,
         "mkt_sample": 76,
@@ -1174,8 +1174,8 @@
     },
     "NBA_MEN": {
       "name": "NBA Men (48m)",
-      "sample": 556,
-      "market_sample": 491,
+      "sample": 557,
+      "market_sample": 492,
       "under": {
         "sample": 0,
         "mkt_sample": 0,
@@ -1206,8 +1206,8 @@
     },
     "NCAA_MEN": {
       "name": "NCAA Men (College)",
-      "sample": 3085,
-      "market_sample": 1880,
+      "sample": 3104,
+      "market_sample": 1893,
       "under": {
         "sample": 0,
         "mkt_sample": 0,
@@ -1238,8 +1238,8 @@
     },
     "NBA_GLEAGUE": {
       "name": "NBA G-League",
-      "sample": 266,
-      "market_sample": 106,
+      "sample": 269,
+      "market_sample": 109,
       "under": {
         "sample": 0,
         "mkt_sample": 0,

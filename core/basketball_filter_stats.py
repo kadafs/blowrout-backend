@@ -240,7 +240,7 @@ def _extract_period_halves(p: dict[str, Any]) -> tuple[float, float, float, floa
     periods = ps.get("periods") if isinstance(ps, dict) else None
     if not isinstance(periods, list):
         return None
-    pmap = {str(x.get("label", "")).upper(): x for x in periods if isinstance(x, dict)}
+    pmap = {str(x.get("label", "")).upper().strip(): x for x in periods if isinstance(x, dict)}
     try:
         if all(q in pmap for q in ("Q1", "Q2", "Q3", "Q4")):
             h1_h = float(pmap["Q1"]["home"]) + float(pmap["Q2"]["home"])
@@ -248,12 +248,13 @@ def _extract_period_halves(p: dict[str, Any]) -> tuple[float, float, float, floa
             h2_h = float(pmap["Q3"]["home"]) + float(pmap["Q4"]["home"])
             h2_a = float(pmap["Q3"]["away"]) + float(pmap["Q4"]["away"])
             return h1_h, h1_a, h2_h, h2_a
-        if all(h in pmap for h in ("H1", "H2")):
-            h1_h = float(pmap["H1"]["home"])
-            h1_a = float(pmap["H1"]["away"])
-            h2_h = float(pmap["H2"]["home"])
-            h2_a = float(pmap["H2"]["away"])
-            return h1_h, h1_a, h2_h, h2_a
+        for h1_k, h2_k in (("1H", "2H"), ("H1", "H2")):
+            if h1_k in pmap and h2_k in pmap:
+                h1_h = float(pmap[h1_k]["home"])
+                h1_a = float(pmap[h1_k]["away"])
+                h2_h = float(pmap[h2_k]["home"])
+                h2_a = float(pmap[h2_k]["away"])
+                return h1_h, h1_a, h2_h, h2_a
     except Exception:
         return None
     return None

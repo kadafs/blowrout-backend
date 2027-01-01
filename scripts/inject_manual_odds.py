@@ -45,7 +45,12 @@ from core.ncaa_odds_matcher import (
 from core.basketball_quarter_mc import simulate_basketball_game_mc
 from core.basketball_handicap_ev import evaluate_handicap_ev
 
-DEFAULT_SYNC_DIR = os.path.join(os.path.dirname(REPO_ROOT), "Sports Analytics", "public", "data", "basketball")
+DEFAULT_SYNC_BASE = os.path.join(os.path.dirname(REPO_ROOT), "Sports Analytics", "public", "data")
+if not os.path.isdir(os.path.dirname(DEFAULT_SYNC_BASE)) and os.path.isdir(os.path.join(os.path.dirname(REPO_ROOT), "sports-analytics")):
+    DEFAULT_SYNC_BASE = os.path.join(os.path.dirname(REPO_ROOT), "sports-analytics", "public", "data")
+DEFAULT_SYNC_DIR = os.path.join(DEFAULT_SYNC_BASE, "basketball")
+
+SUPPORTED_SPORTS = ("basketball", "handball", "volleyball", "tennis", "rugby", "gridiron", "hockey")
 
 # Multi-word and single-word mascot / noise tokens stripped during team matching
 MASCOTS = sorted([
@@ -425,7 +430,7 @@ def parse_sportsbook_paste(text: str):
                         parsed_any = True
                 elif m_tot:
                     tot_val = float(m_tot.group(2))
-                    if tot_val > 40.0:
+                    if 2.5 <= tot_val <= 400.0:
                         entries.append({
                             "kind": "total",
                             "team_a": t1,
@@ -473,14 +478,21 @@ def team_sim(a_norm: str, b_norm: str) -> float:
     return max(seq, 0.55 * jaccard + 0.45 * seq)
 
 
+def _row_teams(p: dict) -> tuple[str, str]:
+    h = p.get("home_team") or p.get("home_name") or p.get("home") or ""
+    a = p.get("away_team") or p.get("away_name") or p.get("away") or ""
+    return str(h), str(a)
+
+
 def match_prediction(entry, candidates):
     na = normalize_team(entry["team_a"])
     nb = normalize_team(entry["team_b"])
     best_p = None
     best_score = 0.0
     for p in candidates:
-        nh = normalize_team(p.get("home_team", ""))
-        naw = normalize_team(p.get("away_team", ""))
+        h_raw, a_raw = _row_teams(p)
+        nh = normalize_team(h_raw)
+        naw = normalize_team(a_raw)
         s_direct = min(team_sim(na, nh), team_sim(nb, naw))
         s_flip = min(team_sim(na, naw), team_sim(nb, nh))
         score = max(s_direct, s_flip)
@@ -643,9 +655,10 @@ def _resolve_home_spread(p: dict, entry: dict) -> tuple[float, str]:
     if pick_team == "AWAY":
         return -sp_val, "AWAY"
     if pick_team:
+        h_raw, a_raw = _row_teams(p)
         npk = normalize_team(pick_team)
-        sh = team_sim(npk, normalize_team(p.get("home_team", "")))
-        sa = team_sim(npk, normalize_team(p.get("away_team", "")))
+        sh = team_sim(npk, normalize_team(h_raw))
+        sa = team_sim(npk, normalize_team(a_raw))
         if sa > sh:
             return -sp_val, "AWAY"
     return sp_val, "HOME"
@@ -705,6 +718,130 @@ def apply_market_spread(p: dict, entry: dict, bookmaker: str):
     _recompute_handicap_ev(p, bookmaker)
 
 
+def apply_generic_manual_total(p: dict, entry: dict, bookmaker: str):
+    """Attach pasted Over/Under line cleanly onto non-basketball daily sport records."""
+    mkt_tot = round(float(entry["market_total"]), 1)
+    prev_book = p.get("bookmaker")
+    p["market_total"] = mkt_tot
+    p["bookmaker"] = bookmaker
+    p["odds_source"] = "MANUAL_PASTE"
+    if prev_book and prev_book != bookmaker:
+        p["odds_over"] = None
+        p["odds_under"] = None
+    price = entry.get("price")
+    pick_side = entry.get("pick_side")
+    if price is not None:
+        if pick_side == "UNDER":
+            p["odds_under"] = price
+        elif pick_side == "OVER":
+            p["odds_over"] = price
+    man = p.setdefault("manual_odds", {})
+    man["bookmaker"] = bookmaker
+    man["source"] = "MANUAL_PASTE"
+    man["total"] = {
+        "line": mkt_tot,
+        "pick_side": pick_side,
+        "price": price,
+    }
+
+
+def apply_generic_manual_spread(p: dict, entry: dict, bookmaker: str):
+    """Attach pasted handicap/spread line cleanly onto non-basketball daily sport records."""
+    home_ref, picked_side = _resolve_home_spread(p, entry)
+    home_ref = round(home_ref, 1)
+    prev_book = p.get("spread_bookmaker")
+    p["market_spread"] = home_ref
+    p["spread_bookmaker"] = bookmaker
+    if prev_book and prev_book != bookmaker:
+        p["odds_spread_home"] = None
+        p["odds_spread_away"] = None
+    if not p.get("odds_source") or p.get("odds_source") in ("BASELINE", "AVERAGE"):
+        p["odds_source"] = "MANUAL_PASTE"
+    price = entry.get("price")
+    if price is not None:
+        if picked_side == "HOME":
+            p["odds_spread_home"] = price
+        else:
+            p["odds_spread_away"] = price
+    man = p.setdefault("manual_odds", {})
+    man["bookmaker"] = bookmaker
+    man["source"] = "MANUAL_PASTE"
+    man["spread"] = {
+        "home_line": home_ref,
+        "away_line": round(-home_ref, 1),
+        "picked_side": picked_side,
+        "price": price,
+    }
+
+
+def _generic_league_match(p: dict, league_spec: str) -> bool:
+    spec = league_spec.strip().lower()
+    if not spec or spec == "all":
+        return True
+    tokens = {t.strip() for t in spec.split(",") if t.strip()}
+    raw_lid = str(p.get("league_id") or "").strip().lower()
+    raw_lg = str(p.get("league") or "").strip().lower()
+    return raw_lid in tokens or raw_lg in tokens
+
+
+def run_generic_sport_pass(
+    data: dict,
+    raw_text: str,
+    sport: str,
+    league_spec: str,
+    bookmaker: str,
+    dry_run: bool,
+) -> int:
+    """Inject manual totals/handicaps into non-basketball `*_daily_predictions.json` payloads."""
+    rows = data.get("upcoming_matches")
+    if not isinstance(rows, list):
+        rows = data.get("predictions") if isinstance(data.get("predictions"), list) else []
+    candidates = [p for p in rows if isinstance(p, dict) and _generic_league_match(p, league_spec)]
+    entries = parse_sportsbook_paste(raw_text)
+    print(f"[{sport}] Parsed {len(entries)} pasted entries | Candidate matches ({league_spec}): {len(candidates)}")
+
+    matched_totals = []
+    matched_spreads = []
+    unmatched = []
+    for e in entries:
+        p, score = match_prediction(e, candidates)
+        if p is not None:
+            if e["kind"] == "total":
+                if not dry_run:
+                    apply_generic_manual_total(p, e, bookmaker)
+                matched_totals.append((e, p, score))
+            elif e["kind"] == "spread":
+                if not dry_run:
+                    apply_generic_manual_spread(p, e, bookmaker)
+                matched_spreads.append((e, p, score))
+        else:
+            unmatched.append((e, score))
+
+    total_matched = len(matched_totals) + len(matched_spreads)
+    print(f"[{sport}] Matched: {total_matched} / {len(entries)} (Totals: {len(matched_totals)}, Spreads: {len(matched_spreads)}) | Unmatched: {len(unmatched)}")
+    if unmatched:
+        print("\nUnmatched entries:")
+        for e, sc in unmatched:
+            lbl = f"mkt={e['market_total']}" if e["kind"] == "total" else f"hcp={e['spread_line']:+g}"
+            print(f"  - {e['team_a']} vs {e['team_b']} ({lbl}, best_sim={sc:.2f})")
+
+    if matched_totals:
+        print("\nInjected Manual Totals:")
+        for e, p, _ in matched_totals[:12]:
+            h, a = _row_teams(p)
+            exp_t = p.get("expected_total") or p.get("model_total") or (p.get("consensus") or {}).get("expected_total_goals")
+            print(f"  {h} vs {a} | Mkt={e['market_total']} | Exp={exp_t}")
+
+    if matched_spreads:
+        print("\nInjected Manual Handicaps:")
+        for e, p, _ in matched_spreads[:12]:
+            h, a = _row_teams(p)
+            home_ref, _ = _resolve_home_spread(p, e)
+            print(f"  {h} vs {a} | MktHome={home_ref:+.1f}")
+
+    return total_matched
+
+
 def matches_league_spec(p: dict, league_spec: str) -> bool:
     """Filter prediction row against league spec ('9116', 'women', 'women_d1', 'women_d2', '423', 'all')."""
     spec = league_spec.strip().lower()
@@ -739,8 +876,10 @@ def matches_league_spec(p: dict, league_spec: str) -> bool:
     return str(raw_lid) in tokens
 
 
-def _default_file_for_spec(date_str: str, league_spec: str) -> str | None:
+def _default_file_for_spec(date_str: str, league_spec: str, sport: str = "basketball") -> str | None:
     base_dir = os.path.join(REPO_ROOT, "data", "manual_odds")
+    if sport != "basketball":
+        return os.path.join(base_dir, f"{date_str}_{sport}.txt")
     spec = league_spec.strip().lower()
     if spec in ("women", "423,9423"):
         cands = [f"{date_str}_women.txt"]
@@ -812,19 +951,57 @@ def run_injection_pass(data: dict, raw_text: str, league_spec: str, bookmaker: s
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Inject manual sportsbook O/U & Spread odds into daily v2 predictions.")
+    parser = argparse.ArgumentParser(description="Inject manual sportsbook O/U & Spread odds into daily predictions.")
+    parser.add_argument("--sport", default="basketball", choices=SUPPORTED_SPORTS, help="Target sport module (default: basketball)")
     parser.add_argument("--date", default=datetime.now().strftime("%Y-%m-%d"), help="Target date YYYY-MM-DD")
     parser.add_argument("--file", help="Path to pasted odds text file")
     parser.add_argument("--stdin", action="store_true", help="Read pasted odds from stdin")
     parser.add_argument("--women", action="store_true", help="Target NCAA Women (D1 423* + D2 9423) and read <DATE>_women.txt")
     parser.add_argument("--all", action="store_true", help="Inject both <DATE>_d2.txt (9116) and <DATE>_women.txt (women) if present")
-    parser.add_argument("--leagues", default=None, help="League preset or comma-separated IDs (default: 9116; or women, women_d1, women_d2, 9423, 423, all)")
+    parser.add_argument("--leagues", default=None, help="League preset or comma-separated IDs (default: 9116 for basketball; all for other sports)")
+    parser.add_argument("--target-file", default=None, help="Optional override path for target prediction JSON")
     parser.add_argument("--bookmaker", default="MANUAL", help="Bookmaker label (default: MANUAL)")
-    parser.add_argument("--no-sync", action="store_true", help="Skip syncing to Sports Analytics/public/data/basketball")
+    parser.add_argument("--no-sync", action="store_true", help="Skip syncing to Sports Analytics/public/data/")
     parser.add_argument("--dry-run", action="store_true", help="Parse and match without writing files")
     args = parser.parse_args()
 
-    pred_path = os.path.join(REPO_ROOT, "data", "basketball", f"universal_predictions_{args.date}_v2.json")
+    if args.sport != "basketball":
+        rel_name = f"{args.sport}_daily_predictions.json"
+        pred_path = args.target_file or os.path.join(REPO_ROOT, "data", args.sport, rel_name)
+        if not os.path.exists(pred_path):
+            print(f"Prediction file not found: {pred_path}")
+            sys.exit(1)
+        with open(pred_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+
+        if args.file:
+            with open(args.file, "r", encoding="utf-8") as f:
+                raw_text = f.read()
+        elif args.stdin:
+            raw_text = sys.stdin.read()
+        else:
+            default_path = _default_file_for_spec(args.date, "all", sport=args.sport)
+            if not default_path or not os.path.exists(default_path):
+                print(f"No --file or --stdin passed, and {default_path} does not exist.")
+                sys.exit(1)
+            with open(default_path, "r", encoding="utf-8") as f:
+                raw_text = f.read()
+
+        league_spec = args.leagues or "all"
+        total_matched = run_generic_sport_pass(data, raw_text, args.sport, league_spec, args.bookmaker, args.dry_run)
+        if not args.dry_run and total_matched > 0:
+            with open(pred_path, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=2, ensure_ascii=False)
+            print(f"\nUpdated: {pred_path}")
+            sync_dir = os.path.join(DEFAULT_SYNC_BASE, args.sport)
+            if not args.no_sync and os.path.isdir(sync_dir):
+                sync_path = os.path.join(sync_dir, os.path.basename(pred_path))
+                with open(sync_path, "w", encoding="utf-8") as f:
+                    json.dump(data, f, indent=2, ensure_ascii=False)
+                print(f"Synced:  {sync_path}")
+        return
+
+    pred_path = args.target_file or os.path.join(REPO_ROOT, "data", "basketball", f"universal_predictions_{args.date}_v2.json")
     if not os.path.exists(pred_path):
         print(f"Prediction file not found: {pred_path}")
         sys.exit(1)

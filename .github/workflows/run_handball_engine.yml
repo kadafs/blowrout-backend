@@ -1,0 +1,84 @@
+name: Daily Team Handball Engine Pipeline
+
+on:
+  schedule:
+    # Run twice daily (07:30 UTC morning slate & 15:30 UTC evening Champions League / Bundesliga)
+    - cron: '30 7 * * *'
+    - cron: '30 15 * * *'
+  workflow_dispatch:
+    inputs:
+      days_ahead:
+        description: 'Days ahead to predict (default 7)'
+        required: false
+        default: '7'
+      skip_odds:
+        description: 'Skip TheOddsAPI fetch (use cached/none)'
+        required: false
+        default: 'false'
+
+concurrency:
+  group: handball-daily-pipeline
+  cancel-in-progress: false
+
+jobs:
+  run-handball-engine:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout ncaa-api
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt || true
+          pip install numpy requests
+
+      - name: Run Daily Handball Pipeline
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: |
+          DAYS="${{ github.event.inputs.days_ahead }}"
+          if [ -z "$DAYS" ]; then DAYS="7"; fi
+          SKIP_FLAG=""
+          if [ "${{ github.event.inputs.skip_odds }}" = "true" ]; then SKIP_FLAG="--skip-odds"; fi
+          python handball/run_handball_daily.py --daily --days-ahead "$DAYS" $SKIP_FLAG
+
+      - name: Commit data updates to ncaa-api
+        run: |
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git add data/handball/handball_matches.jsonl.gz data/handball/handball_power_rankings.json data/handball/handball_daily_predictions.json
+          git diff --staged --quiet && echo "No handball data changes to commit." || (
+            git commit -m "data(handball): daily Men & Women handball sync & predictions $(date -u +'%Y-%m-%d')"
+            git push
+          )
+
+      - name: Checkout Sports Analytics Dashboard
+        uses: actions/checkout@v4
+        with:
+          repository: kadafs/sports-analytics
+          token: ${{ secrets.GH_PAT }}
+          path: sports-analytics
+
+      - name: Sync Handball Exports to Dashboard
+        run: |
+          mkdir -p sports-analytics/public/data/handball
+          cp data/handball/handball_power_rankings.json sports-analytics/public/data/handball/
+          cp data/handball/handball_daily_predictions.json sports-analytics/public/data/handball/
+
+          cd sports-analytics
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git add public/data/handball/
+          git diff --staged --quiet && echo "No handball dashboard changes to commit." || (
+            git commit -m "data(handball): sync HB-Index & daily board $(date -u +'%Y-%m-%d')"
+            git push
+          )

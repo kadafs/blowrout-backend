@@ -44,6 +44,13 @@ python scripts/inject_manual_odds.py --date YYYY-MM-DD --women
 # Or inject both _d2.txt and _women.txt in one run:
 python scripts/inject_manual_odds.py --date YYYY-MM-DD --all
 
+### MULTI-SPORT MANUAL ODDS (Handball / Volleyball / Tennis / Rugby / Gridiron)
+
+Paste lines into data/manual_odds/YYYY-MM-DD_<sport>.txt and run:
+powershell
+python scripts/inject_manual_odds.py --sport handball --date YYYY-MM-DD
+python scripts/inject_manual_odds.py --sport volleyball --date YYYY-MM-DD
+
 # 1. Update the raw stats from Proballers 
 python scrape_proballers.py --file configs/proballers_leagues.txt --cutoff_date 2026-03-01 
 python scrape_proballers.py --daily today --cutoff_date 2026-02-02 

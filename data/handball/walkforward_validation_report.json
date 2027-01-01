@@ -1,0 +1,490 @@
+{
+  "n_total_dataset": 7216,
+  "n_oos": 5262,
+  "n_oos_non_draw": 4828,
+  "n_oos_with_halves": 5261,
+  "oos_start_date": "2024-09-01",
+  "warmup_min_games": 5,
+  "params": {
+    "half_life_days": 55.0,
+    "shrink_k": 7.0,
+    "ridge_weight": 0.8,
+    "t_df": 14.0,
+    "compress_2h": 0.14,
+    "analytic_weight": 0.5
+  },
+  "gate_g1_zero_lookahead": {
+    "violations": 0,
+    "passed": true
+  },
+  "gate_g2_3way_comparison": {
+    "consensus_3w_logloss": 0.73089,
+    "analytic_3w_logloss": 0.73119,
+    "mc_3w_logloss": 0.73149,
+    "elo_3w_logloss": 0.80947,
+    "constant_3w_logloss": 0.90837,
+    "consensus_dnb_logloss": 0.4959,
+    "elo_dnb_logloss": 0.57087,
+    "constant_dnb_logloss": 0.68208,
+    "consensus_dnb_brier": 0.16634,
+    "elo_dnb_brier": 0.19236,
+    "consensus_dnb_acc": 0.744,
+    "elo_dnb_acc": 0.7378
+  },
+  "gate_g3_calibration": {
+    "ft_total_mae": 5.371,
+    "ft_total_bias": -0.1,
+    "ft_margin_mae": 4.089,
+    "ft_margin_bias": 0.049,
+    "h1_total_mae": 3.525,
+    "h1_total_bias": -0.124,
+    "ft_total_p10_p90_cov": 0.8048,
+    "ft_margin_p10_p90_cov": 0.8208,
+    "h1_total_p10_p90_cov": 0.8094,
+    "dnb_calibration_buckets": [
+      {
+        "band": "[0.00, 0.25)",
+        "n": 632,
+        "avg_pred": 0.1252,
+        "actual_rate": 0.0791,
+        "bias": -0.046
+      },
+      {
+        "band": "[0.25, 0.40)",
+        "n": 595,
+        "avg_pred": 0.3317,
+        "actual_rate": 0.2958,
+        "bias": -0.0359
+      },
+      {
+        "band": "[0.40, 0.50)",
+        "n": 580,
+        "avg_pred": 0.4527,
+        "actual_rate": 0.4603,
+        "bias": 0.0077
+      },
+      {
+        "band": "[0.50, 0.60)",
+        "n": 687,
+        "avg_pred": 0.551,
+        "actual_rate": 0.5459,
+        "bias": -0.0052
+      },
+      {
+        "band": "[0.60, 0.70)",
+        "n": 705,
+        "avg_pred": 0.6497,
+        "actual_rate": 0.6823,
+        "bias": 0.0326
+      },
+      {
+        "band": "[0.70, 0.80)",
+        "n": 637,
+        "avg_pred": 0.7476,
+        "actual_rate": 0.7802,
+        "bias": 0.0326
+      },
+      {
+        "band": "[0.80, 1.00)",
+        "n": 992,
+        "avg_pred": 0.8964,
+        "actual_rate": 0.9325,
+        "bias": 0.0361
+      }
+    ]
+  },
+  "gate_g4_alignment_tiers": {
+    "DISCORDANT": {
+      "n": 76,
+      "dnb_acc": 0.4925,
+      "dnb_logloss": 0.69292,
+      "3w_logloss": 0.96746
+    },
+    "LEAN": {
+      "n": 1894,
+      "dnb_acc": 0.7228,
+      "dnb_logloss": 0.58512,
+      "3w_logloss": 0.84697
+    },
+    "STRONG": {
+      "n": 1739,
+      "dnb_acc": 0.928,
+      "dnb_logloss": 0.24164,
+      "3w_logloss": 0.39622
+    },
+    "TOSSUP": {
+      "n": 1553,
+      "dnb_acc": 0.5607,
+      "dnb_logloss": 0.68239,
+      "3w_logloss": 0.95249
+    }
+  },
+  "gender_breakdown": {
+    "MEN": {
+      "n": 3716,
+      "3w_logloss": 0.76184,
+      "dnb_acc": 0.7297,
+      "ft_total_mae": 5.392,
+      "ft_total_bias": -0.157,
+      "ft_total_p10_p90": 0.8017,
+      "ft_margin_p10_p90": 0.8235
+    },
+    "WOMEN": {
+      "n": 1546,
+      "3w_logloss": 0.65649,
+      "dnb_acc": 0.7773,
+      "ft_total_mae": 5.321,
+      "ft_total_bias": 0.036,
+      "ft_total_p10_p90": 0.8124,
+      "ft_margin_p10_p90": 0.8144
+    }
+  },
+  "gate_g5_market_thresholds": {
+    "reg_3way_fav": [
+      {
+        "threshold": ">=55%",
+        "n": 3765,
+        "wins": 2866,
+        "hit_rate": 0.7612,
+        "avg_pred": 0.7278,
+        "calibration_err": 0.0334
+      },
+      {
+        "threshold": ">=60%",
+        "n": 3040,
+        "wins": 2444,
+        "hit_rate": 0.8039,
+        "avg_pred": 0.7641,
+        "calibration_err": 0.0398
+      },
+      {
+        "threshold": ">=65%",
+        "n": 2462,
+        "wins": 2071,
+        "hit_rate": 0.8412,
+        "avg_pred": 0.7966,
+        "calibration_err": 0.0445
+      },
+      {
+        "threshold": ">=70%",
+        "n": 1922,
+        "wins": 1690,
+        "hit_rate": 0.8793,
+        "avg_pred": 0.8312,
+        "calibration_err": 0.048
+      },
+      {
+        "threshold": ">=75%",
+        "n": 1500,
+        "wins": 1352,
+        "hit_rate": 0.9013,
+        "avg_pred": 0.8615,
+        "calibration_err": 0.0399
+      },
+      {
+        "threshold": ">=80%",
+        "n": 1073,
+        "wins": 1013,
+        "hit_rate": 0.9441,
+        "avg_pred": 0.8965,
+        "calibration_err": 0.0476
+      }
+    ],
+    "double_chance_fav": [
+      {
+        "threshold": ">=70%",
+        "n": 2899,
+        "wins": 2521,
+        "hit_rate": 0.8696,
+        "avg_pred": 0.8336,
+        "calibration_err": 0.036
+      },
+      {
+        "threshold": ">=75%",
+        "n": 2244,
+        "wins": 2025,
+        "hit_rate": 0.9024,
+        "avg_pred": 0.8651,
+        "calibration_err": 0.0373
+      },
+      {
+        "threshold": ">=80%",
+        "n": 1698,
+        "wins": 1580,
+        "hit_rate": 0.9305,
+        "avg_pred": 0.8944,
+        "calibration_err": 0.0361
+      },
+      {
+        "threshold": ">=85%",
+        "n": 1180,
+        "wins": 1141,
+        "hit_rate": 0.9669,
+        "avg_pred": 0.9246,
+        "calibration_err": 0.0423
+      },
+      {
+        "threshold": ">=90%",
+        "n": 770,
+        "wins": 758,
+        "hit_rate": 0.9844,
+        "avg_pred": 0.9516,
+        "calibration_err": 0.0328
+      }
+    ],
+    "ft_ou_base_line": [
+      {
+        "threshold": ">=55%",
+        "n": 3896,
+        "wins": 2535,
+        "hit_rate": 0.6507,
+        "avg_pred": 0.6498,
+        "calibration_err": 0.0009
+      },
+      {
+        "threshold": ">=60%",
+        "n": 2669,
+        "wins": 1847,
+        "hit_rate": 0.692,
+        "avg_pred": 0.6845,
+        "calibration_err": 0.0076
+      },
+      {
+        "threshold": ">=65%",
+        "n": 1675,
+        "wins": 1224,
+        "hit_rate": 0.7307,
+        "avg_pred": 0.7208,
+        "calibration_err": 0.01
+      },
+      {
+        "threshold": ">=70%",
+        "n": 948,
+        "wins": 733,
+        "hit_rate": 0.7732,
+        "avg_pred": 0.7569,
+        "calibration_err": 0.0163
+      }
+    ],
+    "h1_ou_base_line": [
+      {
+        "threshold": ">=55%",
+        "n": 3567,
+        "wins": 2265,
+        "hit_rate": 0.635,
+        "avg_pred": 0.6286,
+        "calibration_err": 0.0063
+      },
+      {
+        "threshold": ">=60%",
+        "n": 2127,
+        "wins": 1425,
+        "hit_rate": 0.67,
+        "avg_pred": 0.6655,
+        "calibration_err": 0.0044
+      },
+      {
+        "threshold": ">=65%",
+        "n": 1126,
+        "wins": 810,
+        "hit_rate": 0.7194,
+        "avg_pred": 0.7029,
+        "calibration_err": 0.0164
+      },
+      {
+        "threshold": ">=70%",
+        "n": 479,
+        "wins": 350,
+        "hit_rate": 0.7307,
+        "avg_pred": 0.7441,
+        "calibration_err": -0.0134
+      }
+    ],
+    "h1_ou_menu": [
+      {
+        "threshold": ">=65%",
+        "n": 20220,
+        "wins": 15094,
+        "hit_rate": 0.7465,
+        "avg_pred": 0.7526,
+        "calibration_err": -0.0061
+      },
+      {
+        "threshold": ">=70%",
+        "n": 14705,
+        "wins": 11409,
+        "hit_rate": 0.7759,
+        "avg_pred": 0.7816,
+        "calibration_err": -0.0058
+      },
+      {
+        "threshold": ">=75%",
+        "n": 9622,
+        "wins": 7739,
+        "hit_rate": 0.8043,
+        "avg_pred": 0.8116,
+        "calibration_err": -0.0073
+      },
+      {
+        "threshold": ">=80%",
+        "n": 5140,
+        "wins": 4294,
+        "hit_rate": 0.8354,
+        "avg_pred": 0.8447,
+        "calibration_err": -0.0093
+      }
+    ],
+    "h1_handicaps": [
+      {
+        "threshold": ">=65%",
+        "n": 39976,
+        "wins": 33207,
+        "hit_rate": 0.8307,
+        "avg_pred": 0.8345,
+        "calibration_err": -0.0038
+      },
+      {
+        "threshold": ">=70%",
+        "n": 35295,
+        "wins": 30122,
+        "hit_rate": 0.8534,
+        "avg_pred": 0.8556,
+        "calibration_err": -0.0022
+      },
+      {
+        "threshold": ">=75%",
+        "n": 30526,
+        "wins": 26687,
+        "hit_rate": 0.8742,
+        "avg_pred": 0.876,
+        "calibration_err": -0.0017
+      },
+      {
+        "threshold": ">=80%",
+        "n": 25084,
+        "wins": 22521,
+        "hit_rate": 0.8978,
+        "avg_pred": 0.8978,
+        "calibration_err": 0.0
+      }
+    ],
+    "team_totals_menu": [
+      {
+        "threshold": ">=65%",
+        "n": 62991,
+        "wins": 50998,
+        "hit_rate": 0.8096,
+        "avg_pred": 0.8049,
+        "calibration_err": 0.0047
+      },
+      {
+        "threshold": ">=70%",
+        "n": 52639,
+        "wins": 44061,
+        "hit_rate": 0.837,
+        "avg_pred": 0.8304,
+        "calibration_err": 0.0066
+      },
+      {
+        "threshold": ">=75%",
+        "n": 42261,
+        "wins": 36448,
+        "hit_rate": 0.8625,
+        "avg_pred": 0.8563,
+        "calibration_err": 0.0062
+      },
+      {
+        "threshold": ">=80%",
+        "n": 31777,
+        "wins": 28267,
+        "hit_rate": 0.8895,
+        "avg_pred": 0.8832,
+        "calibration_err": 0.0063
+      }
+    ],
+    "ht_ft_double": [
+      {
+        "threshold": ">=55%",
+        "n": 2075,
+        "wins": 1545,
+        "hit_rate": 0.7446,
+        "avg_pred": 0.7081,
+        "calibration_err": 0.0365
+      },
+      {
+        "threshold": ">=60%",
+        "n": 1616,
+        "wins": 1264,
+        "hit_rate": 0.7822,
+        "avg_pred": 0.7457,
+        "calibration_err": 0.0365
+      },
+      {
+        "threshold": ">=65%",
+        "n": 1219,
+        "wins": 1031,
+        "hit_rate": 0.8458,
+        "avg_pred": 0.7849,
+        "calibration_err": 0.0609
+      },
+      {
+        "threshold": ">=70%",
+        "n": 930,
+        "wins": 826,
+        "hit_rate": 0.8882,
+        "avg_pred": 0.8192,
+        "calibration_err": 0.0689
+      },
+      {
+        "threshold": ">=75%",
+        "n": 700,
+        "wins": 636,
+        "hit_rate": 0.9086,
+        "avg_pred": 0.8511,
+        "calibration_err": 0.0575
+      },
+      {
+        "threshold": ">=80%",
+        "n": 501,
+        "wins": 479,
+        "hit_rate": 0.9561,
+        "avg_pred": 0.8817,
+        "calibration_err": 0.0743
+      }
+    ],
+    "ft_alt_handicaps": [
+      {
+        "threshold": ">=70%",
+        "n": 69277,
+        "wins": 61858,
+        "hit_rate": 0.8929,
+        "avg_pred": 0.8823,
+        "calibration_err": 0.0106
+      },
+      {
+        "threshold": ">=75%",
+        "n": 62039,
+        "wins": 56510,
+        "hit_rate": 0.9109,
+        "avg_pred": 0.9006,
+        "calibration_err": 0.0103
+      },
+      {
+        "threshold": ">=80%",
+        "n": 54143,
+        "wins": 50274,
+        "hit_rate": 0.9285,
+        "avg_pred": 0.9188,
+        "calibration_err": 0.0097
+      },
+      {
+        "threshold": ">=85%",
+        "n": 45103,
+        "wins": 42672,
+        "hit_rate": 0.9461,
+        "avg_pred": 0.9375,
+        "calibration_err": 0.0086
+      }
+    ]
+  }
+}

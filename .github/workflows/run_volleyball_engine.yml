@@ -1,0 +1,76 @@
+name: Daily Volleyball Engine Pipeline
+
+on:
+  schedule:
+    # Run twice daily (08:00 UTC Asia/Euro early & 16:00 UTC Europe/Brazil evening slate)
+    - cron: '0 8 * * *'
+    - cron: '0 16 * * *'
+  workflow_dispatch:
+    inputs:
+      days_ahead:
+        description: 'Days ahead to predict (default 7)'
+        required: false
+        default: '7'
+
+concurrency:
+  group: volleyball-daily-pipeline
+  cancel-in-progress: false
+
+jobs:
+  run-volleyball-engine:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout ncaa-api
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt || true
+          pip install numpy requests
+
+      - name: Run Daily Volleyball Pipeline
+        run: |
+          DAYS="${{ github.event.inputs.days_ahead }}"
+          if [ -z "$DAYS" ]; then DAYS="7"; fi
+          python volleyball/run_volleyball_daily.py --daily --days-ahead "$DAYS" --skip-odds
+
+      - name: Commit data updates to ncaa-api
+        run: |
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git add data/volleyball/volleyball_matches.jsonl.gz data/volleyball/volleyball_power_rankings.json data/volleyball/volleyball_daily_predictions.json
+          git diff --staged --quiet && echo "No volleyball data changes to commit." || (
+            git commit -m "data(volleyball): daily global volleyball sync & predictions $(date -u +'%Y-%m-%d')"
+            git push
+          )
+
+      - name: Checkout Sports Analytics Dashboard
+        uses: actions/checkout@v4
+        with:
+          repository: kadafs/sports-analytics
+          token: ${{ secrets.GH_PAT }}
+          path: sports-analytics
+
+      - name: Sync Volleyball Exports to Dashboard
+        run: |
+          mkdir -p sports-analytics/public/data/volleyball
+          cp data/volleyball/volleyball_power_rankings.json sports-analytics/public/data/volleyball/
+          cp data/volleyball/volleyball_daily_predictions.json sports-analytics/public/data/volleyball/
+
+          cd sports-analytics
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git add public/data/volleyball/
+          git diff --staged --quiet && echo "No volleyball dashboard changes to commit." || (
+            git commit -m "data(volleyball): sync VB-Index & daily board $(date -u +'%Y-%m-%d')"
+            git push
+          )

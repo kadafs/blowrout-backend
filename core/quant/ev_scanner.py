@@ -460,6 +460,41 @@ def build_market_fields(
     return fields
 
 
+def derive_team_totals(
+    team_totals_ou: Mapping[str, Mapping[str, Mapping[str, float]]] | None,
+    *,
+    market_total: float | None = None,
+    market_spread: float | None = None,
+) -> dict[str, Any]:
+    """
+    Compute balanced ~50/50 fair team total lines (`tt_home`, `tt_away`) and, when both
+    `market_total` and home `market_spread` exist, market-implied 0.5-rounded lines
+    `0.5 * (Mkt O/U -/+ Mkt Hcp)` with model O/U probabilities via `lookup_grid_ou`.
+    """
+    out: dict[str, Any] = {}
+    if not team_totals_ou:
+        return out
+
+    for side_key, key_prefix in (("home", "tt_home"), ("away", "tt_away")):
+        side_map = team_totals_ou.get(side_key)
+        bal_ln, bal_p = pick_balanced_ou_line(side_map)
+        if bal_ln is not None and bal_p is not None:
+            out[key_prefix] = bal_ln
+            out[f"{key_prefix}_probs"] = bal_p
+
+        if market_total is not None and market_spread is not None and side_map:
+            sign = -1.0 if side_key == "home" else 1.0
+            imp_val = round(0.5 * (float(market_total) + sign * float(market_spread)) * 2.0) / 2.0
+            imp_probs = lookup_grid_ou(side_map, imp_val)
+            if imp_probs:
+                out[f"{key_prefix}_implied"] = {
+                    "line": f"{imp_val:.1f}",
+                    "over": imp_probs["over"],
+                    "under": imp_probs["under"],
+                }
+    return out
+
+
 def select_clean_top_play(
     edges: Sequence[Mapping[str, Any]],
     *,

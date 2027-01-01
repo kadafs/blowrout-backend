@@ -16,6 +16,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from core.quant.ev_scanner import (
+    derive_team_totals,
     select_clean_top_play,
     build_market_fields,
     lookup_grid_hcp,
@@ -242,6 +243,11 @@ def _compact_card(
         p1_totals_ou=c["h1_totals_ou"],
         p1_handicaps=c["h1_handicaps"],
     )
+    tt_fair = derive_team_totals(
+        c["team_totals_ou"],
+        market_total=mkt_fields.get("market_total"),
+        market_spread=mkt_fields.get("market_spread"),
+    )
 
     card: dict[str, Any] = {
         "match_id": match_id,
@@ -301,6 +307,7 @@ def _compact_card(
             "h1_total": bal_h1_ln,
             "h1_total_probs": bal_h1_p,
             "ft_hcp": bal_ft_hcp,
+            **tt_fair,
         },
         "ft_handicaps": c["ft_handicaps"],
         "h1_handicaps": c["h1_handicaps"],

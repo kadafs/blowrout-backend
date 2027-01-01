@@ -1,0 +1,84 @@
+name: Daily Tennis Engine Pipeline
+
+on:
+  schedule:
+    # Run twice daily (06:30 UTC Australia/Asia & 13:30 UTC Europe/Americas)
+    - cron: '30 6 * * *'
+    - cron: '30 13 * * *'
+  workflow_dispatch:
+    inputs:
+      days_ahead:
+        description: 'Days ahead to predict (default 7)'
+        required: false
+        default: '7'
+      skip_odds:
+        description: 'Skip TheOddsAPI fetch'
+        required: false
+        default: 'false'
+
+concurrency:
+  group: tennis-daily-pipeline
+  cancel-in-progress: false
+
+jobs:
+  run-tennis-engine:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout ncaa-api
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt || true
+          pip install numpy requests openpyxl python-dotenv
+
+      - name: Run Daily Tennis Pipeline
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: |
+          DAYS="${{ github.event.inputs.days_ahead }}"
+          if [ -z "$DAYS" ]; then DAYS="7"; fi
+          SKIP_FLAG=""
+          if [ "${{ github.event.inputs.skip_odds }}" = "true" ]; then SKIP_FLAG="--skip-odds"; fi
+          python tennis/run_tennis_daily.py --daily --days-ahead "$DAYS" $SKIP_FLAG
+
+      - name: Commit data updates to ncaa-api
+        run: |
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git add data/tennis/tennis_matches.jsonl.gz data/tennis/tennis_power_rankings.json data/tennis/tennis_daily_predictions.json
+          git diff --staged --quiet && echo "No tennis data changes to commit." || (
+            git commit -m "data(tennis): daily ATP/WTA/Challenger sync & predictions $(date -u +'%Y-%m-%d')"
+            git push
+          )
+
+      - name: Checkout Sports Analytics Dashboard
+        uses: actions/checkout@v4
+        with:
+          repository: kadafs/sports-analytics
+          token: ${{ secrets.GH_PAT }}
+          path: sports-analytics
+
+      - name: Sync Tennis Exports to Dashboard
+        run: |
+          mkdir -p sports-analytics/public/data/tennis
+          cp data/tennis/tennis_power_rankings.json sports-analytics/public/data/tennis/
+          cp data/tennis/tennis_daily_predictions.json sports-analytics/public/data/tennis/
+
+          cd sports-analytics
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git add public/data/tennis/
+          git diff --staged --quiet && echo "No tennis dashboard changes to commit." || (
+            git commit -m "data(tennis): sync T-Index & daily board $(date -u +'%Y-%m-%d')"
+            git push
+          )

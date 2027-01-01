@@ -479,8 +479,8 @@ def team_sim(a_norm: str, b_norm: str) -> float:
 
 
 def _row_teams(p: dict) -> tuple[str, str]:
-    h = p.get("home_team") or p.get("home_name") or p.get("home") or ""
-    a = p.get("away_team") or p.get("away_name") or p.get("away") or ""
+    h = p.get("home_name") or p.get("home_team") or p.get("home") or ""
+    a = p.get("away_name") or p.get("away_team") or p.get("away") or ""
     return str(h), str(a)
 
 
@@ -490,12 +490,19 @@ def match_prediction(entry, candidates):
     best_p = None
     best_score = 0.0
     for p in candidates:
-        h_raw, a_raw = _row_teams(p)
-        nh = normalize_team(h_raw)
-        naw = normalize_team(a_raw)
-        s_direct = min(team_sim(na, nh), team_sim(nb, naw))
-        s_flip = min(team_sim(na, naw), team_sim(nb, nh))
-        score = max(s_direct, s_flip)
+        h_cands = [normalize_team(x) for x in (p.get("home_name"), p.get("home_team"), p.get("home")) if x]
+        a_cands = [normalize_team(x) for x in (p.get("away_name"), p.get("away_team"), p.get("away")) if x]
+        if not h_cands or not a_cands:
+            continue
+        score = 0.0
+        for nh in h_cands:
+            for naw in a_cands:
+                s_direct = min(team_sim(na, nh), team_sim(nb, naw))
+                s_flip = min(team_sim(na, naw), team_sim(nb, nh))
+                if s_direct > score:
+                    score = s_direct
+                if s_flip > score:
+                    score = s_flip
         if score > best_score:
             best_score = score
             best_p = p

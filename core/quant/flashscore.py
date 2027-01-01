@@ -11,8 +11,11 @@ Water Polo, and Futsal can ingest daily results + upcoming fixtures without head
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+import math
 import re
+import statistics
 from typing import Any
 
 import requests
@@ -181,6 +184,8 @@ def parse_flashscore_chunks(
                 "status": "FUT",
                 "home_team": h_name,
                 "away_team": a_name,
+                "home_pid": fs_str(block, "JA"),
+                "away_pid": fs_str(block, "JB"),
             })
 
     upcoming.sort(key=lambda u: (u["start_time_utc"], u["match_id"]))
@@ -241,3 +246,395 @@ def fetch_flashscore_http(
         days_ahead=days_ahead,
         id_prefix=id_prefix,
     )
+
+
+_FS_ODDS_GRAPHQL_URL = "https://global.ds.lsapp.eu/odds/pq_graphql"
+_PREFERRED_FS_BOOKS: tuple[str, ...] = (
+    "bet365",
+    "unibetuk",
+    "betway",
+    "betano.co.uk",
+    "betvictor",
+    "midnite",
+    "10bet",
+    "betfred",
+    "ladbrokes",
+    "william hill",
+    "coral",
+    "paddy power",
+    "skybet",
+    "betfair",
+    "betmgm.uk",
+    "betuk",
+    "parimatch.uk",
+    "talksportbet",
+    "7betuk",
+    "spreadex",
+)
+
+
+def _fs_book_rank(name: str) -> int:
+    low = str(name or "").strip().lower()
+    for idx, pref in enumerate(_PREFERRED_FS_BOOKS):
+        if low == pref:
+            return idx
+    return len(_PREFERRED_FS_BOOKS)
+
+
+def _fs_float(v: Any) -> float | None:
+    try:
+        val = float(v)
+        return val if val > 1.005 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _pick_balanced_main_line(
+    quotes_by_line: dict[float, list[dict[str, Any]]],
+    *,
+    prefer_unit_step: float = 0.5,
+) -> float | None:
+    """
+    Pick the sharpest main line from multi-book `(side_a, side_b)` quotes.
+    Favors lines closest to 50/50 (smallest `|log(o1/o2)|`) quoted across more books.
+    """
+    if not quotes_by_line:
+        return None
+    best_line: float | None = None
+    best_score = 1e9
+    for line, qlist in quotes_by_line.items():
+        if not qlist:
+            continue
+        bals = [abs(math.log(max(1.01, q["odds"][0]) / max(1.01, q["odds"][1]))) for q in qlist]
+        med_bal = statistics.median(bals)
+        n_b = min(len(qlist), 12)
+        frac = abs(abs(line) - math.floor(abs(line)))
+        is_half = abs(frac - 0.5) < 1e-6
+        unit_pen = 0.0 if (is_half or abs(prefer_unit_step - 0.5) > 0.1) else 0.035
+        # Balanced odds dominate; book count distinguishes true main line from alt ladders
+        score = med_bal - 0.045 * n_b + unit_pen
+        if score < best_score:
+            best_score = score
+            best_line = line
+    return best_line
+
+
+def _consensus_odds_tuple(quotes: list[dict[str, Any]], k: int) -> list[float] | None:
+    valid = [q["odds"] for q in quotes if len(q.get("odds") or []) == k]
+    if not valid:
+        return None
+    return [round(float(statistics.median([row[idx] for row in valid])), 3) for idx in range(k)]
+
+
+def _extract_two_or_three_way(
+    entries: list[dict[str, Any]],
+    bm_map: dict[int, str],
+    home_pid: str,
+    away_pid: str,
+    *,
+    three_way: bool,
+) -> list[dict[str, Any]]:
+    quotes: list[dict[str, Any]] = []
+    for ent in entries:
+        bname = bm_map.get(int(ent.get("bookmakerId") or 0), f"book_{ent.get('bookmakerId')}")
+        act = [x for x in (ent.get("odds") or []) if x.get("active", True)]
+        if len(act) != (3 if three_way else 2):
+            continue
+        by_pid: dict[str | None, float] = {}
+        ok = True
+        for x in act:
+            pr = _fs_float(x.get("value"))
+            if pr is None:
+                ok = False
+                break
+            by_pid[x.get("eventParticipantId")] = pr
+        if not ok:
+            continue
+        if home_pid and away_pid and home_pid in by_pid and away_pid in by_pid:
+            if three_way:
+                d_odd = by_pid.get(None)
+                if d_odd is None:
+                    continue
+                quotes.append({"book": bname, "odds": [by_pid[home_pid], d_odd, by_pid[away_pid]], "three_way": True})
+            else:
+                quotes.append({"book": bname, "odds": [by_pid[home_pid], by_pid[away_pid]], "three_way": False})
+    quotes.sort(key=lambda q: _fs_book_rank(q["book"]))
+    return quotes
+
+
+def _extract_ou_grid(
+    entries: list[dict[str, Any]],
+    bm_map: dict[int, str],
+    *,
+    want_sets: bool = False,
+) -> dict[float, list[dict[str, Any]]]:
+    grid: dict[float, list[dict[str, Any]]] = {}
+    for ent in entries:
+        bname = bm_map.get(int(ent.get("bookmakerId") or 0), f"book_{ent.get('bookmakerId')}")
+        pairs: dict[float, dict[str, float]] = {}
+        for x in (ent.get("odds") or []):
+            if not x.get("active", True):
+                continue
+            hcp = x.get("handicap") or {}
+            htype = str(hcp.get("type") or "").upper()
+            if want_sets and htype != "SETS":
+                continue
+            if not want_sets and htype == "SETS":
+                continue
+            try:
+                line = round(float(hcp.get("value")), 2)
+            except (TypeError, ValueError):
+                continue
+            sel = str(x.get("selection") or "").upper()
+            pr = _fs_float(x.get("value"))
+            if sel in ("OVER", "UNDER") and pr is not None:
+                pairs.setdefault(line, {})[sel] = pr
+        for line, d in pairs.items():
+            if "OVER" in d and "UNDER" in d:
+                grid.setdefault(line, []).append({"book": bname, "odds": [d["OVER"], d["UNDER"]]})
+    for line in grid:
+        grid[line].sort(key=lambda q: _fs_book_rank(q["book"]))
+    return grid
+
+
+def _extract_asian_hcp_grid(
+    entries: list[dict[str, Any]],
+    bm_map: dict[int, str],
+    home_pid: str,
+    away_pid: str,
+    *,
+    want_sets: bool = False,
+) -> dict[float, list[dict[str, Any]]]:
+    if not home_pid or not away_pid:
+        return {}
+    grid: dict[float, list[dict[str, Any]]] = {}
+    for ent in entries:
+        bname = bm_map.get(int(ent.get("bookmakerId") or 0), f"book_{ent.get('bookmakerId')}")
+        home_by_line: dict[float, float] = {}
+        away_by_line: dict[float, float] = {}
+        for x in (ent.get("odds") or []):
+            if not x.get("active", True):
+                continue
+            hcp = x.get("handicap") or {}
+            htype = str(hcp.get("type") or "").upper()
+            if want_sets and htype != "SETS":
+                continue
+            if not want_sets and htype == "SETS":
+                continue
+            try:
+                hval = round(float(hcp.get("value")), 2)
+            except (TypeError, ValueError):
+                continue
+            pr = _fs_float(x.get("value"))
+            pid = x.get("eventParticipantId")
+            if pr is None or not pid:
+                continue
+            if pid == home_pid:
+                home_by_line[hval] = pr
+            elif pid == away_pid:
+                away_by_line[hval] = pr
+        for h_line, ho in home_by_line.items():
+            a_line = round(-h_line, 2)
+            ao = away_by_line.get(a_line)
+            if ao is not None:
+                grid.setdefault(h_line, []).append({"book": bname, "odds": [ho, ao]})
+    for line in grid:
+        grid[line].sort(key=lambda q: _fs_book_rank(q["book"]))
+    return grid
+
+
+def fetch_flashscore_event_odds(
+    event_id: str,
+    *,
+    home_pid: str = "",
+    away_pid: str = "",
+    sport: str = "handball",
+    session: requests.Session | None = None,
+) -> dict[str, Any] | None:
+    """
+    Fetch multi-book live consensus odds directly from Flashscore's Odds Comparison GraphQL
+    endpoint (`findOddsByEventId`), resolving Home/Away orientation cleanly via `eventParticipantId`.
+    """
+    if not event_id:
+        return None
+    sess = session or make_flashscore_session()
+    try:
+        resp = sess.get(
+            _FS_ODDS_GRAPHQL_URL,
+            params={
+                "_hash": "oce",
+                "eventId": str(event_id),
+                "projectId": 2,
+                "geoIpCode": "GB",
+                "geoIpSubdivisionCode": "GBENG",
+            },
+            headers={
+                "Origin": FLASHSCORE_BASE,
+                "Referer": f"{FLASHSCORE_BASE}/",
+            },
+            timeout=9,
+        )
+        if resp.status_code != 200:
+            return None
+        fo = ((resp.json() or {}).get("data") or {}).get("findOddsByEventId") or {}
+    except Exception:
+        return None
+
+    odds_raw = fo.get("odds") or []
+    if not odds_raw:
+        return None
+
+    bm_map: dict[int, str] = {}
+    for b in ((fo.get("settings") or {}).get("bookmakers") or []):
+        bm = b.get("bookmaker") or {}
+        if bm.get("id") and bm.get("name"):
+            bm_map[int(bm["id"])] = str(bm["name"])
+
+    by_key: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for ent in odds_raw:
+        bt = str(ent.get("bettingType") or "")
+        sc = str(ent.get("bettingScope") or "")
+        by_key.setdefault((bt, sc), []).append(ent)
+
+    is_handball = sport == "handball"
+    p1_scope = "FIRST_HALF" if is_handball else "FIRST_SET"
+
+    h2h_key = ("HOME_DRAW_AWAY", "FULL_TIME") if is_handball else ("HOME_AWAY", "FULL_TIME")
+    h2h_quotes = _extract_two_or_three_way(
+        by_key.get(h2h_key, []), bm_map, home_pid, away_pid, three_way=is_handball
+    )
+    p1_h2h_key = ("HOME_DRAW_AWAY", p1_scope) if is_handball else ("HOME_AWAY", p1_scope)
+    p1_h2h_quotes = _extract_two_or_three_way(
+        by_key.get(p1_h2h_key, []), bm_map, home_pid, away_pid, three_way=is_handball
+    )
+
+    tot_grid = _extract_ou_grid(by_key.get(("OVER_UNDER", "FULL_TIME"), []), bm_map, want_sets=False)
+    main_tot_line = _pick_balanced_main_line(tot_grid)
+    main_tot_quotes = tot_grid.get(main_tot_line, []) if main_tot_line is not None else []
+
+    sp_grid = _extract_asian_hcp_grid(
+        by_key.get(("ASIAN_HANDICAP", "FULL_TIME"), []), bm_map, home_pid, away_pid, want_sets=False
+    )
+    main_sp_line = _pick_balanced_main_line(sp_grid)
+    main_sp_quotes = sp_grid.get(main_sp_line, []) if main_sp_line is not None else []
+
+    p1_tot_grid = _extract_ou_grid(by_key.get(("OVER_UNDER", p1_scope), []), bm_map, want_sets=False)
+    p1_tot_line = _pick_balanced_main_line(p1_tot_grid)
+    p1_tot_quotes = p1_tot_grid.get(p1_tot_line, []) if p1_tot_line is not None else []
+
+    p1_sp_grid = _extract_asian_hcp_grid(
+        by_key.get(("ASIAN_HANDICAP", p1_scope), []), bm_map, home_pid, away_pid, want_sets=False
+    )
+    p1_sp_line = _pick_balanced_main_line(p1_sp_grid)
+    p1_sp_quotes = p1_sp_grid.get(p1_sp_line, []) if p1_sp_line is not None else []
+
+    out: dict[str, Any] = {
+        "source": "flashscore_odds",
+        "event_id": str(event_id),
+        "books_count": len(bm_map),
+        "h2h_quotes": h2h_quotes,
+        "consensus_h2h_odds": _consensus_odds_tuple(h2h_quotes, 3 if is_handball else 2),
+        "total_line": main_tot_line,
+        "total_quotes": main_tot_quotes,
+        "consensus_total_odds": _consensus_odds_tuple(main_tot_quotes, 2),
+        "totals_grid": {f"{ln:g}": q for ln, q in sorted(tot_grid.items())},
+        "spread_line": main_sp_line,
+        "spread_quotes": main_sp_quotes,
+        "consensus_spread_odds": _consensus_odds_tuple(main_sp_quotes, 2),
+        "spreads_grid": {f"{ln:+g}": q for ln, q in sorted(sp_grid.items())},
+        "p1_h2h_quotes": p1_h2h_quotes,
+        "p1_consensus_h2h_odds": _consensus_odds_tuple(p1_h2h_quotes, 3 if is_handball else 2),
+        "p1_total_line": p1_tot_line,
+        "p1_total_quotes": p1_tot_quotes,
+        "p1_consensus_total_odds": _consensus_odds_tuple(p1_tot_quotes, 2),
+        "p1_spread_line": p1_sp_line,
+        "p1_spread_quotes": p1_sp_quotes,
+        "p1_consensus_spread_odds": _consensus_odds_tuple(p1_sp_quotes, 2),
+    }
+
+    if is_handball:
+        dnb_q = _extract_two_or_three_way(
+            by_key.get(("DRAW_NO_BET", "FULL_TIME"), []), bm_map, home_pid, away_pid, three_way=False
+        )
+        out["dnb_quotes"] = dnb_q
+        out["dnb_consensus_odds"] = _consensus_odds_tuple(dnb_q, 2)
+
+        dc_q: list[dict[str, Any]] = []
+        for ent in by_key.get(("DOUBLE_CHANCE", "FULL_TIME"), []):
+            bname = bm_map.get(int(ent.get("bookmakerId") or 0), "book")
+            act = [x for x in (ent.get("odds") or []) if x.get("active", True)]
+            if len(act) != 3 or not home_pid or not away_pid:
+                continue
+            by_pid = {x.get("eventParticipantId"): _fs_float(x.get("value")) for x in act}
+            if by_pid.get(home_pid) and by_pid.get(away_pid) and by_pid.get(None):
+                dc_q.append({"book": bname, "odds": [by_pid[home_pid], by_pid[away_pid], by_pid[None]]})
+        dc_q.sort(key=lambda q: _fs_book_rank(q["book"]))
+        out["dc_quotes"] = dc_q
+        out["dc_consensus_odds"] = _consensus_odds_tuple(dc_q, 3)
+    else:
+        sets_tot_grid = _extract_ou_grid(by_key.get(("OVER_UNDER", "FULL_TIME"), []), bm_map, want_sets=True)
+        sets_line = _pick_balanced_main_line(sets_tot_grid)
+        sets_q = sets_tot_grid.get(sets_line, []) if sets_line is not None else []
+        out["sets_total_line"] = sets_line
+        out["sets_total_quotes"] = sets_q
+        out["sets_consensus_odds"] = _consensus_odds_tuple(sets_q, 2)
+        out["sets_totals_grid"] = {f"{ln:g}": q for ln, q in sorted(sets_tot_grid.items())}
+
+        set_sp_grid = _extract_asian_hcp_grid(
+            by_key.get(("ASIAN_HANDICAP", "FULL_TIME"), []), bm_map, home_pid, away_pid, want_sets=True
+        )
+        set_sp_line = _pick_balanced_main_line(set_sp_grid)
+        set_sp_q = set_sp_grid.get(set_sp_line, []) if set_sp_line is not None else []
+        out["set_spread_line"] = set_sp_line
+        out["set_spread_quotes"] = set_sp_q
+        out["set_consensus_spread_odds"] = _consensus_odds_tuple(set_sp_q, 2)
+
+    if not any([
+        out.get("h2h_quotes"),
+        out.get("total_quotes"),
+        out.get("spread_quotes"),
+        out.get("p1_total_quotes"),
+        out.get("sets_total_quotes"),
+    ]):
+        return None
+    return out
+
+
+def fetch_flashscore_odds_batch(
+    fixtures: list[dict[str, Any]],
+    *,
+    sport: str = "handball",
+    max_days_out: int = 5,
+    max_workers: int = 10,
+) -> dict[str, dict[str, Any]]:
+    """
+    Fetch Flashscore GraphQL live consensus odds for near-term upcoming fixtures.
+    Returns `{match_id: odds_dict}`.
+    """
+    today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    cutoff_utc = (datetime.now(timezone.utc) + timedelta(days=max_days_out)).strftime("%Y-%m-%d")
+    targets = [
+        u for u in fixtures
+        if u.get("source_id") and today_utc <= str(u.get("match_date") or "") <= cutoff_utc
+    ]
+    if not targets:
+        return {}
+
+    sess = make_flashscore_session(retries=2)
+    results: dict[str, dict[str, Any]] = {}
+
+    def _job(u: dict[str, Any]) -> tuple[str, dict[str, Any] | None]:
+        ev = fetch_flashscore_event_odds(
+            str(u["source_id"]),
+            home_pid=str(u.get("home_pid") or ""),
+            away_pid=str(u.get("away_pid") or ""),
+            sport=sport,
+            session=sess,
+        )
+        return str(u["match_id"]), ev
+
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        for mid, ev in pool.map(_job, targets):
+            if ev is not None:
+                results[mid] = ev
+    return results

@@ -47,6 +47,7 @@ from core.quant.flashscore import (
     FLASHSCORE_BASE,
     extract_initial_fs_feeds,
     fetch_flashscore_http,
+    fetch_flashscore_odds_batch,
     fs_str,
     make_flashscore_session,
     parse_flashscore_chunks,
@@ -763,6 +764,8 @@ def sync_flashscore_tennis(
             fut_out.append({
                 "match_id": fut["match_id"],
                 "source_id": fut["source_id"],
+                "home_pid": fut.get("home_pid", ""),
+                "away_pid": fut.get("away_pid", ""),
                 "tour": cfg["tour"],
                 "league": t_code,
                 "tournament": t_code.replace("_", " ").title(),
@@ -823,16 +826,19 @@ def save_matches_store(matches: list[dict[str, Any]], path: Path = JSONL_PATH) -
 
 def fetch_upcoming_odds(
     *,
+    upcoming_fixtures: list[dict[str, Any]] | None = None,
     refresh: bool = False,
     skip_odds: bool = False,
-    cache_hours: float = 4.0,
-) -> dict[tuple[str, str, str], dict[str, Any]]:
-    """Query TheOddsAPI strictly if active `tennis_*` tournament keys appear (0 credits when inactive)."""
+    cache_hours: float = 2.0,
+) -> dict[Any, dict[str, Any]]:
+    """Fetch upcoming Tennis odds via Flashscore GraphQL plus active TheOddsAPI keys with disk cache."""
     if skip_odds:
         if ODDS_CACHE_PATH.exists():
             try:
                 raw = json.loads(ODDS_CACHE_PATH.read_text(encoding="utf-8"))
-                return _index_odds_events(raw.get("events", []))
+                out = _index_odds_events(raw.get("events", []))
+                out.update(raw.get("by_id") or {})
+                return out
             except Exception:
                 return {}
         return {}
@@ -841,48 +847,59 @@ def fetch_upcoming_odds(
     if not refresh and ODDS_CACHE_PATH.exists():
         try:
             cached = json.loads(ODDS_CACHE_PATH.read_text(encoding="utf-8"))
-            if (now_ts - float(cached.get("fetched_at_ts") or 0)) < cache_hours * 3600.0:
-                return _index_odds_events(cached.get("events", []))
+            if (now_ts - float(cached.get("fetched_at_ts") or 0)) < cache_hours * 3600.0 and (
+                cached.get("by_id") or cached.get("events")
+            ):
+                out = _index_odds_events(cached.get("events", []))
+                out.update(cached.get("by_id") or {})
+                return out
         except Exception:
             pass
 
-    oak = os.getenv("ODDS_API_KEY", "").strip()
-    if not oak:
-        return {}
+    fs_by_id: dict[str, dict[str, Any]] = {}
+    if upcoming_fixtures:
+        fs_by_id = fetch_flashscore_odds_batch(upcoming_fixtures, sport="tennis", max_days_out=5)
 
-    sess = make_flashscore_session()
     events_out: list[dict[str, Any]] = []
-    try:
-        sp_resp = sess.get("https://api.the-odds-api.com/v4/sports", params={"apiKey": oak}, timeout=12)
-        tennis_keys = [
-            s["key"] for s in (sp_resp.json() if sp_resp.status_code == 200 else [])
-            if s.get("active") and "tennis" in str(s.get("key") or "")
-        ]
-    except Exception:
-        tennis_keys = []
-
-    for okey in tennis_keys:
-        tour = "WTA" if "_wta_" in okey else "ATP"
+    oak = os.getenv("ODDS_API_KEY", "").strip()
+    if oak:
+        sess = make_flashscore_session()
         try:
-            r = sess.get(
-                f"https://api.the-odds-api.com/v4/sports/{okey}/odds",
-                params={"apiKey": oak, "regions": "eu,uk,us", "markets": "h2h,totals,spreads", "oddsFormat": "decimal"},
-                timeout=15,
-            )
-            if r.status_code == 200:
-                for ev in r.json() or []:
-                    ev["_tour"] = tour
-                    events_out.append(ev)
+            sp_resp = sess.get("https://api.the-odds-api.com/v4/sports", params={"apiKey": oak}, timeout=12)
+            tennis_keys = [
+                s["key"] for s in (sp_resp.json() if sp_resp.status_code == 200 else [])
+                if s.get("active") and "tennis" in str(s.get("key") or "")
+            ]
         except Exception:
-            continue
+            tennis_keys = []
+
+        for okey in tennis_keys:
+            tour = "WTA" if "_wta_" in okey else "ATP"
+            try:
+                r = sess.get(
+                    f"https://api.the-odds-api.com/v4/sports/{okey}/odds",
+                    params={"apiKey": oak, "regions": "eu,uk,us", "markets": "h2h,totals,spreads", "oddsFormat": "decimal"},
+                    timeout=15,
+                )
+                if r.status_code == 200:
+                    for ev in r.json() or []:
+                        ev["_tour"] = tour
+                        events_out.append(ev)
+            except Exception:
+                continue
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    ODDS_CACHE_PATH.write_text(json.dumps({"fetched_at_ts": now_ts, "events": events_out}, indent=2), encoding="utf-8")
-    return _index_odds_events(events_out)
+    ODDS_CACHE_PATH.write_text(
+        json.dumps({"fetched_at_ts": now_ts, "by_id": fs_by_id, "events": events_out}, indent=2),
+        encoding="utf-8",
+    )
+    out = _index_odds_events(events_out)
+    out.update(fs_by_id)
+    return out
 
 
-def _index_odds_events(events: list[dict[str, Any]]) -> dict[tuple[str, str, str], dict[str, Any]]:
-    idx: dict[tuple[str, str, str], dict[str, Any]] = {}
+def _index_odds_events(events: list[dict[str, Any]]) -> dict[Any, dict[str, Any]]:
+    idx: dict[Any, dict[str, Any]] = {}
     for ev in events:
         tour = ev.get("_tour", "ATP")
         hp = normalize_player_name(ev.get("home_team", ""))
@@ -949,7 +966,7 @@ def sync_all_tennis(
     days_ahead: int = 7,
     skip_odds: bool = False,
     refresh_odds: bool = False,
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[tuple[str, str, str], dict[str, Any]]]:
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[Any, dict[str, Any]]]:
     existing = load_matches_store()
     # Rebuild historical base cleanly if empty or below 20,000 matches
     if not existing or not daily_only or len(existing) < 20000:
@@ -977,7 +994,7 @@ def sync_all_tennis(
         save_matches_store(combined)
 
     all_matches = load_matches_store()
-    odds_map = fetch_upcoming_odds(refresh=refresh_odds, skip_odds=skip_odds)
+    odds_map = fetch_upcoming_odds(upcoming_fixtures=upcoming, refresh=refresh_odds, skip_odds=skip_odds)
     return all_matches, upcoming, odds_map
 
 

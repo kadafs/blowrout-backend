@@ -11,6 +11,10 @@ on:
         description: 'Days ahead to predict (default 7)'
         required: false
         default: '7'
+      skip_odds:
+        description: 'Skip Flashscore live odds fetch'
+        required: false
+        default: 'false'
 
 concurrency:
   group: volleyball-daily-pipeline
@@ -41,7 +45,9 @@ jobs:
         run: |
           DAYS="${{ github.event.inputs.days_ahead }}"
           if [ -z "$DAYS" ]; then DAYS="7"; fi
-          python volleyball/run_volleyball_daily.py --daily --days-ahead "$DAYS" --skip-odds
+          SKIP_FLAG=""
+          if [ "${{ github.event.inputs.skip_odds }}" = "true" ]; then SKIP_FLAG="--skip-odds"; fi
+          python volleyball/run_volleyball_daily.py --daily --days-ahead "$DAYS" $SKIP_FLAG
 
       - name: Commit data updates to ncaa-api
         run: |

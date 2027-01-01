@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+import difflib
 import json
 from pathlib import Path
 import shutil
@@ -14,8 +15,18 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from core.quant.ev_scanner import (
+    select_clean_top_play,
+    build_market_fields,
+    lookup_grid_hcp,
+    lookup_grid_ou,
+    pick_balanced_hcp_line,
+    pick_balanced_ou_line,
+    scan_consensus_market,
+    slim_market_odds,
+)
 from volleyball.export_ratings import build_latest_volleyball_profiler, export_power_rankings
-from volleyball.fetch_volleyball import VOLLEYBALL_LEAGUES, sync_all_volleyball
+from volleyball.fetch_volleyball import VOLLEYBALL_LEAGUES, normalize_team_name, sync_all_volleyball
 from volleyball.monte_carlo_vb import predict_volleyball_consensus
 from volleyball.top_down_vb import TOTAL_POINT_LINES
 from volleyball.team_profiles import (
@@ -31,6 +42,81 @@ SIBLING_PUBLIC_DIR = ROOT.parent / "Sports Analytics" / "public" / "data" / "vol
 
 def _nearest_line_key(val: float, candidates: list[str]) -> str:
     return min(candidates, key=lambda s: abs(float(s) - val))
+
+
+def _match_odds_to_fixture(
+    odds_map: dict[Any, dict[str, Any]],
+    match_id: str,
+    league: str,
+    home_name: str,
+    away_name: str,
+) -> dict[str, Any] | None:
+    if not odds_map:
+        return None
+    if match_id and match_id in odds_map:
+        return odds_map[match_id]
+    hn = normalize_team_name(home_name)
+    an = normalize_team_name(away_name)
+    exact = odds_map.get((league, hn, an))
+    if exact:
+        return exact
+    cands = [(k, v) for k, v in odds_map.items() if isinstance(k, tuple) and len(k) == 3 and k[0] == league]
+    best_v = None
+    best_score = 0.0
+    for (_, oh, oa), v in cands:
+        sh = difflib.SequenceMatcher(None, hn, oh).ratio()
+        sa = difflib.SequenceMatcher(None, an, oa).ratio()
+        sc = 0.5 * (sh + sa)
+        if min(sh, sa) >= 0.62 and sc > best_score:
+            best_score = sc
+            best_v = v
+    return best_v if best_score >= 0.72 else None
+
+
+def _evaluate_volleyball_edges(
+    c: dict[str, Any],
+    home_name: str,
+    away_name: str,
+    odds: dict[str, Any] | None,
+) -> list[dict[str, Any]]:
+    if not odds:
+        return []
+    edges: list[dict[str, Any]] = []
+    h2h = odds.get("h2h_quotes") or []
+    if h2h:
+        edges.extend(scan_consensus_market([f"ML {home_name}", f"ML {away_name}"], [c["p_home_win"], c["p_away_win"]], h2h))
+    tline = odds.get("total_line")
+    tq = odds.get("total_quotes") or []
+    if tline is not None and tq:
+        ou = lookup_grid_ou(c["total_points_ou"], tline)
+        if ou:
+            edges.extend(scan_consensus_market([f"Over {tline} Pts", f"Under {tline} Pts"], [ou["over"], ou["under"]], tq))
+    sline = odds.get("spread_line")
+    sq = odds.get("spread_quotes") or []
+    if sline is not None and sq:
+        hcp = lookup_grid_hcp(c["point_handicaps"], sline)
+        if hcp:
+            edges.extend(scan_consensus_market([f"{home_name} {float(sline):+.1f} Pts", f"{away_name} {-float(sline):+.1f} Pts"], [hcp["home_cover"], hcp["away_cover"]], sq))
+    set_ln = odds.get("sets_total_line")
+    set_q = odds.get("sets_total_quotes") or []
+    if set_ln is not None and set_q:
+        sou = lookup_grid_ou(c["total_sets_ou"], set_ln)
+        if sou:
+            edges.extend(scan_consensus_market([f"Over {set_ln} Sets", f"Under {set_ln} Sets"], [sou["over"], sou["under"]], set_q))
+    set_sp = odds.get("set_spread_line")
+    set_sp_q = odds.get("set_spread_quotes") or []
+    if set_sp is not None and set_sp_q:
+        shcp = lookup_grid_hcp(c["set_handicaps"], set_sp)
+        if shcp:
+            edges.extend(scan_consensus_market([f"{home_name} {float(set_sp):+.1f} Sets", f"{away_name} {-float(set_sp):+.1f} Sets"], [shcp["home_cover"], shcp["away_cover"]], set_sp_q))
+    s1_ln = odds.get("p1_total_line")
+    s1_q = odds.get("p1_total_quotes") or []
+    if s1_ln is not None and s1_q:
+        s1ou = lookup_grid_ou(c["s1_totals_ou"], s1_ln)
+        if s1ou:
+            edges.extend(scan_consensus_market([f"S1 Over {s1_ln}", f"S1 Under {s1_ln}"], [s1ou["over"], s1ou["under"]], s1_q))
+    edges.sort(key=lambda e: -float(e.get("ev_pct") or -999.0))
+    return edges
 
 
 def _profile_snapshot(prof) -> dict[str, Any]:
@@ -89,6 +175,22 @@ def _compact_card(
         pick_name = away_name
 
     base_pts_ln = _nearest_line_key(base.get("avg_pts", 170.5), TOTAL_POINT_LINES)
+    bal_pts_ln, bal_pts_p = pick_balanced_ou_line(c["total_points_ou"])
+    bal_pt_hcp = pick_balanced_hcp_line(c["point_handicaps"])
+    edges = _evaluate_volleyball_edges(c, home_name, away_name, odds)
+    top_play = select_clean_top_play(
+        edges,
+        min_matches=min(getattr(hp, "matches_played", 0) or 0, getattr(ap, "matches_played", 0) or 0),
+    )
+    mkt_fields = build_market_fields(
+        odds,
+        ft_totals_ou=c["total_points_ou"],
+        ft_handicaps=c["point_handicaps"],
+        p1_totals_ou=c["s1_totals_ou"],
+        sets_totals_ou=c["total_sets_ou"],
+        set_handicaps=c["set_handicaps"],
+    )
+
     card: dict[str, Any] = {
         "match_id": match_id,
         "league": league,
@@ -136,13 +238,21 @@ def _compact_card(
             "total_points": base_pts_ln,
             "s1_total": "45.5",
         },
+        "fair_lines": {
+            "total_points": bal_pts_ln,
+            "total_points_probs": bal_pts_p,
+            "point_hcp": bal_pt_hcp,
+        },
         "total_points_quantiles": c["total_points_quantiles"],
         "point_diff_quantiles": c["point_diff_quantiles"],
         "profiles": {
             "home": _profile_snapshot(hp),
             "away": _profile_snapshot(ap),
         },
-        "market_odds": odds,
+        "market_odds": slim_market_odds(odds),
+        **mkt_fields,
+        "ev_edges": edges[:8],
+        "top_play": top_play,
     }
     if actual is not None:
         card["actual"] = actual
@@ -155,6 +265,7 @@ def build_daily_predictions(
     days_ahead: int = 14,
     mc_sims: int = 8000,
     skip_odds: bool = False,
+    refresh_odds: bool = False,
     backfill_pw: bool = False,
     graded_lookback_dates: int = 6,
 ) -> dict[str, Any]:
@@ -162,6 +273,7 @@ def build_daily_predictions(
         daily_only=daily_only,
         days_ahead=days_ahead,
         skip_odds=skip_odds,
+        refresh_odds=refresh_odds,
         backfill_pw=backfill_pw,
     )
 
@@ -206,6 +318,7 @@ def build_daily_predictions(
             ridge_proj=rp,
             n_sims=mc_sims,
         )
+        odds = _match_odds_to_fixture(odds_map, u["match_id"], lg, u["home_name"], u["away_name"])
         upcoming_cards.append(
             _compact_card(
                 match_id=u["match_id"],
@@ -224,6 +337,7 @@ def build_daily_predictions(
                 ap=ap,
                 pred=pred,
                 base=base,
+                odds=odds,
             )
         )
 
@@ -374,6 +488,7 @@ def main() -> None:
     parser.add_argument("--days-ahead", type=int, default=14)
     parser.add_argument("--mc-sims", type=int, default=8000)
     parser.add_argument("--skip-odds", action="store_true")
+    parser.add_argument("--refresh-odds", action="store_true")
     parser.add_argument("--backfill", action="store_true")
     args = parser.parse_args()
 
@@ -382,6 +497,7 @@ def main() -> None:
         days_ahead=args.days_ahead,
         mc_sims=args.mc_sims,
         skip_odds=args.skip_odds,
+        refresh_odds=args.refresh_odds,
         backfill_pw=args.backfill,
     )
     gs = out["grade_summary"]

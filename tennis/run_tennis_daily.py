@@ -15,7 +15,16 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from core.quant.ev_scanner import scan_consensus_market
+from core.quant.ev_scanner import (
+    select_clean_top_play,
+    build_market_fields,
+    lookup_grid_hcp,
+    lookup_grid_ou,
+    pick_balanced_hcp_line,
+    pick_balanced_ou_line,
+    scan_consensus_market,
+    slim_market_odds,
+)
 from tennis.export_ratings import build_latest_tennis_profiler, export_power_rankings
 from tennis.fetch_tennis import normalize_player_name, sync_all_tennis
 from tennis.monte_carlo_tennis import predict_tennis_consensus
@@ -32,13 +41,16 @@ SIBLING_PUBLIC_DIR = ROOT.parent / "Sports Analytics" / "public" / "data" / "ten
 
 
 def _match_odds_to_fixture(
-    odds_map: dict[tuple[str, str, str], dict[str, Any]],
+    odds_map: dict[Any, dict[str, Any]],
+    match_id: str,
     tour: str,
     home_player: str,
     away_player: str,
 ) -> dict[str, Any] | None:
     if not odds_map:
         return None
+    if match_id and match_id in odds_map:
+        return odds_map[match_id]
     pool = "WTA" if tour == "WTA" else "ATP"
     exact = odds_map.get((pool, home_player, away_player))
     if exact:
@@ -52,7 +64,10 @@ def _match_odds_to_fixture(
         swapped["spread_quotes"] = [{"book": q["book"], "odds": [q["odds"][1], q["odds"][0]]} for q in (rev.get("spread_quotes") or [])]
         return swapped
     # Fuzzy surname fallback
-    for (ot, oh, oa), v in odds_map.items():
+    for k, v in odds_map.items():
+        if not isinstance(k, tuple) or len(k) != 3:
+            continue
+        ot, oh, oa = k
         if ot != pool:
             continue
         sh = difflib.SequenceMatcher(None, home_player, oh).ratio()
@@ -72,18 +87,33 @@ def _evaluate_tennis_edges(c: dict[str, Any], h_name: str, a_name: str, bo: int,
     tline = odds.get("total_line")
     tq = odds.get("total_quotes") or []
     if tline is not None and tq:
-        ls = f"{float(tline):.1f}"
-        cands = BO5_GAME_LINES if bo == 5 else BO3_GAME_LINES
-        entry = c["total_games_ou"].get(ls) or c["total_games_ou"].get(min(cands, key=lambda x: abs(float(x) - float(tline))))
+        entry = lookup_grid_ou(c["total_games_ou"], tline)
         if entry:
             edges.extend(scan_consensus_market([f"Over {tline} Games", f"Under {tline} Games"], [entry["over"], entry["under"]], tq))
     sline = odds.get("spread_line")
     sq = odds.get("spread_quotes") or []
     if sline is not None and sq:
-        key = f"home_{float(sline):+.1f}"
-        hcp = c["game_handicaps"].get(key)
+        hcp = lookup_grid_hcp(c["game_handicaps"], sline)
         if hcp:
             edges.extend(scan_consensus_market([f"{h_name} {float(sline):+.1f}", f"{a_name} {-float(sline):+.1f}"], [hcp["home_cover"], hcp["away_cover"]], sq))
+    set_ln = odds.get("sets_total_line")
+    set_q = odds.get("sets_total_quotes") or []
+    if set_ln is not None and set_q:
+        sou = lookup_grid_ou(c["total_sets_ou"], set_ln)
+        if sou:
+            edges.extend(scan_consensus_market([f"Over {set_ln} Sets", f"Under {set_ln} Sets"], [sou["over"], sou["under"]], set_q))
+    set_sp = odds.get("set_spread_line")
+    set_sp_q = odds.get("set_spread_quotes") or []
+    if set_sp is not None and set_sp_q:
+        shcp = lookup_grid_hcp(c["set_handicaps"], set_sp)
+        if shcp:
+            edges.extend(scan_consensus_market([f"{h_name} {float(set_sp):+.1f} Sets", f"{a_name} {-float(set_sp):+.1f} Sets"], [shcp["home_cover"], shcp["away_cover"]], set_sp_q))
+    s1_ln = odds.get("p1_total_line")
+    s1_q = odds.get("p1_total_quotes") or []
+    if s1_ln is not None and s1_q:
+        s1ou = lookup_grid_ou(c["s1_totals_ou"], s1_ln)
+        if s1ou:
+            edges.extend(scan_consensus_market([f"S1 Over {s1_ln}", f"S1 Under {s1_ln}"], [s1ou["over"], s1ou["under"]], s1_q))
     edges.sort(key=lambda e: -float(e.get("ev_pct") or -999.0))
     return edges
 
@@ -149,7 +179,20 @@ def _compact_card(
         pick_name = a_name
 
     edges = _evaluate_tennis_edges(c, h_name, a_name, best_of, odds)
-    top_play = edges[0] if (edges and float(edges[0].get("ev_pct") or 0.0) >= 0.5) else None
+    top_play = select_clean_top_play(
+        edges,
+        min_matches=min(getattr(hp, "matches_played", 0) or 0, getattr(ap, "matches_played", 0) or 0),
+    )
+    bal_g_ln, bal_g_p = pick_balanced_ou_line(c["total_games_ou"])
+    bal_g_hcp = pick_balanced_hcp_line(c["game_handicaps"])
+    mkt_fields = build_market_fields(
+        odds,
+        ft_totals_ou=c["total_games_ou"],
+        ft_handicaps=c["game_handicaps"],
+        p1_totals_ou=c["s1_totals_ou"],
+        sets_totals_ou=c["total_sets_ou"],
+        set_handicaps=c["set_handicaps"],
+    )
 
     card: dict[str, Any] = {
         "match_id": match_id,
@@ -199,11 +242,17 @@ def _compact_card(
         "expected_home_games": c["expected_home_games"],
         "expected_away_games": c["expected_away_games"],
         "expected_s1_games": c["expected_s1_games"],
+        "fair_lines": {
+            "total_games": bal_g_ln,
+            "total_games_probs": bal_g_p,
+            "game_hcp": bal_g_hcp,
+        },
         "games_quantiles": c["games_quantiles"],
         "game_diff_quantiles": c["game_diff_quantiles"],
         "profiles": {"home": _profile_snapshot(hp), "away": _profile_snapshot(ap)},
-        "market_odds": odds,
-        "ev_edges": edges,
+        "market_odds": slim_market_odds(odds),
+        **mkt_fields,
+        "ev_edges": edges[:8],
         "top_play": top_play,
     }
     if actual is not None:
@@ -247,7 +296,7 @@ def build_daily_predictions(
             hp, ap, match_id=u["match_id"], tour=tour, surface=surf, indoor=ind, best_of=bo,
             ridge_proj=rp, n_sims=mc_sims,
         )
-        odds = _match_odds_to_fixture(odds_map, tour, u["home_player"], u["away_player"])
+        odds = _match_odds_to_fixture(odds_map, u["match_id"], tour, u["home_player"], u["away_player"])
 
         upcoming_cards.append(_compact_card(
             match_id=u["match_id"], tour=tour, tournament=u["tournament"],

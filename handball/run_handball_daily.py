@@ -15,7 +15,16 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from core.quant.ev_scanner import scan_consensus_market
+from core.quant.ev_scanner import (
+    select_clean_top_play,
+    build_market_fields,
+    lookup_grid_hcp,
+    lookup_grid_ou,
+    pick_balanced_hcp_line,
+    pick_balanced_ou_line,
+    scan_consensus_market,
+    slim_market_odds,
+)
 from handball.export_ratings import build_latest_handball_profiler, export_power_rankings
 from handball.fetch_handball import HANDBALL_LEAGUES, normalize_team_name, sync_all_handball
 from handball.model_mc_handball import (
@@ -40,13 +49,16 @@ def _nearest_line_key(val: float, candidates: list[str]) -> str:
 
 
 def _match_odds_to_fixture(
-    odds_map: dict[tuple[str, str, str], dict[str, Any]],
+    odds_map: dict[Any, dict[str, Any]],
+    match_id: str,
     league: str,
     home_name: str,
     away_name: str,
 ) -> dict[str, Any] | None:
     if not odds_map:
         return None
+    if match_id and match_id in odds_map:
+        return odds_map[match_id]
     hn = normalize_team_name(home_name)
     an = normalize_team_name(away_name)
     exact = odds_map.get((league, hn, an))
@@ -54,7 +66,10 @@ def _match_odds_to_fixture(
         return exact
 
     # Fuzzy fallback within same league
-    cands = [(k, v) for k, v in odds_map.items() if k[0] == league]
+    cands = [
+        (k, v) for k, v in odds_map.items()
+        if isinstance(k, tuple) and len(k) == 3 and k[0] == league
+    ]
     best_v = None
     best_score = 0.0
     for (_, oh, oa), v in cands:
@@ -86,23 +101,25 @@ def _evaluate_handball_edges(
             [c["p_reg_home"], c["p_reg_draw"], c["p_reg_away"]],
             q3,
         ))
-    if q2:
+    dnb_q = odds.get("dnb_quotes") or q2
+    if dnb_q:
         edges.extend(scan_consensus_market(
             [f"DNB {home_name}", f"DNB {away_name}"],
             [c["p_home_win"], c["p_away_win"]],
-            q2,
+            dnb_q,
+        ))
+    dc_q = odds.get("dc_quotes") or []
+    if dc_q:
+        edges.extend(scan_consensus_market(
+            [f"DC 1X ({home_name})", f"DC X2 ({away_name})", "DC 12"],
+            [c["p_dc_1x"], c["p_dc_x2"], c["p_dc_12"]],
+            dc_q,
         ))
 
     tot_line = odds.get("total_line")
     tot_q = odds.get("total_quotes") or []
     if tot_line is not None and tot_q:
-        # Interpolate if book line sits cleanly on half-integer or compute vs nearest grid
-        ls = f"{float(tot_line):.1f}"
-        ou_entry = c["ft_totals_ou"].get(ls)
-        if ou_entry is None:
-            near = _nearest_line_key(float(tot_line), FT_TOTAL_LINES)
-            if abs(float(near) - float(tot_line)) <= 0.6:
-                ou_entry = c["ft_totals_ou"][near]
+        ou_entry = lookup_grid_ou(c["ft_totals_ou"], tot_line)
         if ou_entry:
             edges.extend(scan_consensus_market(
                 [f"FT Over {tot_line}", f"FT Under {tot_line}"],
@@ -113,13 +130,34 @@ def _evaluate_handball_edges(
     sp_line = odds.get("spread_line")
     sp_q = odds.get("spread_quotes") or []
     if sp_line is not None and sp_q:
-        key = f"home_{float(sp_line):+.1f}"
-        hcp = c["ft_handicaps"].get(key)
+        hcp = lookup_grid_hcp(c["ft_handicaps"], sp_line)
         if hcp:
             edges.extend(scan_consensus_market(
                 [f"{home_name} {float(sp_line):+.1f}", f"{away_name} {-float(sp_line):+.1f}"],
                 [hcp["home_cover"], hcp["away_cover"]],
                 sp_q,
+            ))
+
+    p1_line = odds.get("p1_total_line")
+    p1_q = odds.get("p1_total_quotes") or []
+    if p1_line is not None and p1_q:
+        p1_ou = lookup_grid_ou(c["h1_totals_ou"], p1_line)
+        if p1_ou:
+            edges.extend(scan_consensus_market(
+                [f"1H Over {p1_line}", f"1H Under {p1_line}"],
+                [p1_ou["over"], p1_ou["under"]],
+                p1_q,
+            ))
+
+    p1_sp = odds.get("p1_spread_line")
+    p1_sp_q = odds.get("p1_spread_quotes") or []
+    if p1_sp is not None and p1_sp_q:
+        hcp1 = lookup_grid_hcp(c["h1_handicaps"], p1_sp)
+        if hcp1:
+            edges.extend(scan_consensus_market(
+                [f"1H {home_name} {float(p1_sp):+.1f}", f"1H {away_name} {-float(p1_sp):+.1f}"],
+                [hcp1["home_cover"], hcp1["away_cover"]],
+                p1_sp_q,
             ))
 
     edges.sort(key=lambda e: -float(e.get("ev_pct") or -999.0))
@@ -186,10 +224,24 @@ def _compact_card(
         pick_name = away_name
 
     edges = _evaluate_handball_edges(c, home_name, away_name, odds)
-    top_play = edges[0] if (edges and float(edges[0].get("ev_pct") or 0.0) >= 0.5) else None
+    top_play = select_clean_top_play(
+        edges,
+        min_matches=min(getattr(hp, "matches_played", 0) or 0, getattr(ap, "matches_played", 0) or 0),
+    )
 
     fair_ft_line = _nearest_line_key(2.0 * base["reg_gf_per_game"], FT_TOTAL_LINES)
     fair_h1_line = _nearest_line_key(2.0 * base["reg_gf_per_game"] * base["h1_share"], H1_TOTAL_LINES)
+    bal_ft_ln, bal_ft_p = pick_balanced_ou_line(c["ft_totals_ou"])
+    bal_h1_ln, bal_h1_p = pick_balanced_ou_line(c["h1_totals_ou"])
+    bal_ft_hcp = pick_balanced_hcp_line(c["ft_handicaps"])
+
+    mkt_fields = build_market_fields(
+        odds,
+        ft_totals_ou=c["ft_totals_ou"],
+        ft_handicaps=c["ft_handicaps"],
+        p1_totals_ou=c["h1_totals_ou"],
+        p1_handicaps=c["h1_handicaps"],
+    )
 
     card: dict[str, Any] = {
         "match_id": match_id,
@@ -243,6 +295,13 @@ def _compact_card(
             "h1_total": fair_h1_line,
             "tt_total": _nearest_line_key(base["reg_gf_per_game"], TEAM_TOTAL_LINES),
         },
+        "fair_lines": {
+            "ft_total": bal_ft_ln,
+            "ft_total_probs": bal_ft_p,
+            "h1_total": bal_h1_ln,
+            "h1_total_probs": bal_h1_p,
+            "ft_hcp": bal_ft_hcp,
+        },
         "ft_handicaps": c["ft_handicaps"],
         "h1_handicaps": c["h1_handicaps"],
         "ft_totals_ou": c["ft_totals_ou"],
@@ -254,8 +313,9 @@ def _compact_card(
             "home": _profile_snapshot(hp),
             "away": _profile_snapshot(ap),
         },
-        "market_odds": odds,
-        "ev_edges": edges,
+        "market_odds": slim_market_odds(odds),
+        **mkt_fields,
+        "ev_edges": edges[:8],
         "top_play": top_play,
     }
     if actual is not None:
@@ -323,7 +383,7 @@ def build_daily_predictions(
             ridge_proj=ridge_proj,
             n_sims=mc_sims,
         )
-        odds = _match_odds_to_fixture(odds_map, lg, u["home_name"], u["away_name"])
+        odds = _match_odds_to_fixture(odds_map, u["match_id"], lg, u["home_name"], u["away_name"])
 
         upcoming_cards.append(
             _compact_card(

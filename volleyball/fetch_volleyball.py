@@ -38,6 +38,7 @@ from core.quant.flashscore import (
     FLASHSCORE_BASE,
     extract_initial_fs_feeds,
     fetch_flashscore_http,
+    fetch_flashscore_odds_batch,
     make_flashscore_session,
     parse_flashscore_chunks,
 )
@@ -523,25 +524,52 @@ def fetch_upcoming_odds(
     upcoming_fixtures: list[dict[str, Any]] | None = None,
     refresh: bool = False,
     skip_odds: bool = False,
-    cache_hours: float = 4.0,
-) -> dict[tuple[str, str, str], dict[str, Any]]:
+    cache_hours: float = 2.0,
+) -> dict[Any, dict[str, Any]]:
     """
-    Placeholder-ready cached odds loader (API-Sports Volleyball Free returns 0 markets on
-    non-pro tiers; manual paste via `inject_manual_odds.py --sport volleyball` fills book lines).
+    Fetch upcoming Volleyball odds directly from Flashscore Odds Comparison GraphQL
+    with disk caching, preserving pair/event lookup across European/US/global markets.
     """
-    if skip_odds or not ODDS_CACHE_PATH.exists():
+    if skip_odds:
+        if ODDS_CACHE_PATH.exists():
+            try:
+                raw = json.loads(ODDS_CACHE_PATH.read_text(encoding="utf-8"))
+                out: dict[Any, dict[str, Any]] = {
+                    (e["league"], normalize_team_name(e["home_team"]), normalize_team_name(e["away_team"])): e
+                    for e in (raw.get("events") or [])
+                }
+                out.update(raw.get("by_id") or {})
+                return out
+            except Exception:
+                return {}
         return {}
+
     now_ts = datetime.now(timezone.utc).timestamp()
-    try:
-        cached = json.loads(ODDS_CACHE_PATH.read_text(encoding="utf-8"))
-        if refresh or (now_ts - float(cached.get("fetched_at_ts") or 0)) < cache_hours * 3600.0:
-            return {
-                (e["league"], normalize_team_name(e["home_team"]), normalize_team_name(e["away_team"])): e
-                for e in (cached.get("events") or [])
-            }
-    except Exception:
-        pass
-    return {}
+    if not refresh and ODDS_CACHE_PATH.exists():
+        try:
+            cached = json.loads(ODDS_CACHE_PATH.read_text(encoding="utf-8"))
+            if (now_ts - float(cached.get("fetched_at_ts") or 0)) < cache_hours * 3600.0 and (
+                cached.get("by_id") or cached.get("events")
+            ):
+                out = {
+                    (e["league"], normalize_team_name(e["home_team"]), normalize_team_name(e["away_team"])): e
+                    for e in (cached.get("events") or [])
+                }
+                out.update(cached.get("by_id") or {})
+                return out
+        except Exception:
+            pass
+
+    fs_by_id: dict[str, dict[str, Any]] = {}
+    if upcoming_fixtures:
+        fs_by_id = fetch_flashscore_odds_batch(upcoming_fixtures, sport="volleyball", max_days_out=4)
+
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    ODDS_CACHE_PATH.write_text(
+        json.dumps({"fetched_at_ts": now_ts, "by_id": fs_by_id, "events": []}, indent=2),
+        encoding="utf-8",
+    )
+    return dict(fs_by_id)
 
 
 def sync_all_volleyball(
@@ -551,7 +579,7 @@ def sync_all_volleyball(
     skip_odds: bool = False,
     refresh_odds: bool = False,
     backfill_pw: bool = False,
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[tuple[str, str, str], dict[str, Any]]]:
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[Any, dict[str, Any]]]:
     existing = load_matches_store()
     existing_ids = {m["match_id"] for m in existing}
 

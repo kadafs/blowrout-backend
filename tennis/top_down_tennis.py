@@ -228,12 +228,18 @@ def estimate_tennis_inputs(
     avg_hold_logit = 0.85 * (0.5 * (_logit(hold_a_pace) + _logit(hold_b_pace))) + 0.15 * base_hold_logit + hl_off
 
     # 2. Converged MLE Skill Differential (separate overall Elo vs surface Elo; zero-weight noisy ridge_d)
-    rk_h = math.log2(max(1, home.latest_rank or 140))
-    rk_a = math.log2(max(1, away.latest_rank or 140))
+    # Unranked / zero-archive wildcards (matches_played < 3 & no rank) anchor to Challenger/ITF tier (~1370 Elo, rank ~320)
+    h_elo_eff = home.elo if home.matches_played >= 3 else (1370.0 if not home.latest_rank else max(1350.0, 1780.0 - 95.0 * math.log2(max(1, home.latest_rank))))
+    a_elo_eff = away.elo if away.matches_played >= 3 else (1370.0 if not away.latest_rank else max(1350.0, 1780.0 - 95.0 * math.log2(max(1, away.latest_rank))))
+    h_selo_eff = home.surface_elo if home.matches_played >= 3 else h_elo_eff
+    a_selo_eff = away.surface_elo if away.matches_played >= 3 else a_elo_eff
+
+    rk_h = math.log2(max(1, home.latest_rank or 320))
+    rk_a = math.log2(max(1, away.latest_rank or 320))
     rk_d = rk_a - rk_h
 
-    elo_all_d = (home.elo - away.elo) / 400.0
-    elo_surf_d = (home.surface_elo - away.surface_elo) / 400.0
+    elo_all_d = (h_elo_eff - a_elo_eff) / 400.0
+    elo_surf_d = (h_selo_eff - a_selo_eff) / 400.0
     hb_diff = _logit(hold_a_pace) - _logit(hold_b_pace)
     gm_d = (0.78 * home.game_margin_per_set + 0.22 * home.game_margin_recent) - (
         0.78 * away.game_margin_per_set + 0.22 * away.game_margin_recent

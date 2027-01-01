@@ -39,6 +39,7 @@ from core.quant.flashscore import (
     FLASHSCORE_BASE,
     extract_initial_fs_feeds,
     fetch_flashscore_http,
+    fetch_flashscore_odds_batch,
     make_flashscore_session,
     parse_flashscore_chunks,
 )
@@ -559,19 +560,23 @@ def _extract_odds_api_consensus(event: dict[str, Any]) -> dict[str, Any]:
 
 def fetch_upcoming_odds(
     *,
+    upcoming_fixtures: list[dict[str, Any]] | None = None,
     refresh: bool = False,
     skip_odds: bool = False,
-    cache_hours: float = 4.0,
-) -> dict[tuple[str, str, str], dict[str, Any]]:
+    cache_hours: float = 2.0,
+) -> dict[Any, dict[str, Any]]:
     """
-    Fetch upcoming Handball odds from TheOddsAPI (`handball_germany_bundesliga` when active)
-    with a local time cache to preserve monthly credits.
+    Fetch upcoming Handball odds from Flashscore Odds Comparison GraphQL (all leagues)
+    plus TheOddsAPI (`handball_germany_bundesliga` when active) with disk cache.
+    Returns keys indexed by `match_id` (`str`) AND `(league, norm_home, norm_away)`.
     """
     if skip_odds:
         if ODDS_CACHE_PATH.exists():
             try:
                 raw = json.loads(ODDS_CACHE_PATH.read_text(encoding="utf-8"))
-                return _index_odds_events(raw.get("events", []))
+                out = _index_odds_events(raw.get("events", []))
+                out.update(raw.get("by_id") or {})
+                return out
             except Exception:
                 return {}
         return {}
@@ -580,50 +585,58 @@ def fetch_upcoming_odds(
     if not refresh and ODDS_CACHE_PATH.exists():
         try:
             cached = json.loads(ODDS_CACHE_PATH.read_text(encoding="utf-8"))
-            if (now_ts - float(cached.get("fetched_at_ts") or 0)) < cache_hours * 3600.0:
-                return _index_odds_events(cached.get("events", []))
+            if (now_ts - float(cached.get("fetched_at_ts") or 0)) < cache_hours * 3600.0 and (
+                cached.get("by_id") or cached.get("events")
+            ):
+                out = _index_odds_events(cached.get("events", []))
+                out.update(cached.get("by_id") or {})
+                return out
         except Exception:
             pass
 
-    oak = os.getenv("ODDS_API_KEY", "").strip()
-    if not oak:
-        return {}
+    fs_by_id: dict[str, dict[str, Any]] = {}
+    if upcoming_fixtures:
+        fs_by_id = fetch_flashscore_odds_batch(upcoming_fixtures, sport="handball", max_days_out=5)
 
-    sess = _make_api_session()
     events_out: list[dict[str, Any]] = []
-    try:
-        sp_resp = sess.get("https://api.the-odds-api.com/v4/sports", params={"apiKey": oak}, timeout=12)
-        active_keys = {s["key"] for s in (sp_resp.json() if sp_resp.status_code == 200 else []) if s.get("active")}
-    except Exception:
-        active_keys = set()
-
-    for lg, cfg in HANDBALL_LEAGUES.items():
-        okey = cfg.get("odds_api_key")
-        if not okey or okey not in active_keys:
-            continue
+    oak = os.getenv("ODDS_API_KEY", "").strip()
+    if oak:
+        sess = _make_api_session()
         try:
-            r = sess.get(
-                f"https://api.the-odds-api.com/v4/sports/{okey}/odds",
-                params={"apiKey": oak, "regions": "eu,uk,us", "markets": "h2h,spreads,totals", "oddsFormat": "decimal"},
-                timeout=15,
-            )
-            if r.status_code == 200:
-                for ev in r.json() or []:
-                    ev["_league"] = lg
-                    events_out.append(ev)
+            sp_resp = sess.get("https://api.the-odds-api.com/v4/sports", params={"apiKey": oak}, timeout=12)
+            active_keys = {s["key"] for s in (sp_resp.json() if sp_resp.status_code == 200 else []) if s.get("active")}
         except Exception:
-            continue
+            active_keys = set()
+
+        for lg, cfg in HANDBALL_LEAGUES.items():
+            okey = cfg.get("odds_api_key")
+            if not okey or okey not in active_keys:
+                continue
+            try:
+                r = sess.get(
+                    f"https://api.the-odds-api.com/v4/sports/{okey}/odds",
+                    params={"apiKey": oak, "regions": "eu,uk,us", "markets": "h2h,spreads,totals", "oddsFormat": "decimal"},
+                    timeout=15,
+                )
+                if r.status_code == 200:
+                    for ev in r.json() or []:
+                        ev["_league"] = lg
+                        events_out.append(ev)
+            except Exception:
+                continue
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     ODDS_CACHE_PATH.write_text(
-        json.dumps({"fetched_at_ts": now_ts, "events": events_out}, indent=2),
+        json.dumps({"fetched_at_ts": now_ts, "by_id": fs_by_id, "events": events_out}, indent=2),
         encoding="utf-8",
     )
-    return _index_odds_events(events_out)
+    out = _index_odds_events(events_out)
+    out.update(fs_by_id)
+    return out
 
 
-def _index_odds_events(events: list[dict[str, Any]]) -> dict[tuple[str, str, str], dict[str, Any]]:
-    idx: dict[tuple[str, str, str], dict[str, Any]] = {}
+def _index_odds_events(events: list[dict[str, Any]]) -> dict[Any, dict[str, Any]]:
+    idx: dict[Any, dict[str, Any]] = {}
     for ev in events:
         lg = ev.get("_league", "")
         h = normalize_team_name(ev.get("home_team", ""))
@@ -640,7 +653,7 @@ def sync_all_handball(
     skip_odds: bool = False,
     refresh_odds: bool = False,
     backfill_pw: bool = False,
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[tuple[str, str, str], dict[str, Any]]]:
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[Any, dict[str, Any]]]:
     existing = load_matches_store()
     existing_ids = {m["match_id"] for m in existing}
 
@@ -667,7 +680,7 @@ def sync_all_handball(
         save_matches_store(combined)
 
     all_matches = load_matches_store()
-    odds_map = fetch_upcoming_odds(refresh=refresh_odds, skip_odds=skip_odds)
+    odds_map = fetch_upcoming_odds(upcoming_fixtures=upcoming, refresh=refresh_odds, skip_odds=skip_odds)
     return all_matches, upcoming, odds_map
 
 

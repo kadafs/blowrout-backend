@@ -362,6 +362,28 @@ def _extract_two_or_three_way(
     return quotes
 
 
+def _extract_dc_quotes(
+    entries: list[dict[str, Any]],
+    bm_map: dict[int, str],
+    home_pid: str,
+    away_pid: str,
+) -> list[dict[str, Any]]:
+    """Extract Double Chance quotes normalized to `[1X, X2, 12]` via participant IDs."""
+    dc_q: list[dict[str, Any]] = []
+    if not home_pid or not away_pid:
+        return dc_q
+    for ent in entries:
+        bname = bm_map.get(int(ent.get("bookmakerId") or 0), "book")
+        act = [x for x in (ent.get("odds") or []) if x.get("active", True)]
+        if len(act) != 3:
+            continue
+        by_pid = {x.get("eventParticipantId"): _fs_float(x.get("value")) for x in act}
+        if by_pid.get(home_pid) and by_pid.get(away_pid) and by_pid.get(None):
+            dc_q.append({"book": bname, "odds": [by_pid[home_pid], by_pid[away_pid], by_pid[None]]})
+    dc_q.sort(key=lambda q: _fs_book_rank(q["book"]))
+    return dc_q
+
+
 def _extract_ou_grid(
     entries: list[dict[str, Any]],
     bm_map: dict[int, str],
@@ -497,23 +519,32 @@ def fetch_flashscore_event_odds(
         by_key.setdefault((bt, sc), []).append(ent)
 
     is_handball = sport == "handball"
-    p1_scope = "FIRST_HALF" if is_handball else "FIRST_SET"
+    is_hockey = sport == "hockey"
+    p1_scope = "FIRST_HALF" if is_handball else ("FIRST_PERIOD" if is_hockey else "FIRST_SET")
 
-    h2h_key = ("HOME_DRAW_AWAY", "FULL_TIME") if is_handball else ("HOME_AWAY", "FULL_TIME")
+    if is_handball:
+        h2h_key = ("HOME_DRAW_AWAY", "FULL_TIME")
+    elif is_hockey:
+        h2h_key = ("HOME_AWAY", "FULL_TIME_OVER_TIME")
+    else:
+        h2h_key = ("HOME_AWAY", "FULL_TIME")
+
     h2h_quotes = _extract_two_or_three_way(
         by_key.get(h2h_key, []), bm_map, home_pid, away_pid, three_way=is_handball
     )
-    p1_h2h_key = ("HOME_DRAW_AWAY", p1_scope) if is_handball else ("HOME_AWAY", p1_scope)
+    p1_three_way = is_handball or is_hockey
+    p1_h2h_key = ("HOME_DRAW_AWAY", p1_scope) if p1_three_way else ("HOME_AWAY", p1_scope)
     p1_h2h_quotes = _extract_two_or_three_way(
-        by_key.get(p1_h2h_key, []), bm_map, home_pid, away_pid, three_way=is_handball
+        by_key.get(p1_h2h_key, []), bm_map, home_pid, away_pid, three_way=p1_three_way
     )
 
-    tot_grid = _extract_ou_grid(by_key.get(("OVER_UNDER", "FULL_TIME"), []), bm_map, want_sets=False)
+    main_scope = "FULL_TIME_OVER_TIME" if is_hockey else "FULL_TIME"
+    tot_grid = _extract_ou_grid(by_key.get(("OVER_UNDER", main_scope), []), bm_map, want_sets=False)
     main_tot_line = _pick_balanced_main_line(tot_grid)
     main_tot_quotes = tot_grid.get(main_tot_line, []) if main_tot_line is not None else []
 
     sp_grid = _extract_asian_hcp_grid(
-        by_key.get(("ASIAN_HANDICAP", "FULL_TIME"), []), bm_map, home_pid, away_pid, want_sets=False
+        by_key.get(("ASIAN_HANDICAP", main_scope), []), bm_map, home_pid, away_pid, want_sets=False
     )
     main_sp_line = _pick_balanced_main_line(sp_grid)
     main_sp_quotes = sp_grid.get(main_sp_line, []) if main_sp_line is not None else []
@@ -543,7 +574,7 @@ def fetch_flashscore_event_odds(
         "consensus_spread_odds": _consensus_odds_tuple(main_sp_quotes, 2),
         "spreads_grid": {f"{ln:+g}": q for ln, q in sorted(sp_grid.items())},
         "p1_h2h_quotes": p1_h2h_quotes,
-        "p1_consensus_h2h_odds": _consensus_odds_tuple(p1_h2h_quotes, 3 if is_handball else 2),
+        "p1_consensus_h2h_odds": _consensus_odds_tuple(p1_h2h_quotes, 3 if p1_three_way else 2),
         "p1_total_line": p1_tot_line,
         "p1_total_quotes": p1_tot_quotes,
         "p1_consensus_total_odds": _consensus_odds_tuple(p1_tot_quotes, 2),
@@ -552,23 +583,21 @@ def fetch_flashscore_event_odds(
         "p1_consensus_spread_odds": _consensus_odds_tuple(p1_sp_quotes, 2),
     }
 
-    if is_handball:
+    if is_handball or is_hockey:
+        if is_hockey:
+            reg_q = _extract_two_or_three_way(
+                by_key.get(("HOME_DRAW_AWAY", "FULL_TIME"), []), bm_map, home_pid, away_pid, three_way=True
+            )
+            out["reg_quotes"] = reg_q
+            out["reg_consensus_odds"] = _consensus_odds_tuple(reg_q, 3)
+
         dnb_q = _extract_two_or_three_way(
             by_key.get(("DRAW_NO_BET", "FULL_TIME"), []), bm_map, home_pid, away_pid, three_way=False
         )
         out["dnb_quotes"] = dnb_q
         out["dnb_consensus_odds"] = _consensus_odds_tuple(dnb_q, 2)
 
-        dc_q: list[dict[str, Any]] = []
-        for ent in by_key.get(("DOUBLE_CHANCE", "FULL_TIME"), []):
-            bname = bm_map.get(int(ent.get("bookmakerId") or 0), "book")
-            act = [x for x in (ent.get("odds") or []) if x.get("active", True)]
-            if len(act) != 3 or not home_pid or not away_pid:
-                continue
-            by_pid = {x.get("eventParticipantId"): _fs_float(x.get("value")) for x in act}
-            if by_pid.get(home_pid) and by_pid.get(away_pid) and by_pid.get(None):
-                dc_q.append({"book": bname, "odds": [by_pid[home_pid], by_pid[away_pid], by_pid[None]]})
-        dc_q.sort(key=lambda q: _fs_book_rank(q["book"]))
+        dc_q = _extract_dc_quotes(by_key.get(("DOUBLE_CHANCE", "FULL_TIME"), []), bm_map, home_pid, away_pid)
         out["dc_quotes"] = dc_q
         out["dc_consensus_odds"] = _consensus_odds_tuple(dc_q, 3)
     else:
@@ -591,12 +620,65 @@ def fetch_flashscore_event_odds(
 
     if not any([
         out.get("h2h_quotes"),
+        out.get("reg_quotes"),
         out.get("total_quotes"),
         out.get("spread_quotes"),
         out.get("p1_total_quotes"),
         out.get("sets_total_quotes"),
     ]):
         return None
+    return out
+
+
+def fetch_flashscore_upcoming_index(
+    league_paths: dict[str, str],
+    *,
+    session: requests.Session | None = None,
+    max_workers: int = 6,
+) -> dict[str, list[dict[str, Any]]]:
+    """
+    Fetch Flashscore `<path>fixtures/` across non-Flashscore leagues (e.g. NHL, AHL, PWHL, Liiga)
+    so fixtures can be enriched with `(source_id, home_pid, away_pid)` for free odds lookups.
+    """
+    sess = session or make_flashscore_session(retries=2)
+
+    def _grab(item: tuple[str, str]) -> tuple[str, list[dict[str, Any]]]:
+        lg, path = item
+        clean = "/" + path.strip("/") + "/"
+        rows: list[dict[str, Any]] = []
+        try:
+            r = sess.get(f"{FLASHSCORE_BASE}{clean}fixtures/", timeout=12)
+            if r.status_code != 200:
+                return lg, rows
+            _, fix_chunks = extract_initial_fs_feeds(r.text)
+            for raw in fix_chunks:
+                for block in re.split(r"~(?=AA÷)", raw):
+                    if "AA÷" not in block:
+                        continue
+                    eid = fs_str(block, "AA")
+                    ts = fs_int(block, "AD")
+                    hn = fs_str(block, "AE")
+                    an = fs_str(block, "AF")
+                    if not (eid and ts and hn and an):
+                        continue
+                    dt = datetime.fromtimestamp(ts, timezone.utc)
+                    rows.append({
+                        "source_id": eid,
+                        "ts": float(ts),
+                        "match_date": dt.strftime("%Y-%m-%d"),
+                        "home_team": hn,
+                        "away_team": an,
+                        "home_pid": fs_str(block, "JA"),
+                        "away_pid": fs_str(block, "JB"),
+                    })
+        except Exception:
+            pass
+        return lg, rows
+
+    out: dict[str, list[dict[str, Any]]] = {}
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        for lg, rows in pool.map(_grab, league_paths.items()):
+            out[lg] = rows
     return out
 
 
@@ -615,7 +697,7 @@ def fetch_flashscore_odds_batch(
     cutoff_utc = (datetime.now(timezone.utc) + timedelta(days=max_days_out)).strftime("%Y-%m-%d")
     targets = [
         u for u in fixtures
-        if u.get("source_id") and today_utc <= str(u.get("match_date") or "") <= cutoff_utc
+        if (u.get("fs_event_id") or u.get("source_id")) and today_utc <= str(u.get("match_date") or "") <= cutoff_utc
     ]
     if not targets:
         return {}
@@ -624,8 +706,9 @@ def fetch_flashscore_odds_batch(
     results: dict[str, dict[str, Any]] = {}
 
     def _job(u: dict[str, Any]) -> tuple[str, dict[str, Any] | None]:
+        ev_id = str(u.get("fs_event_id") or u.get("source_id"))
         ev = fetch_flashscore_event_odds(
-            str(u["source_id"]),
+            ev_id,
             home_pid=str(u.get("home_pid") or ""),
             away_pid=str(u.get("away_pid") or ""),
             sport=sport,

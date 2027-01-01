@@ -315,6 +315,7 @@ def slim_market_odds(odds: Mapping[str, Any] | None) -> dict[str, Any] | None:
         "event_id",
         "books_count",
         "consensus_h2h_odds",
+        "reg_consensus_odds",
         "total_line",
         "consensus_total_odds",
         "spread_line",

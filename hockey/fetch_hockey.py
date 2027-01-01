@@ -1,9 +1,10 @@
 """
 Historical & Live Data Collector for Ice Hockey:
   - North America: NHL (nhle API + MoneyPuck xG), AHL & PWHL (HockeyTech APIs)
-  - Europe Tier A (Auto-Odds): Finland Liiga (liiga.fi API + native xG), SHL, HockeyAllsvenskan, Mestis (Flashscore)
-  - Europe Tier B (Model): DEL, DEL2, Swiss NL, Czech Extraliga, Austria ICEHL, KHL, Denmark, Norway (Flashscore)
-  - Sportsbook Odds: TheOddsAPI (NHL, AHL, PWHL, Liiga, SHL, HockeyAllsvenskan, Mestis) with daily cache
+  - Europe Tier A: Finland Liiga (liiga.fi API + native xG), SHL, HockeyAllsvenskan, Mestis (Flashscore)
+  - Europe Tier B: DEL, DEL2, Swiss NL, Czech Extraliga, Austria ICEHL, KHL, Denmark, Norway (Flashscore)
+  - Sportsbook Odds: Flashscore Odds Comparison GraphQL (PRIMARY across all 15 leagues:
+    60m Reg, Incl. OT ML/Total/Puckline, Double Chance & 1st Period) with TheOddsAPI fallback
 """
 
 from __future__ import annotations
@@ -34,6 +35,13 @@ DATA_DIR = BASE_DIR / "data" / "hockey"
 JSONL_PATH = DATA_DIR / "hockey_matches.jsonl.gz"
 MONEYPUCK_CACHE_PATH = DATA_DIR / "moneypuck_all_teams_2024plus.csv.gz"
 ODDS_CACHE_PATH = DATA_DIR / "odds_cache.json"
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+from core.quant.flashscore import (
+    fetch_flashscore_odds_batch,
+    fetch_flashscore_upcoming_index,
+)
 
 NHL_WEB_BASE = "https://api-web.nhle.com/v1"
 MONEYPUCK_ALL_TEAMS_URL = "https://moneypuck.com/moneypuck/playerData/careers/gameByGame/all_teams.csv"
@@ -57,6 +65,13 @@ HOCKEYTECH_LEAGUES: dict[str, dict[str, Any]] = {
 
 LIIGA_API_BASE = "https://www.liiga.fi/api/v2/games"
 FLASHSCORE_BASE = "https://www.flashscore.com"
+
+NA_LIIGA_FS_PATHS: dict[str, str] = {
+    "NHL": "/hockey/usa/nhl/",
+    "AHL": "/hockey/usa/ahl/",
+    "PWHL": "/hockey/usa/pwhl-women/",
+    "LIIGA": "/hockey/finland/liiga/",
+}
 
 EURO_FLASHSCORE_LEAGUES: dict[str, dict[str, Any]] = {
     "SHL": {"country": "Sweden", "path": "/hockey/sweden/shl/", "archive_slugs": ("shl-2025-2026",), "tier": "A"},
@@ -103,6 +118,7 @@ TEAM_ALIASES = {
     "montreal victoire": "montreal victoire",
     "w b scranton penguins": "wilkes barre scranton penguins",
     "wb scranton penguins": "wilkes barre scranton penguins",
+    "wilkes barre scranton": "wilkes barre scranton penguins",
     # Finland Liiga (liiga.fi <-> Flashscore <-> OddsAPI)
     "hameenlinna": "hpk",
     "ifk helsinki": "hifk",
@@ -152,13 +168,15 @@ TEAM_ALIASES = {
 }
 
 
-def normalize_team_name(name: str) -> str:
+def normalize_team_name(name: str, *, strip_women: bool = False) -> str:
     """Accent-fold, normalize punctuation, and resolve known franchise renames."""
     s = unicodedata.normalize("NFKD", str(name or ""))
     s = "".join(ch for ch in s if not unicodedata.combining(ch))
     s = s.lower().strip()
     s = re.sub(r"[^a-z0-9\s]", " ", s)
     s = re.sub(r"\s+", " ", s).strip()
+    if strip_women:
+        s = re.sub(r"\s+w$", "", s).strip()
     return TEAM_ALIASES.get(s, s)
 
 
@@ -1210,6 +1228,7 @@ def _parse_flashscore_chunks(
             gtype = "PO" if any(k in er for k in po_round_kw) else "REG"
             upcoming.append({
                 "match_id": mid,
+                "source_id": fs_id,
                 "league": league_name,
                 "country": country,
                 "game_type": gtype,
@@ -1220,6 +1239,8 @@ def _parse_flashscore_chunks(
                 "home_name": h_name,
                 "away_team": a_name,
                 "away_name": a_name,
+                "home_pid": _fs_str(block, "JA"),
+                "away_pid": _fs_str(block, "JB"),
             })
 
     upcoming.sort(key=lambda u: (u["start_time_utc"], u["match_id"]))
@@ -1262,6 +1283,14 @@ def collect_flashscore_http(
                 fix_chunks.extend(fc)
         except Exception as exc:
             print(f"  [!] Flashscore {league_name} HTTP warning ({url}): {exc}")
+
+    try:
+        rf = sess.get(f"{FLASHSCORE_BASE}{cfg['path']}fixtures/", timeout=12)
+        if rf.status_code == 200:
+            _, fc_full = _extract_initial_fs_feeds(rf.text)
+            fix_chunks.extend(fc_full)
+    except Exception:
+        pass
 
     return _parse_flashscore_chunks(res_chunks, fix_chunks, league_name, cfg["country"], existing_ids, days_ahead=days_ahead)
 
@@ -1448,23 +1477,117 @@ def _extract_book_consensus(event: dict[str, Any]) -> dict[str, Any]:
     return res
 
 
-def _build_odds_index(events: list[dict[str, Any]]) -> dict[tuple[str, str, str], list[dict[str, Any]]]:
-    idx: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+def _build_odds_index(events: list[dict[str, Any]]) -> dict[Any, list[dict[str, Any]]]:
+    idx: dict[Any, list[dict[str, Any]]] = {}
     for item in events:
+        if item.get("match_id"):
+            idx.setdefault(str(item["match_id"]), []).append(item["odds"])
         key = (item["league"], item["norm_home"], item["norm_away"])
         idx.setdefault(key, []).append(item["odds"])
     return idx
 
 
+def _format_fs_hockey_odds(fs_ev: dict[str, Any], *, start_time_utc: str = "") -> dict[str, Any]:
+    """Normalize Flashscore GraphQL hockey output into the canonical Hockey `market_odds` dict."""
+    ml = fs_ev.get("consensus_h2h_odds") or []
+    reg = fs_ev.get("reg_consensus_odds") or []
+    tot_o = fs_ev.get("consensus_total_odds") or []
+    sp_o = fs_ev.get("consensus_spread_odds") or []
+    p1_o = fs_ev.get("p1_consensus_total_odds") or []
+    return {
+        "source": "flashscore_odds",
+        "event_id": fs_ev.get("event_id"),
+        "books_count": fs_ev.get("books_count"),
+        "bookmaker": "flashscore",
+        "commence_time": start_time_utc,
+        "ml_home_odd": ml[0] if len(ml) >= 2 else None,
+        "ml_away_odd": ml[1] if len(ml) >= 2 else None,
+        "ml_bookmaker": "flashscore" if len(ml) >= 2 else None,
+        "reg_home_odd": reg[0] if len(reg) >= 3 else None,
+        "reg_draw_odd": reg[1] if len(reg) >= 3 else None,
+        "reg_away_odd": reg[2] if len(reg) >= 3 else None,
+        "reg_bookmaker": "flashscore" if len(reg) >= 3 else None,
+        "total_line": fs_ev.get("total_line"),
+        "total_over_odd": tot_o[0] if len(tot_o) >= 2 else None,
+        "total_under_odd": tot_o[1] if len(tot_o) >= 2 else None,
+        "puckline_home": fs_ev.get("spread_line"),
+        "puckline_home_odd": sp_o[0] if len(sp_o) >= 2 else None,
+        "puckline_away_odd": sp_o[1] if len(sp_o) >= 2 else None,
+        "p1_total_line": fs_ev.get("p1_total_line"),
+        "p1_over_odd": p1_o[0] if len(p1_o) >= 2 else None,
+        "p1_under_odd": p1_o[1] if len(p1_o) >= 2 else None,
+        "dc_consensus_odds": fs_ev.get("dc_consensus_odds"),
+        "dnb_consensus_odds": fs_ev.get("dnb_consensus_odds"),
+        "h2h_quotes": (fs_ev.get("h2h_quotes") or [])[:5],
+        "reg_quotes": (fs_ev.get("reg_quotes") or [])[:5],
+        "dc_quotes": (fs_ev.get("dc_quotes") or [])[:5],
+        "total_quotes": (fs_ev.get("total_quotes") or [])[:5],
+        "spread_quotes": (fs_ev.get("spread_quotes") or [])[:5],
+        "p1_total_quotes": (fs_ev.get("p1_total_quotes") or [])[:5],
+    }
+
+
+def _enrich_na_liiga_flashscore_ids(upcoming_fixtures: list[dict[str, Any]]) -> None:
+    """Attach `fs_event_id`, `home_pid`, `away_pid` onto NHL/AHL/PWHL/LIIGA fixtures via Flashscore feeds."""
+    needed_lgs = {
+        str(u.get("league"))
+        for u in upcoming_fixtures
+        if not (u.get("fs_event_id") or u.get("source_id")) and u.get("league") in NA_LIIGA_FS_PATHS
+    }
+    if not needed_lgs:
+        return
+    fs_idx = fetch_flashscore_upcoming_index({lg: NA_LIIGA_FS_PATHS[lg] for lg in sorted(needed_lgs)})
+    by_pair: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    for lg, rows in fs_idx.items():
+        strip_w = lg == "PWHL"
+        for row in rows:
+            nh = normalize_team_name(row["home_team"], strip_women=strip_w)
+            na = normalize_team_name(row["away_team"], strip_women=strip_w)
+            by_pair.setdefault((lg, nh, na), []).append(row)
+
+    for u in upcoming_fixtures:
+        if u.get("fs_event_id") or u.get("source_id"):
+            continue
+        lg = str(u.get("league") or "")
+        strip_w = lg == "PWHL"
+        nh = normalize_team_name(u.get("home_name") or u.get("home_team") or "", strip_women=strip_w)
+        na = normalize_team_name(u.get("away_name") or u.get("away_team") or "", strip_women=strip_w)
+        cands = by_pair.get((lg, nh, na)) or []
+        if not cands:
+            continue
+        target_ts = None
+        if u.get("start_time_utc"):
+            try:
+                target_ts = datetime.fromisoformat(str(u["start_time_utc"]).replace("Z", "+00:00")).timestamp()
+            except Exception:
+                target_ts = None
+        best_row = None
+        for row in cands:
+            if target_ts is not None:
+                if abs(row["ts"] - target_ts) <= 24 * 3600:
+                    best_row = row
+                    break
+            elif row["match_date"] == u.get("match_date"):
+                best_row = row
+                break
+        if best_row:
+            u["fs_event_id"] = best_row["source_id"]
+            u["home_pid"] = best_row["home_pid"]
+            u["away_pid"] = best_row["away_pid"]
+
+
 def match_odds_to_fixture(
-    odds_index: dict[tuple[str, str, str], list[dict[str, Any]]],
+    odds_index: dict[Any, list[dict[str, Any]]],
     league: str,
     home_name: str,
     away_name: str,
     start_time_utc: str,
     match_date: str,
+    match_id: str | None = None,
 ) -> dict[str, Any] | None:
-    """Match an OddsAPI event only when commence_time is within 18h of the fixture tip/puck drop."""
+    """Match live/cached odds by `match_id` first, then `(league, home, away)` within 18h."""
+    if match_id and str(match_id) in odds_index:
+        return odds_index[str(match_id)][0]
     cands = odds_index.get((league, normalize_team_name(home_name), normalize_team_name(away_name)))
     if not cands:
         return None
@@ -1492,11 +1615,14 @@ def match_odds_to_fixture(
 def fetch_upcoming_odds(
     refresh: bool = False,
     skip_odds: bool = False,
-    max_age_hours: float = 3.0,
-) -> dict[tuple[str, str, str], list[dict[str, Any]]]:
+    max_age_hours: float = 2.0,
+    upcoming_fixtures: list[dict[str, Any]] | None = None,
+    days_ahead: int = 4,
+) -> dict[Any, list[dict[str, Any]]]:
     """
-    Fetch upcoming NHL/AHL/PWHL odds from TheOddsAPI with disk cache to conserve monthly quota.
-    Keys returned: (league, norm_home_name, norm_away_name) -> list of timestamped odds dicts.
+    Fetch upcoming Ice Hockey odds across all NA & Euro leagues using Flashscore
+    Odds Comparison GraphQL as PRIMARY (`0` credits), falling back to TheOddsAPI
+    only for Tier A fixtures that lack Flashscore coverage.
     """
     load_dotenv(BASE_DIR / ".env")
     api_key = os.getenv("ODDS_API_KEY", "").strip()
@@ -1505,64 +1631,112 @@ def fetch_upcoming_odds(
         age_hr = (time.time() - ODDS_CACHE_PATH.stat().st_mtime) / 3600.0
         if skip_odds or age_hr <= max_age_hours:
             cached = json.loads(ODDS_CACHE_PATH.read_text(encoding="utf-8"))
-            return _build_odds_index(cached.get("events", []))
+            if cached.get("events"):
+                return _build_odds_index(cached.get("events", []))
 
-    if skip_odds or not api_key:
+    if skip_odds:
         return {}
 
-    sess = make_session()
     cached_events: list[dict[str, Any]] = []
+    covered_mids: set[str] = set()
+    covered_pairs: set[tuple[str, str, str, str]] = set()
 
-    for league_name, sport_key, markets in ODDS_SPORT_CONFIG:
-        try:
-            # 0-credit check to see if active odds events exist
-            r_ev = sess.get(f"{ODDS_API_BASE}/sports/{sport_key}/events", params={"apiKey": api_key}, timeout=10)
-            if r_ev.status_code != 200 or not r_ev.json():
+    if upcoming_fixtures:
+        _enrich_na_liiga_flashscore_ids(upcoming_fixtures)
+        fs_odds_map = fetch_flashscore_odds_batch(
+            upcoming_fixtures,
+            sport="hockey",
+            max_days_out=max(4, days_ahead),
+            max_workers=10,
+        )
+        u_by_mid = {str(u["match_id"]): u for u in upcoming_fixtures}
+        for mid, fs_ev in fs_odds_map.items():
+            u = u_by_mid.get(mid)
+            if not u:
                 continue
+            lg = str(u.get("league") or "")
+            strip_w = lg == "PWHL"
+            hn = u.get("home_name") or u.get("home_team") or ""
+            an = u.get("away_name") or u.get("away_team") or ""
+            nh = normalize_team_name(hn, strip_women=strip_w)
+            na = normalize_team_name(an, strip_women=strip_w)
+            formatted = _format_fs_hockey_odds(fs_ev, start_time_utc=str(u.get("start_time_utc") or ""))
+            cached_events.append({
+                "match_id": mid,
+                "league": lg,
+                "norm_home": nh,
+                "norm_away": na,
+                "home_team": hn,
+                "away_team": an,
+                "odds": formatted,
+            })
+            covered_mids.add(mid)
+            covered_pairs.add((lg, nh, na, str(u.get("match_date") or "")))
+        print(f"  Flashscore Hockey Odds: {len(fs_odds_map)}/{len(upcoming_fixtures)} upcoming fixtures matched")
 
-            req_markets = markets
-            ro = sess.get(
-                f"{ODDS_API_BASE}/sports/{sport_key}/odds",
-                params={
-                    "apiKey": api_key,
-                    "regions": "eu",
-                    "markets": req_markets,
-                    "oddsFormat": "decimal",
-                },
-                timeout=12,
-            )
-            if ro.status_code == 422 and "spreads" in req_markets:
+    # Only query TheOddsAPI for Tier A leagues that still have unmatched upcoming fixtures
+    lgs_missing = {
+        str(u.get("league"))
+        for u in (upcoming_fixtures or [])
+        if str(u.get("match_id")) not in covered_mids
+    }
+    sess = make_session()
+    if api_key and (not upcoming_fixtures or lgs_missing):
+        for league_name, sport_key, markets in ODDS_SPORT_CONFIG:
+            if upcoming_fixtures and league_name not in lgs_missing:
+                continue
+            try:
+                r_ev = sess.get(f"{ODDS_API_BASE}/sports/{sport_key}/events", params={"apiKey": api_key}, timeout=10)
+                if r_ev.status_code != 200 or not r_ev.json():
+                    continue
+
+                req_markets = markets
                 ro = sess.get(
                     f"{ODDS_API_BASE}/sports/{sport_key}/odds",
                     params={
                         "apiKey": api_key,
                         "regions": "eu",
-                        "markets": "h2h,totals",
+                        "markets": req_markets,
                         "oddsFormat": "decimal",
                     },
                     timeout=12,
                 )
-            if ro.status_code != 200:
-                print(f"  [!] OddsAPI {sport_key} HTTP {ro.status_code}")
-                continue
-            rem = ro.headers.get("x-requests-remaining", "?")
-            evs = ro.json() or []
-            print(f"  OddsAPI {league_name}: {len(evs)} events fetched (rem={rem})")
-            for ev in evs:
-                nh = normalize_team_name(ev.get("home_team", ""))
-                na = normalize_team_name(ev.get("away_team", ""))
-                parsed = _extract_book_consensus(ev)
-                parsed["commence_time"] = ev.get("commence_time")
-                cached_events.append({
-                    "league": league_name,
-                    "norm_home": nh,
-                    "norm_away": na,
-                    "home_team": ev.get("home_team"),
-                    "away_team": ev.get("away_team"),
-                    "odds": parsed,
-                })
-        except Exception as exc:
-            print(f"  [!] OddsAPI {league_name} warning: {exc}")
+                if ro.status_code == 422 and "spreads" in req_markets:
+                    ro = sess.get(
+                        f"{ODDS_API_BASE}/sports/{sport_key}/odds",
+                        params={
+                            "apiKey": api_key,
+                            "regions": "eu",
+                            "markets": "h2h,totals",
+                            "oddsFormat": "decimal",
+                        },
+                        timeout=12,
+                    )
+                if ro.status_code != 200:
+                    print(f"  [!] OddsAPI {sport_key} HTTP {ro.status_code}")
+                    continue
+                rem = ro.headers.get("x-requests-remaining", "?")
+                evs = ro.json() or []
+                print(f"  OddsAPI fallback {league_name}: {len(evs)} events fetched (rem={rem})")
+                for ev in evs:
+                    nh = normalize_team_name(ev.get("home_team", ""))
+                    na = normalize_team_name(ev.get("away_team", ""))
+                    ct = str(ev.get("commence_time") or "")
+                    if (league_name, nh, na, ct[:10]) in covered_pairs:
+                        continue
+                    parsed = _extract_book_consensus(ev)
+                    parsed["source"] = "theoddsapi_fallback"
+                    parsed["commence_time"] = ct
+                    cached_events.append({
+                        "league": league_name,
+                        "norm_home": nh,
+                        "norm_away": na,
+                        "home_team": ev.get("home_team"),
+                        "away_team": ev.get("away_team"),
+                        "odds": parsed,
+                    })
+            except Exception as exc:
+                print(f"  [!] OddsAPI {league_name} warning: {exc}")
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     ODDS_CACHE_PATH.write_text(
@@ -1647,8 +1821,13 @@ def sync_all_leagues(
         save_matches_store(all_matches)
     all_matches = load_matches_store()
 
-    odds_map = fetch_upcoming_odds(refresh=refresh_odds, skip_odds=skip_odds)
     up_all.sort(key=lambda u: (u.get("start_time_utc", ""), u.get("league", ""), u.get("match_id", "")))
+    odds_map = fetch_upcoming_odds(
+        refresh=refresh_odds,
+        skip_odds=skip_odds,
+        upcoming_fixtures=up_all,
+        days_ahead=days_ahead,
+    )
     return all_matches, up_all, odds_map
 
 

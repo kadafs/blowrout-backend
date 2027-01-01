@@ -18,17 +18,28 @@ import argparse
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import shutil
 import sys
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
+from core.quant.ev_scanner import (
+    derive_team_totals,
+    lookup_grid_ou,
+    pick_balanced_ou_line,
+    scan_consensus_market,
+    select_clean_top_play,
+)
 from hockey.export_ratings import build_latest_hockey_profiler, export_power_rankings
 from hockey.fetch_hockey import DATA_DIR, match_odds_to_fixture, sync_all_leagues
 from hockey.poisson_mc_hockey import predict_hockey_consensus
 from hockey.team_profiles import ZeroLookaheadHockeyProfiler, extract_hockey_appearances, group_by_match_date
 
 DAILY_OUT_PATH = DATA_DIR / "hockey_daily_predictions.json"
+SIBLING_PUBLIC_DIR = ROOT.parent / "Sports Analytics" / "public" / "data" / "hockey"
 
 
 def _ev_calc(prob: float | None, odd: float | None) -> dict[str, Any] | None:
@@ -50,6 +61,16 @@ def _ev_calc(prob: float | None, odd: float | None) -> dict[str, Any] | None:
     }
 
 
+def _dnp_ou_grid(totals_ou: dict[str, dict[str, float]]) -> dict[str, dict[str, float]]:
+    return {
+        k: {
+            "over": float(v.get("over_dnp", v["over"])),
+            "under": float(v.get("under_dnp", v["under"])),
+        }
+        for k, v in (totals_ou or {}).items()
+    }
+
+
 def _evaluate_best_market_edges(
     consensus: dict[str, Any],
     home_label: str,
@@ -58,44 +79,111 @@ def _evaluate_best_market_edges(
 ) -> list[dict[str, Any]]:
     if not odds:
         return []
-    candidates: list[tuple[str, float | None, float | None]] = [
-        (f"ML {home_label}", consensus["p_home_win"], odds.get("ml_home_odd")),
-        (f"ML {away_label}", consensus["p_away_win"], odds.get("ml_away_odd")),
-        (f"Reg {home_label}", consensus["reg_60m"]["home"], odds.get("reg_home_odd")),
-        ("Reg Draw", consensus["reg_60m"]["draw"], odds.get("reg_draw_odd")),
-        (f"Reg {away_label}", consensus["reg_60m"]["away"], odds.get("reg_away_odd")),
-    ]
+    edges: list[dict[str, Any]] = []
+    tot_dnp = _dnp_ou_grid(consensus["totals_ou"])
+    reg = consensus["reg_60m"]
+    pl = consensus["puckline"]
+
+    # Prefer multi-book consensus scanning when Flashscore quote lists exist (stale/outlier protected)
+    h2h_q = odds.get("h2h_quotes") or []
+    if h2h_q:
+        edges.extend(scan_consensus_market(
+            [f"ML {home_label}", f"ML {away_label}"],
+            [consensus["p_home_win"], consensus["p_away_win"]],
+            h2h_q,
+        ))
+    else:
+        for lbl, p, o in (
+            (f"ML {home_label}", consensus["p_home_win"], odds.get("ml_home_odd")),
+            (f"ML {away_label}", consensus["p_away_win"], odds.get("ml_away_odd")),
+        ):
+            ev = _ev_calc(p, o)
+            if ev:
+                edges.append({"market": lbl, **ev})
+
+    reg_q = odds.get("reg_quotes") or []
+    if reg_q:
+        edges.extend(scan_consensus_market(
+            [f"Reg {home_label}", "Reg Draw", f"Reg {away_label}"],
+            [reg["home"], reg["draw"], reg["away"]],
+            reg_q,
+        ))
+    else:
+        for lbl, p, o in (
+            (f"Reg {home_label}", reg["home"], odds.get("reg_home_odd")),
+            ("Reg Draw", reg["draw"], odds.get("reg_draw_odd")),
+            (f"Reg {away_label}", reg["away"], odds.get("reg_away_odd")),
+        ):
+            ev = _ev_calc(p, o)
+            if ev:
+                edges.append({"market": lbl, **ev})
+
+    dc_q = odds.get("dc_quotes") or []
+    if dc_q:
+        edges.extend(scan_consensus_market(
+            [f"DC 1X ({home_label})", f"DC X2 ({away_label})", "DC 12"],
+            [reg["home"] + reg["draw"], reg["away"] + reg["draw"], reg["home"] + reg["away"]],
+            dc_q,
+        ))
 
     tot_line = odds.get("total_line")
     if tot_line is not None:
-        lstr = str(tot_line).rstrip("0").rstrip(".") if str(tot_line).endswith(".0") else str(tot_line)
-        ou_map = consensus["totals_ou"].get(str(tot_line)) or consensus["totals_ou"].get(lstr)
-        # Fallback interpolation if book offers a 0.5 line outside stored grid (e.g. 5.0 -> 5.5)
-        if not ou_map and tot_line in (5.0, 6.0):
-            ou_map = consensus["totals_ou"].get(f"{int(tot_line)}.0")
-        if ou_map:
-            candidates.append((f"Total Over {tot_line}", ou_map.get("over_dnp", ou_map["over"]), odds.get("total_over_odd")))
-            candidates.append((f"Total Under {tot_line}", ou_map.get("under_dnp", ou_map["under"]), odds.get("total_under_odd")))
+        ou_entry = lookup_grid_ou(tot_dnp, tot_line)
+        tot_q = odds.get("total_quotes") or []
+        if ou_entry:
+            if tot_q:
+                edges.extend(scan_consensus_market(
+                    [f"Total Over {tot_line}", f"Total Under {tot_line}"],
+                    [ou_entry["over"], ou_entry["under"]],
+                    tot_q,
+                ))
+            else:
+                for lbl, p, o in (
+                    (f"Total Over {tot_line}", ou_entry["over"], odds.get("total_over_odd")),
+                    (f"Total Under {tot_line}", ou_entry["under"], odds.get("total_under_odd")),
+                ):
+                    ev = _ev_calc(p, o)
+                    if ev:
+                        edges.append({"market": lbl, **ev})
 
     pl_pt = odds.get("puckline_home")
     if pl_pt is not None:
-        if abs(pl_pt - (-1.5)) < 1e-6:
-            p_h = consensus["puckline"]["home_-1.5"]
-            p_a = consensus["puckline"]["away_+1.5"]
-            candidates.append((f"{home_label} -1.5", p_h, odds.get("puckline_home_odd")))
-            candidates.append((f"{away_label} +1.5", p_a, odds.get("puckline_away_odd")))
-        elif abs(pl_pt - 1.5) < 1e-6:
-            p_h = consensus["puckline"]["home_+1.5"]
-            p_a = consensus["puckline"]["away_-1.5"]
-            candidates.append((f"{home_label} +1.5", p_h, odds.get("puckline_home_odd")))
-            candidates.append((f"{away_label} -1.5", p_a, odds.get("puckline_away_odd")))
+        p_h = p_a = None
+        if abs(float(pl_pt) - (-1.5)) < 1e-6:
+            p_h, p_a = pl["home_-1.5"], pl["away_+1.5"]
+        elif abs(float(pl_pt) - 1.5) < 1e-6:
+            p_h, p_a = pl["home_+1.5"], pl["away_-1.5"]
+        elif abs(float(pl_pt) - (-2.5)) < 1e-6 and "home_-2.5" in pl:
+            p_h, p_a = pl["home_-2.5"], 1.0 - pl["home_-2.5"]
+        elif abs(float(pl_pt) - 2.5) < 1e-6 and "away_-2.5" in pl:
+            p_a, p_h = pl["away_-2.5"], 1.0 - pl["away_-2.5"]
+        if p_h is not None and p_a is not None:
+            sp_q = odds.get("spread_quotes") or []
+            lbl_h = f"{home_label} {float(pl_pt):+.1f}"
+            lbl_a = f"{away_label} {-float(pl_pt):+.1f}"
+            if sp_q:
+                edges.extend(scan_consensus_market([lbl_h, lbl_a], [p_h, p_a], sp_q))
+            else:
+                for lbl, p, o in (
+                    (lbl_h, p_h, odds.get("puckline_home_odd")),
+                    (lbl_a, p_a, odds.get("puckline_away_odd")),
+                ):
+                    ev = _ev_calc(p, o)
+                    if ev:
+                        edges.append({"market": lbl, **ev})
 
-    edges: list[dict[str, Any]] = []
-    for mkt_lbl, prob, odd in candidates:
-        ev = _ev_calc(prob, odd)
-        if ev:
-            edges.append({"market": mkt_lbl, **ev})
-    edges.sort(key=lambda e: -e["ev_pct"])
+    p1_line = odds.get("p1_total_line")
+    p1_q = odds.get("p1_total_quotes") or []
+    if p1_line is not None and p1_q:
+        p1_entry = lookup_grid_ou(consensus["p1_ou"], p1_line)
+        if p1_entry:
+            edges.extend(scan_consensus_market(
+                [f"1P Over {p1_line}", f"1P Under {p1_line}"],
+                [p1_entry["over"], p1_entry["under"]],
+                p1_q,
+            ))
+
+    edges.sort(key=lambda e: -float(e.get("ev_pct") or -999.0))
     return edges
 
 
@@ -143,7 +231,22 @@ def _compact_card(
     an = pred["analytic"]
     mc = pred["monte_carlo"]
     edges = _evaluate_best_market_edges(c, home_name, away_name, odds)
-    top_play = edges[0] if (edges and edges[0]["ev_pct"] >= 0.5) else None
+    min_mp = min(getattr(hp, "matches_played", 0) or 0, getattr(ap, "matches_played", 0) or 0)
+    if odds and odds.get("source") == "flashscore_odds":
+        top_play = select_clean_top_play(edges, min_matches=min_mp)
+    else:
+        top_play = next(
+            (e for e in edges if min_mp >= 5 and 2.5 <= e["ev_pct"] <= 35.0 and 1.25 <= e["book_odd"] <= 4.0),
+            None,
+        )
+
+    tot_dnp = _dnp_ou_grid(c["totals_ou"])
+    bal_tot_ln, bal_tot_p = pick_balanced_ou_line(tot_dnp)
+    bal_p1_ln, bal_p1_p = pick_balanced_ou_line(c["p1_ou"])
+    mkt_tot = odds.get("total_line") if odds else None
+    mkt_sp = odds.get("puckline_home") if odds else None
+    tt_ot = derive_team_totals(c["team_totals_ou"]["incl_ot"], market_total=mkt_tot, market_spread=mkt_sp)
+    tt_reg = derive_team_totals(c["team_totals_ou"]["reg_60m"], market_total=mkt_tot, market_spread=mkt_sp)
 
     card: dict[str, Any] = {
         "match_id": match_id,
@@ -169,6 +272,14 @@ def _compact_card(
         "expected_away_goals": c["expected_away_goals"],
         "expected_total_goals": c["expected_total_goals"],
         "expected_p1_total": c["expected_p1_total"],
+        "fair_lines": {
+            "total_goals": bal_tot_ln,
+            "total_goals_probs": bal_tot_p,
+            "p1_total": bal_p1_ln,
+            "p1_total_probs": bal_p1_p,
+            **tt_ot,
+            "reg_60m": tt_reg,
+        },
         "puckline": c["puckline"],
         "totals_ou": c["totals_ou"],
         "team_totals_ou": c["team_totals_ou"],
@@ -178,8 +289,11 @@ def _compact_card(
             "home": _profile_snapshot(hp),
             "away": _profile_snapshot(ap),
         },
+        "odds_source": odds.get("source") if odds else None,
+        "market_total": round(float(mkt_tot), 2) if mkt_tot is not None else None,
+        "market_spread": round(float(mkt_sp), 2) if mkt_sp is not None else None,
         "market_odds": odds,
-        "ev_edges": edges,
+        "ev_edges": edges[:8],
         "top_play": top_play,
     }
     if actual is not None:
@@ -251,6 +365,7 @@ def build_daily_predictions(
             u["away_name"],
             u.get("start_time_utc", ""),
             m_date,
+            match_id=u["match_id"],
         )
         upcoming_cards.append(
             _compact_card(
@@ -441,6 +556,12 @@ def build_daily_predictions(
     }
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     DAILY_OUT_PATH.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    if SIBLING_PUBLIC_DIR.parent.exists():
+        SIBLING_PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(DAILY_OUT_PATH, SIBLING_PUBLIC_DIR / DAILY_OUT_PATH.name)
+        rankings_src = DATA_DIR / "hockey_power_rankings.json"
+        if rankings_src.exists():
+            shutil.copy2(rankings_src, SIBLING_PUBLIC_DIR / rankings_src.name)
     return payload
 
 

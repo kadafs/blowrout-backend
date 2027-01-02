@@ -1,23 +1,23 @@
 {
-  "generated_at_utc": "2027-01-01T20:40:47.494733+00:00",
+  "generated_at_utc": "2027-01-02T08:05:19.981265+00:00",
   "as_of_cutoff_date": "2027-01-02",
   "latest_match_date": "2027-01-01",
-  "total_matches_indexed": 12850,
+  "total_matches_indexed": 12858,
   "league_baselines": {
     "AHL": {
-      "reg_gf_per_game": 2.9091,
-      "final_gf_per_game": 3.0207,
-      "home_reg_boost": 0.0602,
-      "p1_share": 0.3002,
+      "reg_gf_per_game": 2.9081,
+      "final_gf_per_game": 3.0196,
+      "home_reg_boost": 0.0601,
+      "p1_share": 0.3001,
       "p2_share": 0.355,
-      "p3_share": 0.3448,
-      "ot_rate": 0.2233,
+      "p3_share": 0.3449,
+      "ot_rate": 0.2229,
       "so_given_ot_rate": 0.3257,
       "home_ot_win_prob": 0.4835,
-      "sog_per_game": 28.3298,
+      "sog_per_game": 28.3304,
       "sv_pct": 0.9009,
       "pp_pct": 0.1855,
-      "pp_opps_per_game": 3.4253,
+      "pp_opps_per_game": 3.4265,
       "empty_net_boost": 0.14,
       "pre_en_damp": 0.985,
       "elo_shift_scale": 0.12
@@ -185,19 +185,19 @@
       "elo_shift_scale": 0.52
     },
     "NHL": {
-      "reg_gf_per_game": 2.985,
-      "final_gf_per_game": 3.099,
-      "home_reg_boost": 0.0946,
-      "p1_share": 0.2969,
+      "reg_gf_per_game": 2.9843,
+      "final_gf_per_game": 3.0982,
+      "home_reg_boost": 0.0943,
+      "p1_share": 0.297,
       "p2_share": 0.355,
-      "p3_share": 0.3481,
+      "p3_share": 0.348,
       "ot_rate": 0.2278,
-      "so_given_ot_rate": 0.3138,
-      "home_ot_win_prob": 0.5268,
-      "sog_per_game": 27.9353,
-      "sv_pct": 0.8968,
-      "pp_pct": 0.1944,
-      "pp_opps_per_game": 0.2071,
+      "so_given_ot_rate": 0.3146,
+      "home_ot_win_prob": 0.5274,
+      "sog_per_game": 27.9357,
+      "sv_pct": 0.8969,
+      "pp_pct": 0.1951,
+      "pp_opps_per_game": 0.2068,
       "empty_net_boost": 0.14,
       "pre_en_damp": 0.985,
       "elo_shift_scale": 0.12
@@ -945,7 +945,7 @@
       "shot_share": 52.75,
       "sog_for": 30.5,
       "sog_against": 27.3,
-      "pp_pct": 25.6,
+      "pp_pct": 25.7,
       "pk_pct": 84.1,
       "p1_gf": 0.81,
       "p1_ga": 0.81,
@@ -1099,6 +1099,39 @@
       "overall_rank": 29
     },
     {
+      "league": "NHL",
+      "team": "MIN",
+      "team_name": "Minnesota Wild",
+      "matches_played": 223,
+      "season_matches": 42,
+      "h_index": 108.96,
+      "elo": 1571.2,
+      "win_pct": 61.9,
+      "pts_pct": 70.2,
+      "att_reg": 3.16,
+      "def_reg": 2.73,
+      "att_recent": 3.0,
+      "def_recent": 3.08,
+      "xg_diff": 0.49,
+      "xgf_rate": 3.15,
+      "xga_rate": 2.66,
+      "shot_share": 52.9,
+      "sog_for": 29.1,
+      "sog_against": 25.9,
+      "pp_pct": 22.7,
+      "pk_pct": 69.9,
+      "p1_gf": 1.03,
+      "p1_ga": 1.05,
+      "default_goalie": {
+        "name": "F. Gustavsson (B2B split)",
+        "starts": 120,
+        "save_pct": 89.45,
+        "gsax_per_60": -0.0766
+      },
+      "league_rank": 3,
+      "overall_rank": 30
+    },
+    {
       "league": "ICEHL",
       "team": "Black Wings Linz",
       "team_name": "Black Wings Linz",
@@ -1124,7 +1157,7 @@
       "p1_ga": 0.88,
       "default_goalie": null,
       "league_rank": 6,
-      "overall_rank": 30
+      "overall_rank": 31
     },
     {
       "league": "KHL",
@@ -1152,7 +1185,7 @@
       "p1_ga": 0.67,
       "default_goalie": null,
       "league_rank": 4,
-      "overall_rank": 31
+      "overall_rank": 32
     },
     {
       "league": "MESTIS",
@@ -1180,39 +1213,6 @@
       "p1_ga": 0.8,
       "default_goalie": null,
       "league_rank": 2,
-      "overall_rank": 32
-    },
-    {
-      "league": "NHL",
-      "team": "MIN",
-      "team_name": "Minnesota Wild",
-      "matches_played": 222,
-      "season_matches": 41,
-      "h_index": 108.29,
-      "elo": 1562.4,
-      "win_pct": 61.0,
-      "pts_pct": 69.5,
-      "att_reg": 3.15,
-      "def_reg": 2.73,
-      "att_recent": 2.99,
-      "def_recent": 3.0,
-      "xg_diff": 0.49,
-      "xgf_rate": 3.15,
-      "xga_rate": 2.66,
-      "shot_share": 52.88,
-      "sog_for": 29.0,
-      "sog_against": 25.8,
-      "pp_pct": 22.7,
-      "pk_pct": 69.9,
-      "p1_gf": 1.03,
-      "p1_ga": 1.02,
-      "default_goalie": {
-        "name": "J. Wallstedt",
-        "starts": 77,
-        "save_pct": 89.79,
-        "gsax_per_60": 0.0238
-      },
-      "league_rank": 3,
       "overall_rank": 33
     },
     {
@@ -1343,23 +1343,23 @@
       "win_pct": 69.7,
       "pts_pct": 72.7,
       "att_reg": 2.96,
-      "def_reg": 2.63,
+      "def_reg": 2.62,
       "att_recent": 3.28,
       "def_recent": 2.59,
       "xg_diff": 0.21,
       "xgf_rate": 2.9,
-      "xga_rate": 2.7,
+      "xga_rate": 2.69,
       "shot_share": 51.85,
       "sog_for": 28.3,
       "sog_against": 26.2,
       "pp_pct": 18.6,
       "pk_pct": 85.8,
-      "p1_gf": 0.88,
+      "p1_gf": 0.87,
       "p1_ga": 0.8,
       "default_goalie": {
         "name": "M. Murray",
         "starts": 71,
-        "save_pct": 91.08,
+        "save_pct": 91.09,
         "gsax_per_60": 0.301
       },
       "league_rank": 2,
@@ -1399,7 +1399,7 @@
       "team_name": "Henderson Silver Knights",
       "matches_played": 109,
       "season_matches": 31,
-      "h_index": 107.25,
+      "h_index": 107.24,
       "elo": 1571.6,
       "win_pct": 64.5,
       "pts_pct": 67.7,
@@ -1409,7 +1409,7 @@
       "def_recent": 2.34,
       "xg_diff": 0.26,
       "xgf_rate": 2.97,
-      "xga_rate": 2.72,
+      "xga_rate": 2.71,
       "shot_share": 52.26,
       "sog_for": 28.9,
       "sog_against": 26.4,
@@ -1509,44 +1509,11 @@
       "default_goalie": {
         "name": "L. Thompson",
         "starts": 138,
-        "save_pct": 89.79,
+        "save_pct": 89.8,
         "gsax_per_60": 0.0256
       },
       "league_rank": 4,
       "overall_rank": 43
-    },
-    {
-      "league": "NHL",
-      "team": "NJD",
-      "team_name": "New Jersey Devils",
-      "matches_played": 210,
-      "season_matches": 41,
-      "h_index": 106.86,
-      "elo": 1538.5,
-      "win_pct": 65.8,
-      "pts_pct": 65.8,
-      "att_reg": 3.22,
-      "def_reg": 2.84,
-      "att_recent": 3.01,
-      "def_recent": 2.94,
-      "xg_diff": 0.38,
-      "xgf_rate": 3.17,
-      "xga_rate": 2.79,
-      "shot_share": 52.25,
-      "sog_for": 29.1,
-      "sog_against": 26.6,
-      "pp_pct": 20.2,
-      "pk_pct": 83.6,
-      "p1_gf": 1.15,
-      "p1_ga": 0.85,
-      "default_goalie": {
-        "name": "C. Hellebuyck",
-        "starts": 154,
-        "save_pct": 89.96,
-        "gsax_per_60": 0.0767
-      },
-      "league_rank": 5,
-      "overall_rank": 44
     },
     {
       "league": "NHL",
@@ -1569,7 +1536,7 @@
       "sog_for": 26.4,
       "sog_against": 26.8,
       "pp_pct": 16.4,
-      "pk_pct": 88.2,
+      "pk_pct": 88.1,
       "p1_gf": 0.99,
       "p1_ga": 0.68,
       "default_goalie": {
@@ -1578,8 +1545,8 @@
         "save_pct": 90.89,
         "gsax_per_60": 0.3557
       },
-      "league_rank": 6,
-      "overall_rank": 45
+      "league_rank": 5,
+      "overall_rank": 44
     },
     {
       "league": "DEL2",
@@ -1607,7 +1574,7 @@
       "p1_ga": 0.87,
       "default_goalie": null,
       "league_rank": 3,
-      "overall_rank": 46
+      "overall_rank": 45
     },
     {
       "league": "LIIGA",
@@ -1635,7 +1602,7 @@
       "p1_ga": 0.66,
       "default_goalie": null,
       "league_rank": 3,
-      "overall_rank": 47
+      "overall_rank": 46
     },
     {
       "league": "LIIGA",
@@ -1663,7 +1630,7 @@
       "p1_ga": 0.78,
       "default_goalie": null,
       "league_rank": 4,
-      "overall_rank": 48
+      "overall_rank": 47
     },
     {
       "league": "NHL",
@@ -1685,18 +1652,18 @@
       "shot_share": 49.35,
       "sog_for": 26.5,
       "sog_against": 27.2,
-      "pp_pct": 22.8,
+      "pp_pct": 22.9,
       "pk_pct": 82.5,
       "p1_gf": 0.95,
       "p1_ga": 0.75,
       "default_goalie": {
         "name": "D. Levi",
         "starts": 33,
-        "save_pct": 90.43,
+        "save_pct": 90.44,
         "gsax_per_60": 0.2197
       },
-      "league_rank": 7,
-      "overall_rank": 49
+      "league_rank": 6,
+      "overall_rank": 48
     },
     {
       "league": "SWISS_NL",
@@ -1724,7 +1691,7 @@
       "p1_ga": 0.74,
       "default_goalie": null,
       "league_rank": 3,
-      "overall_rank": 50
+      "overall_rank": 49
     },
     {
       "league": "LIIGA",
@@ -1752,7 +1719,7 @@
       "p1_ga": 0.79,
       "default_goalie": null,
       "league_rank": 5,
-      "overall_rank": 51
+      "overall_rank": 50
     },
     {
       "league": "KHL",
@@ -1780,7 +1747,7 @@
       "p1_ga": 0.58,
       "default_goalie": null,
       "league_rank": 6,
-      "overall_rank": 52
+      "overall_rank": 51
     },
     {
       "league": "AHL",
@@ -1813,7 +1780,7 @@
         "gsax_per_60": 0.0365
       },
       "league_rank": 4,
-      "overall_rank": 53
+      "overall_rank": 52
     },
     {
       "league": "SWISS_NL",
@@ -1841,7 +1808,7 @@
       "p1_ga": 0.72,
       "default_goalie": null,
       "league_rank": 4,
-      "overall_rank": 54
+      "overall_rank": 53
     },
     {
       "league": "PWHL",
@@ -1874,6 +1841,39 @@
         "gsax_per_60": 0.1039
       },
       "league_rank": 1,
+      "overall_rank": 54
+    },
+    {
+      "league": "NHL",
+      "team": "NJD",
+      "team_name": "New Jersey Devils",
+      "matches_played": 211,
+      "season_matches": 42,
+      "h_index": 106.17,
+      "elo": 1526.3,
+      "win_pct": 64.3,
+      "pts_pct": 64.3,
+      "att_reg": 3.21,
+      "def_reg": 2.84,
+      "att_recent": 2.92,
+      "def_recent": 3.04,
+      "xg_diff": 0.38,
+      "xgf_rate": 3.17,
+      "xga_rate": 2.79,
+      "shot_share": 52.49,
+      "sog_for": 29.2,
+      "sog_against": 26.4,
+      "pp_pct": 20.2,
+      "pk_pct": 83.5,
+      "p1_gf": 1.11,
+      "p1_ga": 0.83,
+      "default_goalie": {
+        "name": "J. Allen (B2B split)",
+        "starts": 79,
+        "save_pct": 89.42,
+        "gsax_per_60": -0.0866
+      },
+      "league_rank": 7,
       "overall_rank": 55
     },
     {
@@ -1914,7 +1914,7 @@
       "elo": 1568.7,
       "win_pct": 67.7,
       "pts_pct": 72.1,
-      "att_reg": 3.08,
+      "att_reg": 3.07,
       "def_reg": 2.84,
       "att_recent": 2.78,
       "def_recent": 2.78,
@@ -1981,7 +1981,7 @@
       "def_recent": 2.78,
       "xg_diff": 0.34,
       "xgf_rate": 3.1,
-      "xga_rate": 2.77,
+      "xga_rate": 2.76,
       "shot_share": 52.87,
       "sog_for": 30.2,
       "sog_against": 26.9,
@@ -2167,62 +2167,29 @@
       "overall_rank": 65
     },
     {
-      "league": "AHL",
-      "team": "Calgary Wranglers",
-      "team_name": "Calgary Wranglers",
-      "matches_played": 106,
-      "season_matches": 34,
-      "h_index": 105.24,
-      "elo": 1565.1,
-      "win_pct": 61.8,
-      "pts_pct": 64.7,
-      "att_reg": 3.0,
-      "def_reg": 2.81,
-      "att_recent": 3.47,
-      "def_recent": 2.53,
-      "xg_diff": -0.04,
-      "xgf_rate": 2.9,
-      "xga_rate": 2.94,
-      "shot_share": 49.67,
-      "sog_for": 28.2,
-      "sog_against": 28.6,
-      "pp_pct": 21.0,
-      "pk_pct": 82.8,
-      "p1_gf": 0.82,
-      "p1_ga": 0.81,
-      "default_goalie": {
-        "name": "O. Say",
-        "starts": 29,
-        "save_pct": 90.84,
-        "gsax_per_60": 0.2244
-      },
-      "league_rank": 7,
-      "overall_rank": 66
-    },
-    {
       "league": "NHL",
       "team": "FLA",
       "team_name": "Florida Panthers",
-      "matches_played": 227,
-      "season_matches": 40,
-      "h_index": 105.21,
-      "elo": 1553.6,
-      "win_pct": 60.0,
-      "pts_pct": 66.2,
-      "att_reg": 3.15,
+      "matches_played": 228,
+      "season_matches": 41,
+      "h_index": 105.16,
+      "elo": 1551.8,
+      "win_pct": 58.5,
+      "pts_pct": 65.8,
+      "att_reg": 3.16,
       "def_reg": 2.94,
-      "att_recent": 3.53,
-      "def_recent": 2.99,
+      "att_recent": 3.37,
+      "def_recent": 2.98,
       "xg_diff": 0.15,
       "xgf_rate": 3.13,
       "xga_rate": 2.98,
-      "shot_share": 52.12,
-      "sog_for": 29.7,
-      "sog_against": 27.3,
-      "pp_pct": 21.3,
-      "pk_pct": 78.4,
-      "p1_gf": 0.97,
-      "p1_ga": 0.94,
+      "shot_share": 52.36,
+      "sog_for": 29.9,
+      "sog_against": 27.2,
+      "pp_pct": 21.4,
+      "pk_pct": 76.9,
+      "p1_gf": 1.0,
+      "p1_ga": 1.0,
       "default_goalie": {
         "name": "J. Markstrom",
         "starts": 120,
@@ -2230,7 +2197,7 @@
         "gsax_per_60": 0.0732
       },
       "league_rank": 8,
-      "overall_rank": 67
+      "overall_rank": 66
     },
     {
       "league": "AHL",
@@ -2262,8 +2229,8 @@
         "save_pct": 90.38,
         "gsax_per_60": 0.0894
       },
-      "league_rank": 8,
-      "overall_rank": 68
+      "league_rank": 7,
+      "overall_rank": 67
     },
     {
       "league": "SWISS_NL",
@@ -2291,7 +2258,7 @@
       "p1_ga": 0.91,
       "default_goalie": null,
       "league_rank": 5,
-      "overall_rank": 69
+      "overall_rank": 68
     },
     {
       "league": "ALLSVENSKAN",
@@ -2319,32 +2286,32 @@
       "p1_ga": 0.77,
       "default_goalie": null,
       "league_rank": 5,
-      "overall_rank": 70
+      "overall_rank": 69
     },
     {
       "league": "NHL",
       "team": "NSH",
       "team_name": "Nashville Predators",
-      "matches_played": 204,
-      "season_matches": 40,
-      "h_index": 104.81,
-      "elo": 1540.1,
-      "win_pct": 52.5,
-      "pts_pct": 63.7,
+      "matches_played": 205,
+      "season_matches": 41,
+      "h_index": 104.79,
+      "elo": 1542.0,
+      "win_pct": 53.7,
+      "pts_pct": 64.6,
       "att_reg": 3.09,
-      "def_reg": 2.86,
-      "att_recent": 3.26,
-      "def_recent": 2.9,
+      "def_reg": 2.87,
+      "att_recent": 3.21,
+      "def_recent": 2.78,
       "xg_diff": 0.23,
       "xgf_rate": 3.08,
       "xga_rate": 2.85,
-      "shot_share": 50.14,
+      "shot_share": 49.83,
       "sog_for": 28.6,
-      "sog_against": 28.5,
-      "pp_pct": 21.8,
-      "pk_pct": 83.5,
-      "p1_gf": 0.97,
-      "p1_ga": 0.92,
+      "sog_against": 28.8,
+      "pp_pct": 23.5,
+      "pk_pct": 83.4,
+      "p1_gf": 1.03,
+      "p1_ga": 0.95,
       "default_goalie": {
         "name": "J. Saros",
         "starts": 146,
@@ -2352,7 +2319,7 @@
         "gsax_per_60": 0.129
       },
       "league_rank": 9,
-      "overall_rank": 71
+      "overall_rank": 70
     },
     {
       "league": "NHL",
@@ -2375,7 +2342,7 @@
       "sog_for": 27.8,
       "sog_against": 27.0,
       "pp_pct": 24.6,
-      "pk_pct": 80.0,
+      "pk_pct": 79.9,
       "p1_gf": 0.95,
       "p1_ga": 0.84,
       "default_goalie": {
@@ -2385,7 +2352,7 @@
         "gsax_per_60": 0.0926
       },
       "league_rank": 10,
-      "overall_rank": 72
+      "overall_rank": 71
     },
     {
       "league": "SHL",
@@ -2413,7 +2380,7 @@
       "p1_ga": 0.76,
       "default_goalie": null,
       "league_rank": 6,
-      "overall_rank": 73
+      "overall_rank": 72
     },
     {
       "league": "NORWAY",
@@ -2441,7 +2408,7 @@
       "p1_ga": 0.89,
       "default_goalie": null,
       "league_rank": 4,
-      "overall_rank": 74
+      "overall_rank": 73
     },
     {
       "league": "ALLSVENSKAN",
@@ -2469,7 +2436,7 @@
       "p1_ga": 0.86,
       "default_goalie": null,
       "league_rank": 6,
-      "overall_rank": 75
+      "overall_rank": 74
     },
     {
       "league": "DENMARK",
@@ -2497,6 +2464,39 @@
       "p1_ga": 1.0,
       "default_goalie": null,
       "league_rank": 2,
+      "overall_rank": 75
+    },
+    {
+      "league": "AHL",
+      "team": "Calgary Wranglers",
+      "team_name": "Calgary Wranglers",
+      "matches_played": 107,
+      "season_matches": 35,
+      "h_index": 104.01,
+      "elo": 1550.6,
+      "win_pct": 60.0,
+      "pts_pct": 62.9,
+      "att_reg": 2.99,
+      "def_reg": 2.84,
+      "att_recent": 3.47,
+      "def_recent": 2.72,
+      "xg_diff": -0.02,
+      "xgf_rate": 2.9,
+      "xga_rate": 2.92,
+      "shot_share": 49.8,
+      "sog_for": 28.2,
+      "sog_against": 28.5,
+      "pp_pct": 22.2,
+      "pk_pct": 82.7,
+      "p1_gf": 0.8,
+      "p1_ga": 0.82,
+      "default_goalie": {
+        "name": "K. Zarubin (B2B split)",
+        "starts": 13,
+        "save_pct": 90.53,
+        "gsax_per_60": 0.1297
+      },
+      "league_rank": 8,
       "overall_rank": 76
     },
     {
@@ -2687,7 +2687,7 @@
       "shot_share": 51.59,
       "sog_for": 27.6,
       "sog_against": 25.9,
-      "pp_pct": 25.7,
+      "pp_pct": 25.8,
       "pk_pct": 79.1,
       "p1_gf": 0.95,
       "p1_ga": 0.87,
@@ -2729,6 +2729,39 @@
       "overall_rank": 84
     },
     {
+      "league": "AHL",
+      "team": "Wilkes-Barre/Scranton Penguins",
+      "team_name": "Wilkes-Barre/Scranton Penguins",
+      "matches_played": 121,
+      "season_matches": 34,
+      "h_index": 102.92,
+      "elo": 1558.9,
+      "win_pct": 55.9,
+      "pts_pct": 60.3,
+      "att_reg": 3.0,
+      "def_reg": 2.96,
+      "att_recent": 3.28,
+      "def_recent": 2.59,
+      "xg_diff": -0.07,
+      "xgf_rate": 2.95,
+      "xga_rate": 3.02,
+      "shot_share": 49.42,
+      "sog_for": 28.8,
+      "sog_against": 29.4,
+      "pp_pct": 17.6,
+      "pk_pct": 77.7,
+      "p1_gf": 0.71,
+      "p1_ga": 0.86,
+      "default_goalie": {
+        "name": "T. Gauthier",
+        "starts": 15,
+        "save_pct": 90.51,
+        "gsax_per_60": 0.1268
+      },
+      "league_rank": 9,
+      "overall_rank": 85
+    },
+    {
       "league": "LIIGA",
       "team": "Pelicans",
       "team_name": "Pelicans",
@@ -2754,7 +2787,7 @@
       "p1_ga": 0.67,
       "default_goalie": null,
       "league_rank": 6,
-      "overall_rank": 85
+      "overall_rank": 86
     },
     {
       "league": "SWISS_NL",
@@ -2782,7 +2815,7 @@
       "p1_ga": 0.7,
       "default_goalie": null,
       "league_rank": 6,
-      "overall_rank": 86
+      "overall_rank": 87
     },
     {
       "league": "CZECH_EXTRALIGA",
@@ -2810,7 +2843,7 @@
       "p1_ga": 0.73,
       "default_goalie": null,
       "league_rank": 4,
-      "overall_rank": 87
+      "overall_rank": 88
     },
     {
       "league": "CZECH_EXTRALIGA",
@@ -2838,7 +2871,7 @@
       "p1_ga": 0.66,
       "default_goalie": null,
       "league_rank": 5,
-      "overall_rank": 88
+      "overall_rank": 89
     },
     {
       "league": "DEL2",
@@ -2866,7 +2899,7 @@
       "p1_ga": 0.8,
       "default_goalie": null,
       "league_rank": 8,
-      "overall_rank": 89
+      "overall_rank": 90
     },
     {
       "league": "AHL",
@@ -2897,39 +2930,6 @@
         "starts": 17,
         "save_pct": 90.19,
         "gsax_per_60": 0.0311
-      },
-      "league_rank": 9,
-      "overall_rank": 90
-    },
-    {
-      "league": "AHL",
-      "team": "Wilkes-Barre/Scranton Penguins",
-      "team_name": "Wilkes-Barre/Scranton Penguins",
-      "matches_played": 120,
-      "season_matches": 33,
-      "h_index": 102.74,
-      "elo": 1554.2,
-      "win_pct": 54.5,
-      "pts_pct": 59.1,
-      "att_reg": 3.02,
-      "def_reg": 2.98,
-      "att_recent": 3.28,
-      "def_recent": 2.65,
-      "xg_diff": -0.04,
-      "xgf_rate": 2.96,
-      "xga_rate": 3.01,
-      "shot_share": 49.62,
-      "sog_for": 28.9,
-      "sog_against": 29.3,
-      "pp_pct": 18.0,
-      "pk_pct": 77.4,
-      "p1_gf": 0.73,
-      "p1_ga": 0.89,
-      "default_goalie": {
-        "name": "J. Blomqvist",
-        "starts": 41,
-        "save_pct": 89.85,
-        "gsax_per_60": -0.0705
       },
       "league_rank": 10,
       "overall_rank": 91
@@ -3025,33 +3025,33 @@
     },
     {
       "league": "AHL",
-      "team": "Toronto Marlies",
-      "team_name": "Toronto Marlies",
-      "matches_played": 127,
-      "season_matches": 31,
-      "h_index": 102.13,
-      "elo": 1533.1,
-      "win_pct": 51.6,
-      "pts_pct": 61.3,
-      "att_reg": 2.97,
-      "def_reg": 2.92,
-      "att_recent": 3.22,
-      "def_recent": 3.34,
-      "xg_diff": -0.17,
-      "xgf_rate": 2.72,
-      "xga_rate": 2.9,
-      "shot_share": 48.48,
-      "sog_for": 26.5,
-      "sog_against": 28.2,
-      "pp_pct": 18.1,
-      "pk_pct": 78.2,
-      "p1_gf": 1.11,
-      "p1_ga": 0.84,
+      "team": "Charlotte Checkers",
+      "team_name": "Charlotte Checkers",
+      "matches_played": 110,
+      "season_matches": 35,
+      "h_index": 102.35,
+      "elo": 1505.7,
+      "win_pct": 54.3,
+      "pts_pct": 55.7,
+      "att_reg": 2.87,
+      "def_reg": 2.72,
+      "att_recent": 2.78,
+      "def_recent": 2.78,
+      "xg_diff": 0.26,
+      "xgf_rate": 2.91,
+      "xga_rate": 2.65,
+      "shot_share": 52.33,
+      "sog_for": 28.4,
+      "sog_against": 25.9,
+      "pp_pct": 16.3,
+      "pk_pct": 80.0,
+      "p1_gf": 0.93,
+      "p1_ga": 0.82,
       "default_goalie": {
-        "name": "A. Akhtyamov",
-        "starts": 73,
-        "save_pct": 90.14,
-        "gsax_per_60": 0.0179
+        "name": "C. Black",
+        "starts": 62,
+        "save_pct": 90.3,
+        "gsax_per_60": 0.0644
       },
       "league_rank": 11,
       "overall_rank": 95
@@ -3179,7 +3179,7 @@
       "team_name": "Buffalo Sabres",
       "matches_played": 217,
       "season_matches": 40,
-      "h_index": 101.63,
+      "h_index": 101.62,
       "elo": 1528.5,
       "win_pct": 50.0,
       "pts_pct": 57.5,
@@ -3193,14 +3193,14 @@
       "shot_share": 49.61,
       "sog_for": 27.6,
       "sog_against": 28.1,
-      "pp_pct": 14.4,
+      "pp_pct": 14.5,
       "pk_pct": 84.0,
       "p1_gf": 0.95,
       "p1_ga": 0.9,
       "default_goalie": {
         "name": "C. Ellis",
         "starts": 28,
-        "save_pct": 89.41,
+        "save_pct": 89.42,
         "gsax_per_60": -0.0854
       },
       "league_rank": 12,
@@ -3233,7 +3233,7 @@
       "default_goalie": {
         "name": "K. Vejmelka",
         "starts": 153,
-        "save_pct": 89.52,
+        "save_pct": 89.53,
         "gsax_per_60": -0.0552
       },
       "league_rank": 13,
@@ -3381,7 +3381,7 @@
       "shot_share": 49.27,
       "sog_for": 28.9,
       "sog_against": 29.8,
-      "pp_pct": 16.7,
+      "pp_pct": 16.6,
       "pk_pct": 79.7,
       "p1_gf": 0.98,
       "p1_ga": 0.85,
@@ -3405,17 +3405,17 @@
       "win_pct": 50.0,
       "pts_pct": 59.5,
       "att_reg": 2.93,
-      "def_reg": 2.95,
+      "def_reg": 2.94,
       "att_recent": 2.95,
       "def_recent": 2.92,
       "xg_diff": -0.02,
-      "xgf_rate": 2.99,
+      "xgf_rate": 2.98,
       "xga_rate": 3.01,
       "shot_share": 49.8,
       "sog_for": 27.1,
       "sog_against": 27.4,
       "pp_pct": 20.9,
-      "pk_pct": 80.7,
+      "pk_pct": 80.6,
       "p1_gf": 0.95,
       "p1_ga": 0.81,
       "default_goalie": {
@@ -3510,11 +3510,44 @@
       "default_goalie": {
         "name": "I. Samsonov",
         "starts": 13,
-        "save_pct": 89.85,
+        "save_pct": 89.86,
         "gsax_per_60": -0.0704
       },
       "league_rank": 14,
       "overall_rank": 110
+    },
+    {
+      "league": "AHL",
+      "team": "Manitoba Moose",
+      "team_name": "Manitoba Moose",
+      "matches_played": 116,
+      "season_matches": 37,
+      "h_index": 100.88,
+      "elo": 1494.4,
+      "win_pct": 59.5,
+      "pts_pct": 62.2,
+      "att_reg": 2.99,
+      "def_reg": 2.91,
+      "att_recent": 2.78,
+      "def_recent": 3.03,
+      "xg_diff": 0.07,
+      "xgf_rate": 3.07,
+      "xga_rate": 2.99,
+      "shot_share": 50.62,
+      "sog_for": 29.9,
+      "sog_against": 29.1,
+      "pp_pct": 16.9,
+      "pk_pct": 80.2,
+      "p1_gf": 0.97,
+      "p1_ga": 1.07,
+      "default_goalie": {
+        "name": "T. Milic (B2B split)",
+        "starts": 56,
+        "save_pct": 90.7,
+        "gsax_per_60": 0.1853
+      },
+      "league_rank": 15,
+      "overall_rank": 111
     },
     {
       "league": "MESTIS",
@@ -3542,7 +3575,7 @@
       "p1_ga": 0.9,
       "default_goalie": null,
       "league_rank": 5,
-      "overall_rank": 111
+      "overall_rank": 112
     },
     {
       "league": "PWHL",
@@ -3575,7 +3608,7 @@
         "gsax_per_60": -0.0934
       },
       "league_rank": 5,
-      "overall_rank": 112
+      "overall_rank": 113
     },
     {
       "league": "PWHL",
@@ -3608,7 +3641,7 @@
         "gsax_per_60": -0.0475
       },
       "league_rank": 6,
-      "overall_rank": 113
+      "overall_rank": 114
     },
     {
       "league": "DEL",
@@ -3636,39 +3669,6 @@
       "p1_ga": 0.84,
       "default_goalie": null,
       "league_rank": 6,
-      "overall_rank": 114
-    },
-    {
-      "league": "AHL",
-      "team": "Charlotte Checkers",
-      "team_name": "Charlotte Checkers",
-      "matches_played": 109,
-      "season_matches": 34,
-      "h_index": 100.68,
-      "elo": 1490.4,
-      "win_pct": 52.9,
-      "pts_pct": 54.4,
-      "att_reg": 2.84,
-      "def_reg": 2.77,
-      "att_recent": 2.78,
-      "def_recent": 3.03,
-      "xg_diff": 0.24,
-      "xgf_rate": 2.9,
-      "xga_rate": 2.66,
-      "shot_share": 52.17,
-      "sog_for": 28.2,
-      "sog_against": 25.9,
-      "pp_pct": 16.8,
-      "pk_pct": 79.2,
-      "p1_gf": 0.9,
-      "p1_ga": 0.85,
-      "default_goalie": {
-        "name": "C. Black",
-        "starts": 62,
-        "save_pct": 90.3,
-        "gsax_per_60": 0.0644
-      },
-      "league_rank": 15,
       "overall_rank": 115
     },
     {
@@ -3836,8 +3836,8 @@
       "att_recent": 2.84,
       "def_recent": 2.53,
       "xg_diff": 0.01,
-      "xgf_rate": 2.95,
-      "xga_rate": 2.94,
+      "xgf_rate": 2.94,
+      "xga_rate": 2.93,
       "shot_share": 50.09,
       "sog_for": 28.7,
       "sog_against": 28.6,
@@ -3848,7 +3848,7 @@
       "default_goalie": {
         "name": "N. Tolopilo",
         "starts": 40,
-        "save_pct": 89.9,
+        "save_pct": 89.91,
         "gsax_per_60": -0.0545
       },
       "league_rank": 17,
@@ -3897,23 +3897,56 @@
       "att_recent": 2.97,
       "def_recent": 2.78,
       "xg_diff": 0.03,
-      "xgf_rate": 2.74,
+      "xgf_rate": 2.73,
       "xga_rate": 2.71,
       "shot_share": 50.23,
       "sog_for": 26.6,
       "sog_against": 26.4,
       "pp_pct": 18.7,
       "pk_pct": 79.9,
-      "p1_gf": 0.98,
+      "p1_gf": 0.97,
       "p1_ga": 0.82,
       "default_goalie": {
         "name": "M. S\u00f8gaard",
         "starts": 39,
-        "save_pct": 90.19,
+        "save_pct": 90.2,
         "gsax_per_60": 0.0326
       },
       "league_rank": 18,
       "overall_rank": 123
+    },
+    {
+      "league": "AHL",
+      "team": "Toronto Marlies",
+      "team_name": "Toronto Marlies",
+      "matches_played": 128,
+      "season_matches": 32,
+      "h_index": 100.35,
+      "elo": 1517.8,
+      "win_pct": 50.0,
+      "pts_pct": 59.4,
+      "att_reg": 2.92,
+      "def_reg": 2.94,
+      "att_recent": 2.9,
+      "def_recent": 3.4,
+      "xg_diff": -0.19,
+      "xgf_rate": 2.72,
+      "xga_rate": 2.91,
+      "shot_share": 48.29,
+      "sog_for": 26.5,
+      "sog_against": 28.4,
+      "pp_pct": 17.3,
+      "pk_pct": 79.1,
+      "p1_gf": 1.08,
+      "p1_ga": 0.88,
+      "default_goalie": {
+        "name": "S. Hlavaj (B2B split)",
+        "starts": 36,
+        "save_pct": 90.3,
+        "gsax_per_60": 0.066
+      },
+      "league_rank": 19,
+      "overall_rank": 124
     },
     {
       "league": "KHL",
@@ -3941,7 +3974,7 @@
       "p1_ga": 0.75,
       "default_goalie": null,
       "league_rank": 13,
-      "overall_rank": 124
+      "overall_rank": 125
     },
     {
       "league": "NORWAY",
@@ -3969,7 +4002,7 @@
       "p1_ga": 0.84,
       "default_goalie": null,
       "league_rank": 5,
-      "overall_rank": 125
+      "overall_rank": 126
     },
     {
       "league": "KHL",
@@ -3997,7 +4030,7 @@
       "p1_ga": 0.74,
       "default_goalie": null,
       "league_rank": 14,
-      "overall_rank": 126
+      "overall_rank": 127
     },
     {
       "league": "SHL",
@@ -4025,7 +4058,40 @@
       "p1_ga": 0.86,
       "default_goalie": null,
       "league_rank": 7,
-      "overall_rank": 127
+      "overall_rank": 128
+    },
+    {
+      "league": "NHL",
+      "team": "PHI",
+      "team_name": "Philadelphia Flyers",
+      "matches_played": 216,
+      "season_matches": 42,
+      "h_index": 99.91,
+      "elo": 1478.5,
+      "win_pct": 38.1,
+      "pts_pct": 46.4,
+      "att_reg": 2.89,
+      "def_reg": 2.83,
+      "att_recent": 3.19,
+      "def_recent": 2.66,
+      "xg_diff": 0.11,
+      "xgf_rate": 2.93,
+      "xga_rate": 2.82,
+      "shot_share": 48.98,
+      "sog_for": 26.2,
+      "sog_against": 27.3,
+      "pp_pct": 16.0,
+      "pk_pct": 78.6,
+      "p1_gf": 0.81,
+      "p1_ga": 0.72,
+      "default_goalie": {
+        "name": "D. Vladar (B2B split)",
+        "starts": 105,
+        "save_pct": 89.58,
+        "gsax_per_60": -0.0409
+      },
+      "league_rank": 16,
+      "overall_rank": 129
     },
     {
       "league": "ICEHL",
@@ -4053,7 +4119,7 @@
       "p1_ga": 0.83,
       "default_goalie": null,
       "league_rank": 9,
-      "overall_rank": 128
+      "overall_rank": 130
     },
     {
       "league": "NHL",
@@ -4070,12 +4136,12 @@
       "att_recent": 3.17,
       "def_recent": 3.2,
       "xg_diff": 0.05,
-      "xgf_rate": 2.99,
+      "xgf_rate": 2.98,
       "xga_rate": 2.93,
       "shot_share": 50.14,
       "sog_for": 28.2,
       "sog_against": 28.0,
-      "pp_pct": 22.1,
+      "pp_pct": 22.2,
       "pk_pct": 85.7,
       "p1_gf": 0.99,
       "p1_ga": 0.99,
@@ -4085,41 +4151,8 @@
         "save_pct": 90.24,
         "gsax_per_60": 0.1616
       },
-      "league_rank": 16,
-      "overall_rank": 129
-    },
-    {
-      "league": "AHL",
-      "team": "Manitoba Moose",
-      "team_name": "Manitoba Moose",
-      "matches_played": 115,
-      "season_matches": 36,
-      "h_index": 99.78,
-      "elo": 1479.9,
-      "win_pct": 58.3,
-      "pts_pct": 61.1,
-      "att_reg": 2.96,
-      "def_reg": 2.92,
-      "att_recent": 2.9,
-      "def_recent": 3.15,
-      "xg_diff": 0.09,
-      "xgf_rate": 3.08,
-      "xga_rate": 2.99,
-      "shot_share": 50.74,
-      "sog_for": 30.0,
-      "sog_against": 29.1,
-      "pp_pct": 16.8,
-      "pk_pct": 81.5,
-      "p1_gf": 0.97,
-      "p1_ga": 1.1,
-      "default_goalie": {
-        "name": "D. DiVincentiis",
-        "starts": 53,
-        "save_pct": 91.08,
-        "gsax_per_60": 0.2988
-      },
-      "league_rank": 19,
-      "overall_rank": 130
+      "league_rank": 17,
+      "overall_rank": 131
     },
     {
       "league": "AHL",
@@ -4131,7 +4164,7 @@
       "elo": 1488.4,
       "win_pct": 47.1,
       "pts_pct": 55.9,
-      "att_reg": 3.0,
+      "att_reg": 2.99,
       "def_reg": 2.98,
       "att_recent": 2.9,
       "def_recent": 3.47,
@@ -4152,7 +4185,7 @@
         "gsax_per_60": 0.0132
       },
       "league_rank": 20,
-      "overall_rank": 131
+      "overall_rank": 132
     },
     {
       "league": "DEL2",
@@ -4180,7 +4213,7 @@
       "p1_ga": 0.69,
       "default_goalie": null,
       "league_rank": 11,
-      "overall_rank": 132
+      "overall_rank": 133
     },
     {
       "league": "AHL",
@@ -4209,11 +4242,11 @@
       "default_goalie": {
         "name": "H. Tikkanen",
         "starts": 27,
-        "save_pct": 90.06,
+        "save_pct": 90.07,
         "gsax_per_60": -0.0043
       },
       "league_rank": 21,
-      "overall_rank": 133
+      "overall_rank": 134
     },
     {
       "league": "CZECH_EXTRALIGA",
@@ -4241,39 +4274,6 @@
       "p1_ga": 0.74,
       "default_goalie": null,
       "league_rank": 7,
-      "overall_rank": 134
-    },
-    {
-      "league": "NHL",
-      "team": "PHI",
-      "team_name": "Philadelphia Flyers",
-      "matches_played": 215,
-      "season_matches": 41,
-      "h_index": 99.38,
-      "elo": 1469.0,
-      "win_pct": 36.6,
-      "pts_pct": 45.1,
-      "att_reg": 2.9,
-      "def_reg": 2.85,
-      "att_recent": 3.11,
-      "def_recent": 2.67,
-      "xg_diff": 0.11,
-      "xgf_rate": 2.93,
-      "xga_rate": 2.82,
-      "shot_share": 48.89,
-      "sog_for": 26.3,
-      "sog_against": 27.4,
-      "pp_pct": 16.0,
-      "pk_pct": 78.6,
-      "p1_gf": 0.8,
-      "p1_ga": 0.74,
-      "default_goalie": {
-        "name": "J. Woll",
-        "starts": 108,
-        "save_pct": 89.65,
-        "gsax_per_60": -0.0161
-      },
-      "league_rank": 17,
       "overall_rank": 135
     },
     {
@@ -4361,6 +4361,39 @@
       "overall_rank": 138
     },
     {
+      "league": "NHL",
+      "team": "ANA",
+      "team_name": "Anaheim Ducks",
+      "matches_played": 218,
+      "season_matches": 42,
+      "h_index": 99.22,
+      "elo": 1481.9,
+      "win_pct": 47.6,
+      "pts_pct": 51.2,
+      "att_reg": 3.02,
+      "def_reg": 3.03,
+      "att_recent": 3.02,
+      "def_recent": 2.79,
+      "xg_diff": -0.03,
+      "xgf_rate": 2.93,
+      "xga_rate": 2.96,
+      "shot_share": 50.8,
+      "sog_for": 27.5,
+      "sog_against": 26.7,
+      "pp_pct": 18.5,
+      "pk_pct": 77.3,
+      "p1_gf": 1.02,
+      "p1_ga": 0.92,
+      "default_goalie": {
+        "name": "V. Husso",
+        "starts": 43,
+        "save_pct": 89.1,
+        "gsax_per_60": -0.1806
+      },
+      "league_rank": 18,
+      "overall_rank": 139
+    },
+    {
       "league": "DEL",
       "team": "Augsburger Panther",
       "team_name": "Augsburger Panther",
@@ -4386,7 +4419,7 @@
       "p1_ga": 0.79,
       "default_goalie": null,
       "league_rank": 8,
-      "overall_rank": 139
+      "overall_rank": 140
     },
     {
       "league": "PWHL",
@@ -4419,7 +4452,7 @@
         "gsax_per_60": 0.082
       },
       "league_rank": 7,
-      "overall_rank": 140
+      "overall_rank": 141
     },
     {
       "league": "NHL",
@@ -4451,8 +4484,8 @@
         "save_pct": 89.59,
         "gsax_per_60": -0.0354
       },
-      "league_rank": 18,
-      "overall_rank": 141
+      "league_rank": 19,
+      "overall_rank": 142
     },
     {
       "league": "PWHL",
@@ -4485,7 +4518,7 @@
         "gsax_per_60": 0.0501
       },
       "league_rank": 8,
-      "overall_rank": 142
+      "overall_rank": 143
     },
     {
       "league": "NORWAY",
@@ -4513,7 +4546,7 @@
       "p1_ga": 0.89,
       "default_goalie": null,
       "league_rank": 6,
-      "overall_rank": 143
+      "overall_rank": 144
     },
     {
       "league": "LIIGA",
@@ -4541,7 +4574,7 @@
       "p1_ga": 0.88,
       "default_goalie": null,
       "league_rank": 9,
-      "overall_rank": 144
+      "overall_rank": 145
     },
     {
       "league": "CZECH_EXTRALIGA",
@@ -4569,7 +4602,7 @@
       "p1_ga": 0.74,
       "default_goalie": null,
       "league_rank": 9,
-      "overall_rank": 145
+      "overall_rank": 146
     },
     {
       "league": "MESTIS",
@@ -4597,7 +4630,7 @@
       "p1_ga": 0.88,
       "default_goalie": null,
       "league_rank": 7,
-      "overall_rank": 146
+      "overall_rank": 147
     },
     {
       "league": "SHL",
@@ -4625,39 +4658,6 @@
       "p1_ga": 0.76,
       "default_goalie": null,
       "league_rank": 8,
-      "overall_rank": 147
-    },
-    {
-      "league": "NHL",
-      "team": "ANA",
-      "team_name": "Anaheim Ducks",
-      "matches_played": 217,
-      "season_matches": 41,
-      "h_index": 98.59,
-      "elo": 1469.7,
-      "win_pct": 46.3,
-      "pts_pct": 50.0,
-      "att_reg": 3.03,
-      "def_reg": 3.04,
-      "att_recent": 2.92,
-      "def_recent": 2.89,
-      "xg_diff": -0.03,
-      "xgf_rate": 2.93,
-      "xga_rate": 2.96,
-      "shot_share": 51.15,
-      "sog_for": 27.8,
-      "sog_against": 26.5,
-      "pp_pct": 18.5,
-      "pk_pct": 77.3,
-      "p1_gf": 1.05,
-      "p1_ga": 0.95,
-      "default_goalie": {
-        "name": "V. Husso",
-        "starts": 43,
-        "save_pct": 89.1,
-        "gsax_per_60": -0.1806
-      },
-      "league_rank": 19,
       "overall_rank": 148
     },
     {
@@ -4675,7 +4675,7 @@
       "att_recent": 3.34,
       "def_recent": 3.03,
       "xg_diff": -0.17,
-      "xgf_rate": 2.78,
+      "xgf_rate": 2.77,
       "xga_rate": 2.95,
       "shot_share": 48.49,
       "sog_for": 27.0,
@@ -4687,7 +4687,7 @@
       "default_goalie": {
         "name": "J. Parsons",
         "starts": 31,
-        "save_pct": 90.04,
+        "save_pct": 90.05,
         "gsax_per_60": -0.0123
       },
       "league_rank": 22,
@@ -4795,7 +4795,7 @@
       "att_reg": 2.92,
       "def_reg": 3.1,
       "att_recent": 2.93,
-      "def_recent": 3.09,
+      "def_recent": 3.08,
       "xg_diff": -0.17,
       "xgf_rate": 2.92,
       "xga_rate": 3.1,
@@ -4893,7 +4893,7 @@
       "sog_against": 29.5,
       "pp_pct": 19.7,
       "pk_pct": 78.0,
-      "p1_gf": 0.81,
+      "p1_gf": 0.8,
       "p1_ga": 0.83,
       "default_goalie": {
         "name": "C. Tung",
@@ -4924,14 +4924,14 @@
       "shot_share": 48.86,
       "sog_for": 27.6,
       "sog_against": 28.9,
-      "pp_pct": 16.8,
-      "pk_pct": 82.8,
+      "pp_pct": 16.9,
+      "pk_pct": 82.7,
       "p1_gf": 0.84,
       "p1_ga": 1.08,
       "default_goalie": {
         "name": "S. Skinner",
         "starts": 147,
-        "save_pct": 89.26,
+        "save_pct": 89.27,
         "gsax_per_60": -0.1333
       },
       "league_rank": 21,
@@ -5069,7 +5069,7 @@
       "att_recent": 2.59,
       "def_recent": 3.28,
       "xg_diff": -0.19,
-      "xgf_rate": 2.76,
+      "xgf_rate": 2.75,
       "xga_rate": 2.95,
       "shot_share": 48.32,
       "sog_for": 26.8,
@@ -5189,15 +5189,15 @@
       "att_reg": 2.92,
       "def_reg": 3.0,
       "att_recent": 3.22,
-      "def_recent": 2.92,
+      "def_recent": 2.91,
       "xg_diff": -0.08,
       "xgf_rate": 2.91,
       "xga_rate": 2.99,
       "shot_share": 51.12,
       "sog_for": 27.8,
       "sog_against": 26.6,
-      "pp_pct": 21.7,
-      "pk_pct": 80.1,
+      "pp_pct": 21.8,
+      "pk_pct": 80.0,
       "p1_gf": 0.8,
       "p1_ga": 1.0,
       "default_goalie": {
@@ -5599,12 +5599,12 @@
       "team_name": "Hamilton Hammers",
       "matches_played": 34,
       "season_matches": 34,
-      "h_index": 95.76,
+      "h_index": 95.77,
       "elo": 1474.3,
       "win_pct": 41.2,
       "pts_pct": 44.1,
       "att_reg": 2.73,
-      "def_reg": 2.96,
+      "def_reg": 2.95,
       "att_recent": 2.59,
       "def_recent": 2.65,
       "xg_diff": -0.19,
@@ -5620,7 +5620,7 @@
       "default_goalie": {
         "name": "J. Kotai",
         "starts": 17,
-        "save_pct": 91.09,
+        "save_pct": 91.1,
         "gsax_per_60": 0.3028
       },
       "league_rank": 28,
@@ -5683,39 +5683,6 @@
       "overall_rank": 182
     },
     {
-      "league": "NHL",
-      "team": "BOS",
-      "team_name": "Boston Bruins",
-      "matches_played": 210,
-      "season_matches": 40,
-      "h_index": 95.51,
-      "elo": 1479.5,
-      "win_pct": 52.5,
-      "pts_pct": 53.8,
-      "att_reg": 2.92,
-      "def_reg": 3.18,
-      "att_recent": 2.83,
-      "def_recent": 3.36,
-      "xg_diff": -0.29,
-      "xgf_rate": 2.89,
-      "xga_rate": 3.18,
-      "shot_share": 48.42,
-      "sog_for": 26.9,
-      "sog_against": 28.7,
-      "pp_pct": 20.6,
-      "pk_pct": 77.3,
-      "p1_gf": 1.0,
-      "p1_ga": 1.14,
-      "default_goalie": {
-        "name": "J. Swayman",
-        "starts": 145,
-        "save_pct": 88.62,
-        "gsax_per_60": -0.3271
-      },
-      "league_rank": 23,
-      "overall_rank": 183
-    },
-    {
       "league": "NORWAY",
       "team": "Stjernen",
       "team_name": "Stjernen",
@@ -5741,7 +5708,7 @@
       "p1_ga": 0.86,
       "default_goalie": null,
       "league_rank": 7,
-      "overall_rank": 184
+      "overall_rank": 183
     },
     {
       "league": "LIIGA",
@@ -5769,7 +5736,7 @@
       "p1_ga": 0.79,
       "default_goalie": null,
       "league_rank": 13,
-      "overall_rank": 185
+      "overall_rank": 184
     },
     {
       "league": "KHL",
@@ -5797,7 +5764,7 @@
       "p1_ga": 0.77,
       "default_goalie": null,
       "league_rank": 16,
-      "overall_rank": 186
+      "overall_rank": 185
     },
     {
       "league": "MESTIS",
@@ -5825,7 +5792,7 @@
       "p1_ga": 0.94,
       "default_goalie": null,
       "league_rank": 8,
-      "overall_rank": 187
+      "overall_rank": 186
     },
     {
       "league": "NHL",
@@ -5847,7 +5814,7 @@
       "shot_share": 48.44,
       "sog_for": 27.5,
       "sog_against": 29.3,
-      "pp_pct": 17.4,
+      "pp_pct": 17.5,
       "pk_pct": 77.8,
       "p1_gf": 0.81,
       "p1_ga": 0.78,
@@ -5857,8 +5824,8 @@
         "save_pct": 90.77,
         "gsax_per_60": 0.3169
       },
-      "league_rank": 24,
-      "overall_rank": 188
+      "league_rank": 23,
+      "overall_rank": 187
     },
     {
       "league": "LIIGA",
@@ -5886,7 +5853,7 @@
       "p1_ga": 0.9,
       "default_goalie": null,
       "league_rank": 14,
-      "overall_rank": 189
+      "overall_rank": 188
     },
     {
       "league": "KHL",
@@ -5914,7 +5881,7 @@
       "p1_ga": 0.84,
       "default_goalie": null,
       "league_rank": 17,
-      "overall_rank": 190
+      "overall_rank": 189
     },
     {
       "league": "LIIGA",
@@ -5942,7 +5909,7 @@
       "p1_ga": 0.83,
       "default_goalie": null,
       "league_rank": 15,
-      "overall_rank": 191
+      "overall_rank": 190
     },
     {
       "league": "NORWAY",
@@ -5970,40 +5937,40 @@
       "p1_ga": 0.9,
       "default_goalie": null,
       "league_rank": 8,
-      "overall_rank": 192
+      "overall_rank": 191
     },
     {
       "league": "NHL",
-      "team": "SJS",
-      "team_name": "San Jose Sharks",
-      "matches_played": 207,
-      "season_matches": 43,
-      "h_index": 94.99,
-      "elo": 1457.3,
-      "win_pct": 48.8,
-      "pts_pct": 52.3,
-      "att_reg": 2.89,
-      "def_reg": 3.12,
-      "att_recent": 3.14,
-      "def_recent": 2.87,
-      "xg_diff": -0.18,
-      "xgf_rate": 2.87,
-      "xga_rate": 3.06,
-      "shot_share": 48.22,
-      "sog_for": 27.1,
-      "sog_against": 29.1,
-      "pp_pct": 22.2,
-      "pk_pct": 73.8,
-      "p1_gf": 0.87,
-      "p1_ga": 1.26,
+      "team": "BOS",
+      "team_name": "Boston Bruins",
+      "matches_played": 211,
+      "season_matches": 41,
+      "h_index": 95.05,
+      "elo": 1469.3,
+      "win_pct": 51.2,
+      "pts_pct": 52.4,
+      "att_reg": 2.92,
+      "def_reg": 3.18,
+      "att_recent": 2.81,
+      "def_recent": 3.31,
+      "xg_diff": -0.29,
+      "xgf_rate": 2.88,
+      "xga_rate": 3.18,
+      "shot_share": 48.52,
+      "sog_for": 27.0,
+      "sog_against": 28.6,
+      "pp_pct": 20.7,
+      "pk_pct": 77.2,
+      "p1_gf": 0.97,
+      "p1_ga": 1.1,
       "default_goalie": {
-        "name": "Y. Askarov",
-        "starts": 83,
-        "save_pct": 89.52,
-        "gsax_per_60": -0.0584
+        "name": "M. DiPietro (B2B split)",
+        "starts": 13,
+        "save_pct": 89.86,
+        "gsax_per_60": 0.0491
       },
-      "league_rank": 25,
-      "overall_rank": 193
+      "league_rank": 24,
+      "overall_rank": 192
     },
     {
       "league": "ALLSVENSKAN",
@@ -6031,6 +5998,39 @@
       "p1_ga": 0.84,
       "default_goalie": null,
       "league_rank": 11,
+      "overall_rank": 193
+    },
+    {
+      "league": "NHL",
+      "team": "SJS",
+      "team_name": "San Jose Sharks",
+      "matches_played": 208,
+      "season_matches": 44,
+      "h_index": 94.52,
+      "elo": 1447.7,
+      "win_pct": 47.7,
+      "pts_pct": 51.1,
+      "att_reg": 2.87,
+      "def_reg": 3.11,
+      "att_recent": 3.12,
+      "def_recent": 2.86,
+      "xg_diff": -0.18,
+      "xgf_rate": 2.87,
+      "xga_rate": 3.06,
+      "shot_share": 48.21,
+      "sog_for": 26.9,
+      "sog_against": 28.9,
+      "pp_pct": 22.2,
+      "pk_pct": 73.8,
+      "p1_gf": 0.85,
+      "p1_ga": 1.25,
+      "default_goalie": {
+        "name": "Y. Askarov",
+        "starts": 83,
+        "save_pct": 89.52,
+        "gsax_per_60": -0.0584
+      },
+      "league_rank": 25,
       "overall_rank": 194
     },
     {
@@ -6207,39 +6207,6 @@
       "overall_rank": 200
     },
     {
-      "league": "NHL",
-      "team": "PIT",
-      "team_name": "Pittsburgh Penguins",
-      "matches_played": 210,
-      "season_matches": 40,
-      "h_index": 93.99,
-      "elo": 1422.6,
-      "win_pct": 37.5,
-      "pts_pct": 41.2,
-      "att_reg": 2.95,
-      "def_reg": 3.16,
-      "att_recent": 2.97,
-      "def_recent": 3.1,
-      "xg_diff": -0.08,
-      "xgf_rate": 2.96,
-      "xga_rate": 3.04,
-      "shot_share": 49.49,
-      "sog_for": 27.3,
-      "sog_against": 27.9,
-      "pp_pct": 14.8,
-      "pk_pct": 77.6,
-      "p1_gf": 1.02,
-      "p1_ga": 1.04,
-      "default_goalie": {
-        "name": "A. Silovs",
-        "starts": 73,
-        "save_pct": 88.25,
-        "gsax_per_60": -0.4374
-      },
-      "league_rank": 27,
-      "overall_rank": 201
-    },
-    {
       "league": "CZECH_EXTRALIGA",
       "team": "Mlada Boleslav",
       "team_name": "Mlada Boleslav",
@@ -6265,7 +6232,7 @@
       "p1_ga": 0.55,
       "default_goalie": null,
       "league_rank": 12,
-      "overall_rank": 202
+      "overall_rank": 201
     },
     {
       "league": "ALLSVENSKAN",
@@ -6293,7 +6260,7 @@
       "p1_ga": 0.92,
       "default_goalie": null,
       "league_rank": 15,
-      "overall_rank": 203
+      "overall_rank": 202
     },
     {
       "league": "SHL",
@@ -6321,7 +6288,7 @@
       "p1_ga": 0.79,
       "default_goalie": null,
       "league_rank": 11,
-      "overall_rank": 204
+      "overall_rank": 203
     },
     {
       "league": "DEL",
@@ -6349,7 +6316,7 @@
       "p1_ga": 1.06,
       "default_goalie": null,
       "league_rank": 12,
-      "overall_rank": 205
+      "overall_rank": 204
     },
     {
       "league": "DENMARK",
@@ -6377,7 +6344,7 @@
       "p1_ga": 0.92,
       "default_goalie": null,
       "league_rank": 8,
-      "overall_rank": 206
+      "overall_rank": 205
     },
     {
       "league": "CZECH_EXTRALIGA",
@@ -6405,7 +6372,7 @@
       "p1_ga": 0.81,
       "default_goalie": null,
       "league_rank": 13,
-      "overall_rank": 207
+      "overall_rank": 206
     },
     {
       "league": "KHL",
@@ -6433,7 +6400,7 @@
       "p1_ga": 0.85,
       "default_goalie": null,
       "league_rank": 18,
-      "overall_rank": 208
+      "overall_rank": 207
     },
     {
       "league": "DEL",
@@ -6461,6 +6428,39 @@
       "p1_ga": 1.12,
       "default_goalie": null,
       "league_rank": 13,
+      "overall_rank": 208
+    },
+    {
+      "league": "NHL",
+      "team": "PIT",
+      "team_name": "Pittsburgh Penguins",
+      "matches_played": 211,
+      "season_matches": 41,
+      "h_index": 93.35,
+      "elo": 1413.8,
+      "win_pct": 36.6,
+      "pts_pct": 40.2,
+      "att_reg": 2.94,
+      "def_reg": 3.17,
+      "att_recent": 2.91,
+      "def_recent": 3.12,
+      "xg_diff": -0.08,
+      "xgf_rate": 2.96,
+      "xga_rate": 3.04,
+      "shot_share": 49.4,
+      "sog_for": 27.3,
+      "sog_against": 28.0,
+      "pp_pct": 14.8,
+      "pk_pct": 77.6,
+      "p1_gf": 1.04,
+      "p1_ga": 1.03,
+      "default_goalie": {
+        "name": "A. Silovs (B2B split)",
+        "starts": 73,
+        "save_pct": 88.56,
+        "gsax_per_60": -0.3429
+      },
+      "league_rank": 27,
       "overall_rank": 209
     },
     {
@@ -6523,26 +6523,26 @@
       "league": "AHL",
       "team": "Lehigh Valley Phantoms",
       "team_name": "Lehigh Valley Phantoms",
-      "matches_played": 103,
-      "season_matches": 31,
-      "h_index": 92.9,
-      "elo": 1403.8,
-      "win_pct": 32.3,
-      "pts_pct": 38.7,
-      "att_reg": 2.79,
-      "def_reg": 3.03,
-      "att_recent": 2.78,
-      "def_recent": 3.03,
-      "xg_diff": 0.11,
-      "xgf_rate": 2.98,
-      "xga_rate": 2.87,
-      "shot_share": 50.92,
-      "sog_for": 29.0,
-      "sog_against": 28.0,
-      "pp_pct": 18.2,
-      "pk_pct": 80.7,
-      "p1_gf": 0.9,
-      "p1_ga": 0.98,
+      "matches_played": 104,
+      "season_matches": 32,
+      "h_index": 92.8,
+      "elo": 1399.1,
+      "win_pct": 31.2,
+      "pts_pct": 37.5,
+      "att_reg": 2.78,
+      "def_reg": 3.0,
+      "att_recent": 2.72,
+      "def_recent": 2.84,
+      "xg_diff": 0.13,
+      "xgf_rate": 2.99,
+      "xga_rate": 2.86,
+      "shot_share": 51.12,
+      "sog_for": 29.2,
+      "sog_against": 27.9,
+      "pp_pct": 17.9,
+      "pk_pct": 81.1,
+      "p1_gf": 0.87,
+      "p1_ga": 0.95,
       "default_goalie": {
         "name": "A. Kolosov",
         "starts": 51,
@@ -6562,12 +6562,12 @@
       "elo": 1429.7,
       "win_pct": 39.4,
       "pts_pct": 40.9,
-      "att_reg": 2.75,
+      "att_reg": 2.74,
       "def_reg": 3.06,
       "att_recent": 3.03,
       "def_recent": 3.22,
       "xg_diff": -0.06,
-      "xgf_rate": 2.77,
+      "xgf_rate": 2.76,
       "xga_rate": 2.83,
       "shot_share": 49.42,
       "sog_for": 26.9,
@@ -6595,7 +6595,7 @@
       "elo": 1434.9,
       "win_pct": 42.1,
       "pts_pct": 51.3,
-      "att_reg": 2.81,
+      "att_reg": 2.8,
       "def_reg": 3.16,
       "att_recent": 2.96,
       "def_recent": 3.24,
@@ -6605,7 +6605,7 @@
       "shot_share": 47.29,
       "sog_for": 26.4,
       "sog_against": 29.4,
-      "pp_pct": 20.9,
+      "pp_pct": 21.0,
       "pk_pct": 81.6,
       "p1_gf": 1.02,
       "p1_ga": 1.04,
@@ -6977,14 +6977,14 @@
       "att_reg": 2.78,
       "def_reg": 3.12,
       "att_recent": 2.76,
-      "def_recent": 3.45,
+      "def_recent": 3.44,
       "xg_diff": -0.34,
       "xgf_rate": 2.8,
       "xga_rate": 3.14,
       "shot_share": 48.35,
       "sog_for": 27.1,
       "sog_against": 29.0,
-      "pp_pct": 18.3,
+      "pp_pct": 18.4,
       "pk_pct": 78.4,
       "p1_gf": 0.83,
       "p1_ga": 0.89,
@@ -7063,13 +7063,13 @@
       "elo": 1395.3,
       "win_pct": 25.0,
       "pts_pct": 34.4,
-      "att_reg": 2.61,
+      "att_reg": 2.6,
       "def_reg": 3.0,
       "att_recent": 1.84,
       "def_recent": 2.84,
       "xg_diff": -0.21,
       "xgf_rate": 2.8,
-      "xga_rate": 3.02,
+      "xga_rate": 3.01,
       "shot_share": 48.16,
       "sog_for": 27.3,
       "sog_against": 29.4,
@@ -7085,6 +7085,39 @@
       },
       "league_rank": 32,
       "overall_rank": 230
+    },
+    {
+      "league": "NHL",
+      "team": "CHI",
+      "team_name": "Chicago Blackhawks",
+      "matches_played": 203,
+      "season_matches": 39,
+      "h_index": 90.29,
+      "elo": 1414.1,
+      "win_pct": 38.5,
+      "pts_pct": 41.0,
+      "att_reg": 2.74,
+      "def_reg": 3.19,
+      "att_recent": 2.87,
+      "def_recent": 3.32,
+      "xg_diff": -0.36,
+      "xgf_rate": 2.77,
+      "xga_rate": 3.14,
+      "shot_share": 47.09,
+      "sog_for": 25.4,
+      "sog_against": 28.5,
+      "pp_pct": 15.0,
+      "pk_pct": 84.9,
+      "p1_gf": 0.81,
+      "p1_ga": 0.99,
+      "default_goalie": {
+        "name": "S. Knight",
+        "starts": 118,
+        "save_pct": 89.1,
+        "gsax_per_60": -0.1855
+      },
+      "league_rank": 31,
+      "overall_rank": 231
     },
     {
       "league": "SHL",
@@ -7112,7 +7145,7 @@
       "p1_ga": 0.84,
       "default_goalie": null,
       "league_rank": 13,
-      "overall_rank": 231
+      "overall_rank": 232
     },
     {
       "league": "ICEHL",
@@ -7140,7 +7173,7 @@
       "p1_ga": 1.05,
       "default_goalie": null,
       "league_rank": 11,
-      "overall_rank": 232
+      "overall_rank": 233
     },
     {
       "league": "MESTIS",
@@ -7168,39 +7201,6 @@
       "p1_ga": 0.93,
       "default_goalie": null,
       "league_rank": 11,
-      "overall_rank": 233
-    },
-    {
-      "league": "NHL",
-      "team": "CHI",
-      "team_name": "Chicago Blackhawks",
-      "matches_played": 202,
-      "season_matches": 38,
-      "h_index": 89.7,
-      "elo": 1404.0,
-      "win_pct": 36.8,
-      "pts_pct": 39.5,
-      "att_reg": 2.74,
-      "def_reg": 3.2,
-      "att_recent": 2.73,
-      "def_recent": 3.42,
-      "xg_diff": -0.36,
-      "xgf_rate": 2.77,
-      "xga_rate": 3.14,
-      "shot_share": 47.05,
-      "sog_for": 25.3,
-      "sog_against": 28.5,
-      "pp_pct": 14.9,
-      "pk_pct": 84.9,
-      "p1_gf": 0.84,
-      "p1_ga": 1.02,
-      "default_goalie": {
-        "name": "S. Knight",
-        "starts": 118,
-        "save_pct": 89.1,
-        "gsax_per_60": -0.1855
-      },
-      "league_rank": 31,
       "overall_rank": 234
     },
     {
@@ -7321,7 +7321,7 @@
       "team_name": "Bakersfield Condors",
       "matches_played": 105,
       "season_matches": 30,
-      "h_index": 87.92,
+      "h_index": 87.93,
       "elo": 1380.9,
       "win_pct": 20.0,
       "pts_pct": 30.0,
@@ -7338,7 +7338,7 @@
       "pp_pct": 18.5,
       "pk_pct": 77.3,
       "p1_gf": 0.78,
-      "p1_ga": 1.1,
+      "p1_ga": 1.09,
       "default_goalie": {
         "name": "M. Tomkins",
         "starts": 56,
@@ -7536,8 +7536,8 @@
       "shot_share": 46.65,
       "sog_for": 24.9,
       "sog_against": 28.4,
-      "pp_pct": 16.0,
-      "pk_pct": 77.6,
+      "pp_pct": 16.1,
+      "pk_pct": 77.5,
       "p1_gf": 0.82,
       "p1_ga": 1.08,
       "default_goalie": {

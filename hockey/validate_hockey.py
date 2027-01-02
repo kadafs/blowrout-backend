@@ -404,7 +404,7 @@ def run_walkforward(
             "en2_eng": en2_eng,
         },
         "all_leagues": _summarize_slice(records, f"All Leagues (NA + Europe, min_prior>={min_prior})"),
-        "north_america": _summarize_slice([r for r in records if r["league"] in na_set], "North America (NHL/AHL/PWHL)"),
+        "north_america": _summarize_slice([r for r in records if r["league"] in na_set], "North America (NHL/AHL/PWHL/NCAA)"),
         "europe": _summarize_slice([r for r in records if r["league"] in euro_set], "Europe (Tier A+B)"),
         "europe_tier_a": _summarize_slice([r for r in records if r["league"] in set(EURO_TIER_A_LEAGUES)], "Europe Tier A (OddsAPI)"),
         "europe_tier_b": _summarize_slice([r for r in records if r["league"] in set(EURO_TIER_B_LEAGUES)], "Europe Tier B"),

@@ -18,10 +18,10 @@ from typing import Any
 from hockey.fetch_hockey import normalize_team_name
 
 
-NORTH_AMERICA_LEAGUES = ("NHL", "AHL", "PWHL")
+NORTH_AMERICA_LEAGUES = ("NHL", "AHL", "PWHL", "NCAA_MEN")
 EURO_TIER_A_LEAGUES = ("LIIGA", "SHL", "ALLSVENSKAN", "MESTIS")
 EURO_TIER_B_LEAGUES = ("DEL", "DEL2", "SWISS_NL", "CZECH_EXTRALIGA", "ICEHL", "KHL", "DENMARK", "NORWAY")
-THREE_POINT_LEAGUES = frozenset(EURO_TIER_A_LEAGUES + EURO_TIER_B_LEAGUES)
+THREE_POINT_LEAGUES = frozenset(("NCAA_MEN",) + EURO_TIER_A_LEAGUES + EURO_TIER_B_LEAGUES)
 
 
 def _euro_base(
@@ -109,6 +109,7 @@ DEFAULT_LEAGUE_BASELINES: dict[str, dict[str, float]] = {
         "pre_en_damp": 0.985,
         "elo_shift_scale": 0.12,
     },
+    "NCAA_MEN": _euro_base(2.85, home_boost=0.22, ot_rate=0.20, so_given_ot=0.35, home_ot_win=0.525, p1_share=0.295, pp_pct=0.205, elo_shift_scale=0.52),
     # Tier A: Europe Auto-Odds Leagues (Liiga has native xG -> 0.12 Elo shift; pure-score leagues -> 0.52)
     "LIIGA": _euro_base(2.67, home_boost=0.17, ot_rate=0.225, so_given_ot=0.34, home_ot_win=0.502, p1_share=0.295, pp_pct=0.205, elo_shift_scale=0.12),
     "SHL": _euro_base(2.61, home_boost=0.22, ot_rate=0.197, so_given_ot=0.385, home_ot_win=0.581, p1_share=0.297, pp_pct=0.215),
@@ -436,8 +437,11 @@ class ZeroLookaheadHockeyProfiler:
             # +32 Elo home-ice equivalent (~54.5% baseline)
             exp_h = 1.0 / (1.0 + math.pow(10.0, (r_a - (r_h + 32.0)) / 400.0))
 
-            # Score outcome weight: reg margin > OT/SO tossup
-            if h_app.went_ot:
+            # Score outcome weight: reg margin > OT/SO tossup (and 0.5 for rare tied exhibition/non-SO draw)
+            if h_app.final_gf == a_app.final_gf:
+                actual_h = 0.5
+                mov_mult = 0.85
+            elif h_app.went_ot:
                 actual_h = 0.65 if h_app.won_final else 0.35
                 mov_mult = 0.85
             else:

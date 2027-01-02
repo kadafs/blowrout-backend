@@ -73,6 +73,15 @@ NA_LIIGA_FS_PATHS: dict[str, str] = {
     "LIIGA": "/hockey/finland/liiga/",
 }
 
+NA_FLASHSCORE_LEAGUES: dict[str, dict[str, Any]] = {
+    "NCAA_MEN": {
+        "country": "USA",
+        "path": "/hockey/usa/ncaa/",
+        "archive_slugs": ("ncaa-2025-2026", "ncaa-2024-2025", "ncaa-2023-2024"),
+        "tier": "B",
+    },
+}
+
 EURO_FLASHSCORE_LEAGUES: dict[str, dict[str, Any]] = {
     "SHL": {"country": "Sweden", "path": "/hockey/sweden/shl/", "archive_slugs": ("shl-2025-2026",), "tier": "A"},
     "ALLSVENSKAN": {"country": "Sweden", "path": "/hockey/sweden/hockeyallsvenskan/", "archive_slugs": ("hockeyallsvenskan-2025-2026",), "tier": "A"},
@@ -85,6 +94,11 @@ EURO_FLASHSCORE_LEAGUES: dict[str, dict[str, Any]] = {
     "KHL": {"country": "International", "path": "/hockey/russia/khl/", "archive_slugs": ("khl-2025-2026",), "tier": "B"},
     "DENMARK": {"country": "Denmark", "path": "/hockey/denmark/metal-ligaen/", "archive_slugs": ("metal-ligaen-2025-2026",), "tier": "B"},
     "NORWAY": {"country": "Norway", "path": "/hockey/norway/ehl/", "archive_slugs": ("ehl-2025-2026",), "tier": "B"},
+}
+
+ALL_FLASHSCORE_LEAGUES: dict[str, dict[str, Any]] = {
+    **NA_FLASHSCORE_LEAGUES,
+    **EURO_FLASHSCORE_LEAGUES,
 }
 
 ODDS_SPORT_CONFIG: list[tuple[str, str, str]] = [
@@ -1318,7 +1332,7 @@ def backfill_flashscore_playwright(
         page = context.new_page()
 
         for lg_name in target_lgs:
-            cfg = EURO_FLASHSCORE_LEAGUES[lg_name]
+            cfg = ALL_FLASHSCORE_LEAGUES[lg_name]
             base_dir = cfg["path"].rsplit("/", 2)[0]
             page_urls = [f"{FLASHSCORE_BASE}{cfg['path']}results/"] + [
                 f"{FLASHSCORE_BASE}{base_dir}/{arch}/results/" for arch in cfg.get("archive_slugs", ())
@@ -1359,6 +1373,7 @@ def backfill_flashscore_playwright(
                     for _ in range(max_clicks_per_page):
                         btn = page.locator('a.event__more, [data-testid="wcl-buttonLink"]:has-text("Show more")').first
                         if btn.count() > 0 and btn.is_visible(timeout=1800):
+                            btn.scroll_into_view_if_needed()
                             btn.click()
                             page.wait_for_timeout(900)
                         else:
@@ -1754,8 +1769,9 @@ def sync_all_leagues(
     refresh_odds: bool = False,
     include_euro: bool = True,
     backfill_euro: bool = False,
+    backfill_ncaa: bool = False,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[tuple[str, str, str], dict[str, Any]]]:
-    """Incremental sync across NHL, AHL, PWHL + Tier A/B Europe; returns (all_matches, upcoming_fixtures, odds_map)."""
+    """Incremental sync across NHL, AHL, PWHL, NCAA_MEN + Tier A/B Europe; returns (all_matches, upcoming_fixtures, odds_map)."""
     existing = load_matches_store()
     # Allow re-fetching temporary UNOFFICIAL_FINAL HockeyTech records until upgraded to official FINAL
     existing_ids = {m["match_id"] for m in existing if m.get("status") != "UNOFFICIAL_FINAL"}
@@ -1787,9 +1803,23 @@ def sync_all_leagues(
         existing_ids.update(m["match_id"] for m in new_ht)
         up_all.extend(up_ht)
 
+    if backfill_ncaa and not backfill_euro:
+        pw_ncaa = backfill_flashscore_playwright(existing_ids, leagues=list(NA_FLASHSCORE_LEAGUES.keys()))
+        all_matches.extend(pw_ncaa)
+        existing_ids.update(m["match_id"] for m in pw_ncaa)
+
+    for lgn, c in NA_FLASHSCORE_LEAGUES.items():
+        has_lg = any(m.get("league") == lgn for m in all_matches)
+        nr, up = collect_flashscore_http(lgn, c, existing_ids, days_ahead=days_ahead, recent_only=(daily_only and has_lg))
+        for rec in nr:
+            if rec["match_id"] not in existing_ids:
+                all_matches.append(rec)
+                existing_ids.add(rec["match_id"])
+        up_all.extend(up)
+
     if include_euro:
         if backfill_euro:
-            pw_new = backfill_flashscore_playwright(existing_ids)
+            pw_new = backfill_flashscore_playwright(existing_ids, leagues=list(ALL_FLASHSCORE_LEAGUES.keys()))
             all_matches.extend(pw_new)
             existing_ids.update(m["match_id"] for m in pw_new)
 
@@ -1840,6 +1870,7 @@ def main() -> None:
     parser.add_argument("--refresh-odds", action="store_true", help="Force fresh OddsAPI fetch")
     parser.add_argument("--no-euro", action="store_true", help="Skip European Tier A+B leagues")
     parser.add_argument("--backfill-euro", action="store_true", help="Run full-season Playwright Flashscore backfill for Euro leagues")
+    parser.add_argument("--backfill-ncaa", action="store_true", help="Run full-season Playwright Flashscore backfill for NCAA Men")
     args = parser.parse_args()
 
     matches, upcoming, odds = sync_all_leagues(
@@ -1850,6 +1881,7 @@ def main() -> None:
         refresh_odds=args.refresh_odds,
         include_euro=not args.no_euro,
         backfill_euro=args.backfill_euro,
+        backfill_ncaa=args.backfill_ncaa,
     )
     by_lg: dict[str, int] = {}
     for m in matches:
